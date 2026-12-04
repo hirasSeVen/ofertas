@@ -203,7 +203,7 @@
   }
 
   // ---------- recursos dos modelos (fonte Anton + peças) ----------
-  const MODELOS = ["etiqueta", "pincelada", "estrela", "classico"];
+  const MODELOS = ["etiqueta", "pincelada", "estrela"];
   // A pincelada é só para promoção com dois preços (de / por)
   function modelosPara(dados) {
     const de = numero(dados.de), por = numero(dados.por);
@@ -219,7 +219,7 @@
         new FontFace("MontBlack", "url(fonts/Montserrat-BlackItalic.ttf)", { style: "italic", weight: "900" })];
       recursos = Promise.all([
         Promise.all(fontes.map(f => f.load().then(x => { document.fonts.add(x); return true; }).catch(() => false))).then(r => r.every(Boolean)),
-        ...["etiqueta", "selo", "pincel_preto", "pincel_vermelho", "super_oferta", "estrela", "faixa"].map(n => carregarImg(`assets/${n}.png`).then(i => [n, i]))
+        ...["etiqueta", "selo", "pincel_preto", "pincel_vermelho", "super_oferta", "estrela", "oferta_especial", "preco_imperdivel", "garanta_ja", "logo"].map(n => carregarImg(`assets/${n}.png`).then(i => [n, i]))
       ]).then(([temFonte, ...imgs]) => ({ temFonte, img: Object.fromEntries(imgs) }));
       recursos.catch(() => { recursos = null; });
     }
@@ -303,230 +303,167 @@
     ];
   }
 
-  function desenharLoja(g, x, y) {
-    g.font = `800 40px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-    const lw = g.measureText(LOJA).width + 56;
-    g.fillStyle = "rgba(255,255,255,0.94)";
-    caixaArredondada(g, x, y, lw, 70, 35); g.fill();
-    g.fillStyle = "#7c2d12"; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(LOJA, x + 28, y + 36);
-    return lw;
-  }
+  // ---------- cartão = a própria foto, com logo e selos por cima ----------
+  // Cada peça é desenhada no seu tamanho-base e depois escalada (s) para o tamanho da foto.
 
-  // ---------- layout do cartão (4:5, foto inteira no meio) ----------
-  const ALTURA = 1350;
-  // Peça do preço: faixa de baixo, centralizada
-  function posPreco(T, L, H, margem = 24) {
-    return { x: (T - L) / 2, y: ALTURA - H - margem };
-  }
-  // Selo secundário: canto de cima à direita
-  function posSelo(T, L, H) {
-    return { x: T - L - 20, y: 14 };
-  }
-
-  // Modelo 2: etiqueta vermelha com o preço + selo "DESCONTO DE X%"
-  function modeloEtiqueta(g, T, dados, R) {
+  // Peça do preço (a que leva os números) para cada modelo
+  function pecaPreco(modelo, dados, R) {
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
-    desenharLoja(g, 36, 36);
-
-    if (temDesconto) {
-      const off = Math.round((1 - por / de) * 100);
-      const im = R.img.selo, L = 270, H = im.height * L / im.width, { x, y } = posSelo(T, L, H);
-      g.drawImage(im, x, y, L, H);
-      // círculo vermelho ocupa ~ do topo até 63% da altura; a fita fica embaixo
-      const cx = x + L * 0.47;
-      linhaForte(g, [{ t: "DESCONTO DE", px: 32, cor: "#ffffff", anton: true }], cx, y + H * 0.3, L * 0.56);
-      linhaForte(g, [{ t: off + "%", px: 104, cor: "#ffd60a" }], cx, y + H * 0.64, L * 0.64);
-      linhaForte(g, [{ t: "APROVEITE!", px: 32, cor: "#9b1010", anton: true }], x + L * 0.5, y + H * 0.83, L * 0.5, { corContorno: "#ffe066" });
+    if (modelo === "etiqueta") {
+      const im = R.img.etiqueta, L = 740, H = im.height * L / im.width;
+      return { w: L, h: H, desenhar(g) {
+        g.drawImage(im, 0, 0, L, H);
+        const cx = L * 0.54, larg = L * 0.72;
+        if (temDesconto) {
+          linhaForte(g, pedacosPrecoAntigo(de, 58), cx, H * 0.43, larg * 0.8);
+          linhaForte(g, pedacosPrecoNovo(por, 112, "POR"), cx, H * 0.83, larg);
+        } else {
+          linhaForte(g, [{ t: "POR APENAS", px: 78, cor: "#ffffff", anton: true }], cx, H * 0.38, larg * 0.8);
+          linhaForte(g, pedacosPrecoNovo(por, 175), cx, H * 0.82, larg);
+        }
+      } };
     }
-
-    const im = R.img.etiqueta, L = 740, H = im.height * L / im.width;
-    const { x, y } = posPreco(T, L, H, 30);
-    g.drawImage(im, x, y, L, H);
-    const cx = x + L * 0.54, larg = L * 0.72;
-    if (temDesconto) {
-      linhaForte(g, pedacosPrecoAntigo(de, 58), cx, y + H * 0.43, larg * 0.8);
-      linhaForte(g, pedacosPrecoNovo(por, 112, "POR"), cx, y + H * 0.83, larg);
-    } else if (por) {
-      linhaForte(g, [{ t: "POR APENAS", px: 78, cor: "#ffffff", anton: true }], cx, y + H * 0.38, larg * 0.8);
-      linhaForte(g, pedacosPrecoNovo(por, 175), cx, y + H * 0.82, larg);
+    if (modelo === "pincelada") {
+      const preto = R.img.pincel_preto, verm = R.img.pincel_vermelho;
+      const LV = 900, HV = verm.height * LV / verm.width, LP = 760, HP = preto.height * LP / preto.width;
+      const yv = HP * 0.62;
+      return { w: LV, h: yv + HV, desenhar(g) {
+        g.drawImage(preto, 40, 0, LP, HP);
+        g.drawImage(verm, 0, yv, LV, HV);
+        linhaForte(g, pedacosPrecoAntigo(de, 76), 40 + LP * 0.52, HP * 0.56, LP * 0.8);
+        linhaForte(g, pedacosPrecoNovo(por, 150, "POR"), LV * 0.5, yv + HV * 0.74, LV * 0.9);
+      } };
     }
-  }
-
-  // Modelo 3: "SUPER OFERTA!" com fogo + pincelada preta (atrás) e vermelha (na frente)
-  function modeloPincelada(g, T, dados, R) {
-    const de = numero(dados.de), por = numero(dados.por);
-    const temDesconto = de && por && de > por;
-    desenharLoja(g, 36, 36);
-
-    const so = R.img.super_oferta, LS = 400, HS = so.height * LS / so.width;
-    const ps = posSelo(T, LS, HS);
-    g.drawImage(so, ps.x, ps.y, LS, HS);
-
-    const preto = R.img.pincel_preto, verm = R.img.pincel_vermelho;
-    const LV = 900, HV = verm.height * LV / verm.width;
-    const LP = 760, HP = preto.height * LP / preto.width;
-    const grupoH = HV + HP * 0.62, pg = posPreco(T, LV, grupoH, 30);
-    const xv = pg.x, yv = pg.y + HP * 0.62;
-    const xp = xv + 40, yp = yv - HP * 0.62;
-    g.drawImage(preto, xp, yp, LP, HP);
-    g.drawImage(verm, xv, yv, LV, HV);
-    if (temDesconto) {
-      linhaForte(g, pedacosPrecoAntigo(de, 76), xp + LP * 0.52, yp + HP * 0.56, LP * 0.8);
-      linhaForte(g, pedacosPrecoNovo(por, 150, "POR"), xv + LV * 0.5, yv + HV * 0.74, LV * 0.9);
-    } else if (por) {
-      linhaForte(g, [{ t: "POR APENAS", px: 84, cor: "#ffffff", anton: true }], xp + LP * 0.52, yp + HP * 0.56, LP * 0.8);
-      linhaForte(g, pedacosPrecoNovo(por, 150), xv + LV * 0.5, yv + HV * 0.74, LV * 0.9);
-    }
-  }
-
-  // Modelo 1: estrela amarela com o preço + faixa "OFERTA ESPECIAL!"
-  function modeloEstrela(g, T, dados, R) {
-    const de = numero(dados.de), por = numero(dados.por);
-    const temDesconto = de && por && de > por;
-    desenharLoja(g, 36, 36);
-
-    // faixa no canto de cima; o texto acompanha a subida da faixa
-    const fx = R.img.faixa, LF = 420, HF = fx.height * LF / fx.width, { x: xf, y: yf } = posSelo(T, LF, HF);
-    g.drawImage(fx, xf, yf, LF, HF);
-    g.save();
-    g.translate(xf + LF * 0.5, yf + HF * 0.42); g.rotate(-0.05);
-    linhaForte(g, [{ t: "OFERTA", px: 64, cor: "#ffffff" }], -LF * 0.02, -4, LF * 0.54);
-    linhaForte(g, [{ t: "ESPECIAL!", px: 64, cor: "#ffd60a" }], -LF * 0.02, 58, LF * 0.56);
-    g.restore();
-
+    // estrela
     const im = R.img.estrela, L = 660, H = im.height * L / im.width;
-    const { x, y } = posPreco(T, L, H, 14);
-    g.drawImage(im, x, y, L, H);
-    const cx = x + L * 0.5, escuro = "#1b1410";
-    const preco = pedacosPrecoNovo(por, 168).map(p => ({ ...p, cor: "#e3131b", duplo: true }));
-    let basePreco;
-    if (temDesconto) {
-      const [rs, inteiro, cent] = partesPreco(de);
-      linhaForte(g, [{ t: "DE " + rs, px: 58, cor: escuro, semContorno: true },
-        { t: inteiro + cent, px: 58, cor: escuro, semContorno: true, riscar: true }], cx, y + H * 0.33, L * 0.5);
-      linhaForte(g, [{ t: "POR APENAS:", px: 64, cor: escuro, semContorno: true }], cx, y + H * 0.5, L * 0.6);
-      basePreco = y + H * 0.79;
-    } else {
-      linhaForte(g, [{ t: "POR APENAS:", px: 70, cor: escuro, semContorno: true }], cx, y + H * 0.4, L * 0.62);
-      basePreco = y + H * 0.75;
-    }
-    if (por) linhaForte(g, preco, cx, basePreco, L * 0.72);
-    // risco vermelho embaixo do preço, como na folha
-    g.save();
-    g.translate(cx + L * 0.1, basePreco + H * 0.075); g.rotate(-0.1);
-    g.fillStyle = "#e3131b"; g.strokeStyle = "#140a06"; g.lineWidth = 3; g.lineJoin = "round";
-    g.beginPath(); g.moveTo(-L * 0.17, 8); g.quadraticCurveTo(0, -10, L * 0.17, -14);
-    g.lineTo(L * 0.16, 2); g.quadraticCurveTo(0, 2, -L * 0.17, 8); g.closePath(); g.stroke(); g.fill();
-    g.restore();
+    return { w: L, h: H, desenhar(g) {
+      g.drawImage(im, 0, 0, L, H);
+      const cx = L * 0.5, escuro = "#1b1410";
+      const preco = pedacosPrecoNovo(por, 168).map(p => ({ ...p, cor: "#e3131b", duplo: true }));
+      let base;
+      if (temDesconto) {
+        const [rs, inteiro, cent] = partesPreco(de);
+        linhaForte(g, [{ t: "DE " + rs, px: 58, cor: escuro, semContorno: true },
+          { t: inteiro + cent, px: 58, cor: escuro, semContorno: true, riscar: true }], cx, H * 0.33, L * 0.5);
+        linhaForte(g, [{ t: "POR APENAS:", px: 64, cor: escuro, semContorno: true }], cx, H * 0.5, L * 0.6);
+        base = H * 0.79;
+      } else {
+        linhaForte(g, [{ t: "POR APENAS:", px: 70, cor: escuro, semContorno: true }], cx, H * 0.4, L * 0.62);
+        base = H * 0.75;
+      }
+      linhaForte(g, preco, cx, base, L * 0.72);
+      g.save();
+      g.translate(cx + L * 0.1, base + H * 0.075); g.rotate(-0.1);
+      g.fillStyle = "#e3131b"; g.strokeStyle = "#140a06"; g.lineWidth = 3; g.lineJoin = "round";
+      g.beginPath(); g.moveTo(-L * 0.17, 8); g.quadraticCurveTo(0, -10, L * 0.17, -14);
+      g.lineTo(L * 0.16, 2); g.quadraticCurveTo(0, 2, -L * 0.17, 8); g.closePath(); g.stroke(); g.fill();
+      g.restore();
+    } };
   }
 
-  // Modelo discreto (o primeiro que fizemos)
-  function modeloClassico(g, T, dados) {
-    const fonte = (peso, px) => `${peso} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-    const A = ALTURA;
-    const grad = g.createLinearGradient(0, A * 0.62, 0, A);
-    grad.addColorStop(0, "rgba(20,14,8,0)");
-    grad.addColorStop(0.45, "rgba(20,14,8,0.72)");
-    grad.addColorStop(1, "rgba(20,14,8,0.92)");
-    g.fillStyle = grad; g.fillRect(0, A * 0.62, T, A * 0.38);
-    desenharLoja(g, 36, 36);
-
+  // Selo de chamada (sem números, exceto o % de desconto) para cada modelo
+  function pecaSelo(modelo, dados, R) {
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
-    if (temDesconto) {
-      const off = Math.round((1 - por / de) * 100);
-      g.save();
-      g.translate(T - 150, 190); g.rotate(-0.12);
-      g.fillStyle = "#dc2626";
-      g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 6;
-      g.beginPath(); g.arc(0, 0, 104, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "alphabetic";
-      g.font = fonte(900, 78); g.fillText(off + "%", 0, -14);
-      g.font = fonte(800, 40); g.fillText("OFF", 0, 50);
-      g.restore();
+    const pronto = (nome, L) => { const im = R.img[nome], H = im.height * L / im.width; return { w: L, h: H, desenhar(g) { g.drawImage(im, 0, 0, L, H); } }; };
+    if (modelo === "pincelada") return pronto("super_oferta", 400);
+    if (modelo === "estrela") return pronto("oferta_especial", 420);
+    if (!temDesconto) return pronto("preco_imperdivel", 380);
+    const off = Math.round((1 - por / de) * 100);
+    const im = R.img.selo, L = 290, H = im.height * L / im.width;
+    return { w: L, h: H, desenhar(g) {
+      g.drawImage(im, 0, 0, L, H);
+      const cx = L * 0.47;
+      linhaForte(g, [{ t: "DESCONTO DE", px: 32, cor: "#ffffff", anton: true }], cx, H * 0.3, L * 0.56);
+      linhaForte(g, [{ t: off + "%", px: 104, cor: "#ffd60a" }], cx, H * 0.64, L * 0.64);
+      linhaForte(g, [{ t: "APROVEITE!", px: 32, cor: "#9b1010", anton: true }], L * 0.5, H * 0.83, L * 0.5, { corContorno: "#ffe066" });
+    } };
+  }
+
+  // Mapa de "ocupação" da foto: bordas e cores diferentes do fundo indicam onde está o produto
+  function mapaDaFoto(g, W, H) {
+    const N = 48, c = document.createElement("canvas"); c.width = N; c.height = N;
+    const gg = c.getContext("2d"); gg.drawImage(g.canvas, 0, 0, N, N);
+    const d = gg.getImageData(0, 0, N, N).data;
+    const lum = k => d[k * 4] * 0.3 + d[k * 4 + 1] * 0.59 + d[k * 4 + 2] * 0.11;
+    let br = 0, bgc = 0, bb = 0, nb = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x < 2 || y < 2 || x > N - 3 || y > N - 3) {
+      const i = (y * N + x) * 4; br += d[i]; bgc += d[i + 1]; bb += d[i + 2]; nb++;
     }
-    g.textAlign = "left"; g.textBaseline = "alphabetic";
-    const margem = 60;
-    let y = A - 64;
-    if (por) {
-      const precoTxt = reais(por);
-      if (temDesconto) {
-        g.font = fonte(700, 46); g.fillStyle = "#fff";
-        g.fillText("por", margem, y - 14);
-        const pw = g.measureText("por ").width;
-        g.font = fonte(900, 128); g.fillStyle = "#ffd60a";
-        g.fillText(precoTxt, margem + pw, y);
-      } else {
-        g.font = fonte(900, 128); g.fillStyle = "#ffd60a";
-        g.fillText(precoTxt, margem, y);
-      }
-      y -= 128;
-      if (temDesconto) {
-        g.font = fonte(600, 50); g.fillStyle = "rgba(255,255,255,0.82)";
-        const antigo = "de " + reais(de);
-        g.fillText(antigo, margem, y);
-        const aw = g.measureText(antigo).width, ax = margem + g.measureText("de ").width;
-        g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 5;
-        g.beginPath(); g.moveTo(ax - 4, y - 17); g.lineTo(margem + aw + 4, y - 17); g.stroke();
-        y -= 76;
-      } else {
-        y -= 14;
-      }
+    br /= nb; bgc /= nb; bb /= nb;
+    const e = new Float32Array(N * N);
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      const k = y * N + x, i = k * 4;
+      e[k] = Math.abs(lum(k + 1) - lum(k - 1)) + Math.abs(lum(k + N) - lum(k - N))
+        + 0.5 * (Math.abs(d[i] - br) + Math.abs(d[i + 1] - bgc) + Math.abs(d[i + 2] - bb));
     }
-    const nome = (dados.produto || "").trim();
-    if (nome) {
-      let tam = 66, linhas = null;
-      while (tam >= 40) {
-        g.font = fonte(800, tam);
-        linhas = quebrarLinhas(g, nome, T - margem * 2, 2);
-        if (linhas) break;
-        tam -= 4;
-      }
-      if (!linhas) { g.font = fonte(800, 40); linhas = [nome.slice(0, 40)]; }
-      g.fillStyle = "#fff";
-      for (let i = linhas.length - 1; i >= 0; i--) { g.fillText(linhas[i], margem, y); y -= tam * 1.15; }
+    // quanto o retângulo (em pixels do cartão) cobre de "coisa"
+    return (x, y, w, h) => {
+      const x0 = Math.max(0, Math.floor(x / W * N)), y0 = Math.max(0, Math.floor(y / H * N));
+      const x1 = Math.min(N, Math.ceil((x + w) / W * N)), y1 = Math.min(N, Math.ceil((y + h) / H * N));
+      let s = 0; for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) s += e[yy * N + xx];
+      return s;
+    };
+  }
+
+  const POSICOES = ["cima-esquerda", "cima", "cima-direita", "meio-esquerda", "meio-direita", "baixo-esquerda", "baixo", "baixo-direita"];
+  function normalizarPos(p) {
+    p = String(p || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().replace(/\s+/g, "-")
+      .replace(/^(em-)?baixo/, "baixo").replace(/^(em-)?cima/, "cima").replace(/-centro$/, "").replace(/^centro-/, "meio-");
+    return POSICOES.includes(p) ? p : null;
+  }
+  function retangulo(pos, w, h, W, H, m) {
+    const [v, lado] = pos.includes("-") ? pos.split("-") : [pos, "centro"];
+    const x = lado === "esquerda" ? m : lado === "direita" ? W - w - m : (W - w) / 2;
+    const y = v === "cima" ? m : v === "baixo" ? H - h - m : (H - h) / 2;
+    return { x, y, w, h };
+  }
+  const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  // Escolhe um lugar livre para cada peça: usa a indicação do Sonnet se couber; senão, o lugar que menos cobre o produto
+  function posicionar(pecas, W, H, cobre) {
+    const m = Math.round(Math.min(W, H) * 0.03), usados = [];
+    for (const p of pecas) {
+      const opcoes = p.opcoes.map(pos => ({ pos, r: retangulo(pos, p.w, p.h, W, H, m) }))
+        .filter(o => !usados.some(u => cruza(u, o.r)));
+      if (!opcoes.length) { p.r = null; continue; }
+      let escolha = opcoes.find(o => o.pos === p.pedido);
+      const custo = o => cobre(o.r.x, o.r.y, o.r.w, o.r.h) * (p.preferir && o.pos.startsWith(p.preferir) ? 0.7 : 1);
+      if (!escolha) escolha = opcoes.reduce((a, b) => (custo(b) < custo(a) ? b : a));
+      p.r = escolha.r; usados.push(escolha.r);
     }
   }
 
   async function gerarCartao(foto, dados, modelo) {
-    const T = 1080, A = ALTURA, c = document.createElement("canvas");
-    c.width = T; c.height = A;
-    const g = c.getContext("2d");
-    const [img, R] = await Promise.all([carregarImg(foto.url), modelo === "classico" ? null : carregarRecursos()]);
+    const [img, R] = await Promise.all([carregarImg(foto.url), carregarRecursos()]);
     const iw = img.naturalWidth, ih = img.naturalHeight;
-
-    // Fundo: a própria foto ampliada, desfocada e escurecida
-    const ef = Math.max(T / iw, A / ih);
-    g.fillStyle = "#2a1a14"; g.fillRect(0, 0, T, A);
-    g.filter = "blur(28px) brightness(0.55) saturate(1.2)";
-    g.drawImage(img, (T - iw * ef) / 2, (A - ih * ef) / 2, iw * ef, ih * ef);
-    g.filter = "none";
-    // tom vermelho escuro nas faixas de cima e de baixo, clima de promoção
-    const tom = g.createLinearGradient(0, 0, 0, A);
-    tom.addColorStop(0, "rgba(110,8,12,0.75)"); tom.addColorStop(0.18, "rgba(110,8,12,0.15)");
-    tom.addColorStop(0.7, "rgba(110,8,12,0.15)"); tom.addColorStop(1, "rgba(110,8,12,0.8)");
-    g.fillStyle = tom; g.fillRect(0, 0, T, A);
-
-    // Foto inteira (sem cortar) no meio, entre a faixa de cima e a de baixo
-    const area = { x: 30, y: 150, w: T - 60, h: A - 150 - 300 };
-    const e = Math.min(area.w / iw, area.h / ih);
-    const w = iw * e, h = ih * e, x = area.x + (area.w - w) / 2, y = area.y + (area.h - h) / 2;
-    g.save();
-    g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = 30; g.shadowOffsetY = 8;
-    caixaArredondada(g, x - 6, y - 6, w + 12, h + 12, 22); g.fillStyle = "#ffffff"; g.fill();
-    g.restore();
-    g.save();
-    caixaArredondada(g, x, y, w, h, 18); g.clip();
+    // O cartão tem o formato da própria foto (limitado entre 16:9 deitado e 9:16 em pé)
+    const W = 1080, H = Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    const e = Math.max(W / iw, H / ih);
     g.filter = "brightness(1.06) contrast(1.06) saturate(1.1)";
-    g.drawImage(img, x, y, w, h);
-    g.restore();
+    g.drawImage(img, (W - iw * e) / 2, (H - ih * e) / 2, iw * e, ih * e);
+    g.filter = "none";
+    const cobre = mapaDaFoto(g, W, H);
 
-    if (modelo === "etiqueta") modeloEtiqueta(g, T, dados, R);
-    else if (modelo === "pincelada") modeloPincelada(g, T, dados, R);
-    else if (modelo === "estrela") modeloEstrela(g, T, dados, R);
-    else modeloClassico(g, T, dados);
+    // tamanho das peças proporcional ao lado menor da foto
+    const s = Math.min(W, H) / 1080;
+    const logo = R.img.logo, wl = 330 * s * (W > H ? 0.85 : 1), hl = logo.height * wl / logo.width;
+    const preco = pecaPreco(modelo, dados, R), selo = pecaSelo(modelo, dados, R);
+    const kp = 0.72 * s, ks = 0.85 * s;
+    const pecas = [
+      { nome: "logo", w: wl, h: hl, pedido: normalizarPos("cima-" + (dados.logo || "")), opcoes: ["cima-esquerda", "cima-direita"] },
+      { nome: "preco", w: preco.w * kp, h: preco.h * kp, pedido: normalizarPos(dados.preco), preferir: "baixo", opcoes: ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita", "meio-esquerda", "meio-direita"] },
+      { nome: "selo", w: selo.w * ks, h: selo.h * ks, pedido: normalizarPos(dados.selo), opcoes: ["cima-direita", "cima-esquerda", "baixo-direita", "baixo-esquerda", "meio-direita", "meio-esquerda"] },
+    ];
+    posicionar(pecas, W, H, cobre);
+    const [pl, pp, ps] = pecas;
+
+    if (ps.r) { g.save(); g.translate(ps.r.x, ps.r.y); g.scale(ks, ks); selo.desenhar(g); g.restore(); }
+    if (pp.r) { g.save(); g.translate(pp.r.x, pp.r.y); g.scale(kp, kp); preco.desenhar(g); g.restore(); }
+    if (pl.r) g.drawImage(logo, pl.r.x, pl.r.y, wl, hl);
 
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     const arquivo = new File([blob], "oferta.jpg", { type: "image/jpeg" });
@@ -552,7 +489,7 @@
       img.className = "cartao"; img.alt = "Imagem da oferta";
       box.append(img);
       const chaveResp = foto.url + "|" + t;
-      if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length - 1));
+      if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length));
 
       const mostrar = () => {
         const lista = modelosPara(dados);
