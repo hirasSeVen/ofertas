@@ -1774,7 +1774,10 @@
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoVenda(venda, textoDela, nova, idMsg, i); } catch (e) { console.error(e); }
+        // quantas linhas antes desta têm o mesmo produto e a mesma quantidade (para achar a venda certa ao reabrir)
+        const igual = x => !x.kit && !venda.kit && nomeComparavel(x.produto || "") === nomeComparavel(venda.produto || "") && lerQtd(x.quantidade) === lerQtd(venda.quantidade);
+        const ordem = vendas.slice(0, i).filter(igual).length;
+        try { c = cartaoVenda({ ...venda, _ordem: ordem }, textoDela, nova, idMsg, i); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     });
@@ -3031,7 +3034,8 @@
         // conversa reaberta: procura a venda gravada desta linha para mostrar o valor
         if (idMsg) loja.vendas.todos().then(vs => {
           const deles = vs.filter(x => x.msg === idMsg && !x.kit && x.produtoId === p.id);
-          const reg = deles.find(x => x.linha === (idx || 0)) || deles.find(x => x.linha == null && x.qtd === qtd);
+          // vendas gravadas antes de existir o número da linha: a 1ª linha repetida fica com a 1ª venda, a 2ª com a 2ª...
+          const reg = deles.find(x => x.linha === (idx || 0)) || deles.filter(x => x.linha == null && x.qtd === qtd).sort((a, b) => a.id - b.id)[v._ordem || 0];
           if (!reg) return;
           const cheio = numero(reg.totalCheio) || numero(reg.total) || 0;
           acompanharVendas(card, [reg.id], t => escrever("✅ Venda anotada", `${linhaQtd} · ${valorComAjuste(t, cheio)}`, p.nome));
