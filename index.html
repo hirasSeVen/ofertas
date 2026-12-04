@@ -210,9 +210,10 @@
   }
   function carregarRecursos() {
     if (!recursos) {
-      const fonte = new FontFace("Anton", "url(fonts/Anton-Regular.ttf)");
+      const fontes = [new FontFace("Anton", "url(fonts/Anton-Regular.ttf)"),
+        new FontFace("MontBlack", "url(fonts/Montserrat-BlackItalic.ttf)", { style: "italic", weight: "900" })];
       recursos = Promise.all([
-        fonte.load().then(f => { document.fonts.add(f); return true; }).catch(() => false),
+        Promise.all(fontes.map(f => f.load().then(x => { document.fonts.add(x); return true; }).catch(() => false))).then(r => r.every(Boolean)),
         ...["etiqueta", "selo", "pincel_preto", "pincel_vermelho", "super_oferta"].map(n => carregarImg(`assets/${n}.png`).then(i => [n, i]))
       ]).then(([temFonte, ...imgs]) => ({ temFonte, img: Object.fromEntries(imgs) }));
       recursos.catch(() => { recursos = null; });
@@ -222,13 +223,14 @@
 
   // Texto no estilo da folha de selos: Anton, itálico, contorno escuro.
   // Uma linha é feita de pedaços com tamanhos diferentes na mesma base ("POR" "R$" "99" ",90").
-  const FONTE_FORTE = px => `${px}px Anton, Impact, "Arial Black", sans-serif`;
+  // Preços na Montserrat Black Italic (larga, como na folha); rótulos pequenos na Anton (estreita).
+  const FONTE_FORTE = (px, anton) => anton ? `${px}px Anton, Impact, sans-serif` : `italic 900 ${px}px MontBlack, "Arial Black", sans-serif`;
   const INCLINACAO = -0.18;
   function linhaForte(g, pedacos, cx, base, larguraMax, opc = {}) {
     const esp = p => p.px * 0.14; // espaço depois do pedaço
     let escala = 1;
     const largura = () => pedacos.reduce((s, p, i) => {
-      g.font = FONTE_FORTE(p.px * escala);
+      g.font = FONTE_FORTE(p.px * escala, p.anton);
       return s + g.measureText(p.t).width + (p.junto || i === pedacos.length - 1 ? 0 : esp(p) * escala);
     }, 0);
     while (largura() > larguraMax && escala > 0.3) escala -= 0.03;
@@ -236,18 +238,20 @@
     let x = cx - total / 2;
     g.save();
     g.translate(0, base);
-    g.transform(1, 0, INCLINACAO, 1, 0, 0);
     g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round";
     const riscos = [];
     pedacos.forEach((p, i) => {
       const px = p.px * escala;
-      g.font = FONTE_FORTE(px);
+      g.font = FONTE_FORTE(px, p.anton);
       const w = g.measureText(p.t).width;
+      g.save();
+      if (p.anton) g.transform(1, 0, INCLINACAO, 1, 0, 0); // a Anton não tem itálico; a Montserrat já é itálica
       g.strokeStyle = opc.corContorno || "#140a06";
       g.lineWidth = Math.max(5, px * 0.16);
       g.strokeText(p.t, x, 0);
       g.fillStyle = p.cor;
       g.fillText(p.t, x, 0);
+      g.restore();
       if (p.riscar) riscos.push([x, w, px]);
       x += w + (p.junto || i === pedacos.length - 1 ? 0 : esp(p) * escala);
     });
@@ -309,9 +313,9 @@
       g.drawImage(im, x, y, L, H);
       // círculo vermelho ocupa ~ do topo até 63% da altura; a fita fica embaixo
       const cx = x + L * 0.47;
-      linhaForte(g, [{ t: "DESCONTO DE", px: 30, cor: "#ffffff" }], cx, y + H * 0.3, L * 0.56);
+      linhaForte(g, [{ t: "DESCONTO DE", px: 32, cor: "#ffffff", anton: true }], cx, y + H * 0.3, L * 0.56);
       linhaForte(g, [{ t: off + "%", px: 104, cor: "#ffd60a" }], cx, y + H * 0.64, L * 0.64);
-      linhaForte(g, [{ t: "APROVEITE!", px: 30, cor: "#9b1010" }], x + L * 0.5, y + H * 0.83, L * 0.5, { corContorno: "#ffe066" });
+      linhaForte(g, [{ t: "APROVEITE!", px: 32, cor: "#9b1010", anton: true }], x + L * 0.5, y + H * 0.83, L * 0.5, { corContorno: "#ffe066" });
     }
 
     const im = R.img.etiqueta, L = 740, H = im.height * L / im.width;
@@ -346,7 +350,7 @@
       linhaForte(g, pedacosPrecoAntigo(de, 76), xp + LP * 0.52, yp + HP * 0.66, LP * 0.8);
       linhaForte(g, pedacosPrecoNovo(por, 150, "POR"), xv + LV * 0.5, yv + HV * 0.86, LV * 0.9);
     } else if (por) {
-      linhaForte(g, [{ t: "POR APENAS", px: 76, cor: "#ffffff" }], xp + LP * 0.52, yp + HP * 0.66, LP * 0.8);
+      linhaForte(g, [{ t: "POR APENAS", px: 84, cor: "#ffffff", anton: true }], xp + LP * 0.52, yp + HP * 0.66, LP * 0.8);
       linhaForte(g, pedacosPrecoNovo(por, 150), xv + LV * 0.5, yv + HV * 0.86, LV * 0.9);
     }
   }
