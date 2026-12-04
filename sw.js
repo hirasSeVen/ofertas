@@ -2,6 +2,17 @@
 // A página principal vem sempre da internet quando dá (para pegar as atualizações); sem internet, usa a cópia guardada.
 // Fontes, imagens e peças: usa a cópia guardada e atualiza por trás.
 const CACHE = "vendas-v1";
+
+// Cabeçalhos que deixam a página "isolada": assim a IA do fundo pode usar vários núcleos do processador (bem mais rápida).
+// O GitHub Pages não manda esses cabeçalhos, então o próprio app os coloca nas respostas do site.
+function isolar(r) {
+  if (!r || r.type === "opaque" || r.status === 0) return r;
+  const h = new Headers(r.headers);
+  h.set("Cross-Origin-Opener-Policy", "same-origin");
+  h.set("Cross-Origin-Embedder-Policy", "require-corp");
+  h.set("Cross-Origin-Resource-Policy", "same-origin");
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 const BASICO = [
   "./", "index.html", "manifest.webmanifest",
   "fonts/Anton-Regular.ttf", "fonts/Montserrat-BlackItalic.ttf",
@@ -28,13 +39,13 @@ self.addEventListener("fetch", e => {
     e.respondWith(fetch(req).then(r => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then(c => c.put("index.html", copia)); }
       return r;
-    }).catch(() => caches.match("index.html")));
+    }).catch(() => caches.match("index.html")).then(isolar));
     return;
   }
 
   e.respondWith(caches.open(CACHE).then(async c => {
     const guardada = await c.match(req, { ignoreSearch: true });
     const daRede = fetch(req).then(r => { if (r.ok && r.type === "basic") c.put(req, r.clone()); return r; }).catch(() => guardada);
-    return guardada || daRede;
+    return isolar(await (guardada || daRede));
   }));
 });

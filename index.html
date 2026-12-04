@@ -1279,15 +1279,24 @@
   }
   const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-  // Escolhe um lugar livre para cada peça: usa a indicação do Sonnet se couber; senão, o lugar que menos cobre o produto
+  const MARGEM = 0.04; // distância das peças até a borda (o WhatsApp arredonda os cantos da imagem)
+  const espelho = pos => pos.replace("direita", "#").replace("esquerda", "direita").replace("#", "esquerda");
+  // número fixo para cada foto + modelo: o mesmo cartão sai igual ao abrir de novo, mas fotos diferentes variam
+  function variacaoDe(foto, modelo) {
+    const t = String(foto.id || foto.url || "") + "|" + modelo;
+    let h = 7; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x5bd1e995) >>> 0;
+    h ^= h >>> 15; h = Math.imul(h, 0x27d4eb2d) >>> 0; h ^= h >>> 13;
+    return h >>> 0;
+  }
+  // Escolhe um lugar livre para cada peça: usa o lugar pedido se couber; senão, o lugar que menos cobre o produto
   function posicionar(pecas, W, H, cobre) {
-    const m = Math.round(Math.min(W, H) * 0.03), usados = [];
+    const m = Math.round(Math.min(W, H) * MARGEM), usados = [];
     for (const p of pecas) {
       const opcoes = p.opcoes.map(pos => ({ pos, r: retangulo(pos, p.w, p.h, W, H, m) }))
         .filter(o => !usados.some(u => cruza(u, o.r)));
       if (!opcoes.length) { p.r = null; continue; }
       let escolha = opcoes.find(o => o.pos === p.pedido);
-      const custo = o => cobre(o.r.x, o.r.y, o.r.w, o.r.h) * (p.preferir && o.pos.startsWith(p.preferir) ? 0.7 : 1);
+      const custo = o => cobre(o.r.x, o.r.y, o.r.w, o.r.h) * (p.preferir && o.pos.startsWith(p.preferir) ? 0.5 : 1);
       if (!escolha) escolha = opcoes.reduce((a, b) => (custo(b) < custo(a) ? b : a));
       p.r = escolha.r; usados.push(escolha.r);
     }
@@ -1387,7 +1396,9 @@
         let mimg = mascara ? await carregarImg(URL.createObjectURL(mascara)).catch(() => null) : null;
         if (!mimg) {
           const sess = await carregarIA();
-          const N = 1024, c = document.createElement("canvas"); c.width = N; c.height = N;
+          // na placa de vídeo, resolução cheia (~1 s); no processador, uma resolução menor deixa várias vezes mais rápido
+          const N = iaRapida ? 1024 : self.crossOriginIsolated ? 768 : 640;
+          const c = document.createElement("canvas"); c.width = N; c.height = N;
           const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
           const d = g.getImageData(0, 0, N, N).data, t = new Float32Array(3 * N * N);
           for (let i = 0, k = 0; i < N * N; i++, k += 4) {
@@ -1468,7 +1479,8 @@
   }
 
   // Desenha o fundo e o produto recortado, com sombra, num cartão W x H
-  async function montarNoFundo(g, W, H, produto, fundo, deitado) {
+  // lay: { topo: o produto não sobe acima disso (px), chao: a base do produto não desce abaixo disso (px), dx: desloca o produto para o lado (px), espelhar: deitado com a coluna à esquerda }
+  async function montarNoFundo(g, W, H, produto, fundo, deitado, lay = {}) {
     const F = FUNDOS[fundo], bg = await carregarImg(F.arquivo);
     const e = Math.max(W / bg.width, H / bg.height), bw = bg.width * e, bh = bg.height * e;
     const oy = (H - bh) * 0.55;
@@ -1476,17 +1488,21 @@
     // tamanho: cabe numa caixa central, deixando espaço para logo e selos
     // o maior tamanho possível: alto e fino pode subir entre a logo e o selo (cantos de cima); largo usa quase toda a largura
     let base = F.mesa ? oy + bh * 0.60 + H * 0.15 : H * (deitado ? 0.86 : 0.77); // apoiado na mesa / no chão do estúdio
+    if (lay.chao) base = Math.min(base, lay.chao); // deixa a faixa de baixo para o preço
     let k;
     if (deitado) k = Math.min(W * 0.64 / produto.width, (base - H * 0.07) / produto.height); // deitado: produto à esquerda, coluna de selos à direita
     else {
       const kAlto = Math.min(W * 0.36 / produto.width, H * 0.70 / produto.height);
       const kLargo = Math.min(W * 0.84 / produto.width, H * 0.53 / produto.height);
       k = Math.max(kAlto, kLargo);
+      if (lay.topo) k = Math.min(k, Math.max(H * 0.3, base - lay.topo) / produto.height); // deixa o canto de cima livre para o preço
     }
     const pw = produto.width * k, ph = produto.height * k;
     // no estúdio (sem mesa) um produto baixinho não precisa ficar lá embaixo: sobe para perto do meio
     if (deitado && !F.mesa) base = Math.max(H * 0.62, Math.min(base, H * 0.55 + ph / 2));
-    const cx = deitado ? Math.max(W * 0.03 + pw / 2, W * 0.35) : W / 2;
+    let cx = deitado ? Math.max(W * 0.03 + pw / 2, W * 0.35) : W / 2 + (lay.dx || 0);
+    if (!deitado) cx = Math.min(W - W * 0.03 - pw / 2, Math.max(W * 0.03 + pw / 2, cx));
+    if (deitado && lay.espelhar) cx = W - cx;
     const x = cx - pw / 2, y = base - ph;
     // sombra de contato (elipse desfocada) + sombra suave do próprio produto
     g.save();
@@ -1506,43 +1522,65 @@
     const [img, R] = await Promise.all([carregarImg(foto.url), carregarRecursos()]);
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const comFundo = produto && FUNDOS[fundo];
-    // Com fundo novo, o formato segue o produto: largo -> deitado 4:3; o resto -> em pé 4:5 (ambos ficam bem no WhatsApp e no feed).
-    // Sem fundo novo: o formato da própria foto (entre 16:9 e 9:16)
+    // O WhatsApp corta na conversa a imagem mais alta que um quadrado: o cartão nunca passa de 1:1.
+    // Com fundo novo: largo -> deitado 4:3; o resto -> quadrado. Sem fundo novo: entre 4:3 deitado e quadrado.
     const deitado = !!comFundo && produto.width / produto.height > 1.4;
-    const W = 1080, H = comFundo ? (deitado ? 810 : 1350) : Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
+    const W = 1080, H = comFundo ? (deitado ? 810 : 1080) : Math.round(W * Math.min(1, Math.max(3 / 4, ih / iw)));
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    if (comFundo) await montarNoFundo(g, W, H, produto, fundo, deitado);
-    else {
-      const e = Math.max(W / iw, H / ih);
-      g.filter = `brightness(${(1.04 * ajusteDeBrilho(img, true)).toFixed(3)}) contrast(1.06) saturate(1.1)`;
-      g.drawImage(img, (W - iw * e) / 2, (H - ih * e) / 2, iw * e, ih * e);
-      g.filter = "none";
-    }
-    const cobre = mapaDaFoto(g, W, H);
+    // cada foto (e cada "Outro modelo") ganha um arranjo diferente, para o preço não ficar sempre no mesmo lugar
+    const v = variacaoDe(foto, modelo);
 
     // tamanho das peças proporcional ao lado menor da foto
     const s = Math.min(W, H) / 1080;
     const logo = R.img.logo, wl = 330 * s * (W > H ? 0.85 : 1), hl = logo.height * wl / logo.width;
     const preco = pecaPreco(modelo, dados, R), selo = pecaSelo(modelo, dados, R);
-    const kp = 0.72 * s * (deitado ? 0.85 : 1), ks = 0.85 * s * (deitado ? 0.85 : 1);
+    const kp = 0.72 * s * (deitado ? 0.85 : 1), ks = 0.85 * s * (deitado ? 0.85 : 1) * (comFundo && !deitado && v % 4 === 3 ? 0.75 : 1);
+    const margem = Math.round(Math.min(W, H) * MARGEM);
+
+    if (comFundo) {
+      const lay = deitado ? { espelhar: v % 2 === 1 }
+        : v % 4 === 1 ? { dx: -W * 0.06 } : v % 4 === 2 ? { dx: W * 0.06 }
+        : v % 4 === 3 ? { topo: margem + preco.h * kp + H * 0.02, dx: -W * 0.04 } : {};
+      if (!deitado) lay.chao = v % 4 !== 3 ? H - margem - preco.h * kp * 0.8 // preço embaixo: o produto fica logo acima dele
+        : semSelo ? 0 : H - margem - selo.h * ks * 0.7; // selo embaixo
+      await montarNoFundo(g, W, H, produto, fundo, deitado, lay);
+    } else {
+      const eCob = Math.max(W / iw, H / ih), eCab = Math.min(W / iw, H / ih);
+      // foto bem mais alta que o cartão (print, foto 9:16): fundo desfocado da própria foto, para não cortar demais o produto
+      const alta = eCob / eCab > 1.34;
+      const e = alta ? eCab * 1.25 : eCob;
+      const brilho = `brightness(${(1.04 * ajusteDeBrilho(img, true)).toFixed(3)}) contrast(1.06) saturate(1.1)`;
+      if (alta) {
+        g.filter = `blur(${Math.round(W * 0.03)}px) ${brilho} brightness(0.92)`;
+        g.drawImage(img, (W - iw * eCob * 1.1) / 2, (H - ih * eCob * 1.1) / 2, iw * eCob * 1.1, ih * eCob * 1.1);
+      }
+      g.filter = brilho;
+      g.drawImage(img, (W - iw * e) / 2, (H - ih * e) / 2, iw * e, ih * e);
+      g.filter = "none";
+    }
+    const cobre = mapaDaFoto(g, W, H);
     const pecas = [
       { nome: "logo", w: wl, h: hl, pedido: normalizarPos("cima-" + (dados.logo || "")), opcoes: ["cima-esquerda", "cima-direita"] },
-      { nome: "preco", w: preco.w * kp, h: preco.h * kp, pedido: normalizarPos(dados.preco), preferir: "baixo", opcoes: ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita", "meio-esquerda", "meio-direita"] },
+      { nome: "preco", w: preco.w * kp, h: preco.h * kp, pedido: null, preferir: ["baixo", "cima", "baixo", "meio"][v % 4], opcoes: ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita", "meio-esquerda", "meio-direita"] },
       { nome: "selo", w: selo.w * ks, h: selo.h * ks, pedido: normalizarPos(dados.selo), opcoes: ["cima-direita", "cima-esquerda", "baixo-direita", "baixo-esquerda", "meio-direita", "meio-esquerda"] },
     ];
     // com fundo novo o produto mudou de lugar: os lugares sugeridos para a foto original não valem
     // e os cantos de cima e a faixa de baixo ficam livres de propósito: logo e selo em cima, preço embaixo
     if (comFundo) {
-      pecas.forEach(p => { p.pedido = null; });
-      pecas[1].opcoes = ["baixo", "baixo-esquerda", "baixo-direita"];
-      pecas[2].opcoes = ["cima-direita", "cima-esquerda"];
-      pecas[0].pedido = "cima-esquerda"; pecas[1].pedido = "baixo";
-      if (deitado) { // coluna à direita: logo em cima, selo no meio, preço embaixo
-        pecas[0].opcoes = ["cima-direita"]; pecas[0].pedido = "cima-direita";
-        pecas[2].opcoes = ["meio-direita", "cima-esquerda"]; pecas[2].pedido = "meio-direita";
-        pecas[1].opcoes = ["baixo-direita", "baixo"]; pecas[1].pedido = "baixo-direita";
+      pecas.forEach(p => { p.pedido = null; p.preferir = null; });
+      const [lo, pr, se] = pecas, u = v % 4;
+      if (deitado) { // coluna de um lado: logo em cima, selo no meio, preço embaixo (a coluna troca de lado)
+        lo.opcoes = ["cima-direita"]; se.opcoes = ["meio-direita", "cima-esquerda"]; pr.opcoes = ["baixo-direita", "baixo"];
+        if (v % 2 === 1) pecas.forEach(p => { p.opcoes = p.opcoes.map(espelho); });
+      } else if (u === 3) { // preço no canto de cima, selo embaixo
+        lo.opcoes = ["cima-esquerda", "cima-direita"]; pr.opcoes = ["cima-direita", "cima-esquerda", "baixo"]; se.opcoes = ["baixo-direita", "baixo-esquerda", "meio-direita"];
+      } else { // logo e selo em cima; preço embaixo no meio, à direita ou à esquerda
+        lo.opcoes = u === 2 ? ["cima-direita", "cima-esquerda"] : ["cima-esquerda", "cima-direita"];
+        se.opcoes = u === 2 ? ["cima-esquerda", "cima-direita"] : ["cima-direita", "cima-esquerda"];
+        pr.opcoes = u === 1 ? ["baixo-direita", "baixo", "baixo-esquerda"] : u === 2 ? ["baixo-esquerda", "baixo", "baixo-direita"] : ["baixo", "baixo-esquerda", "baixo-direita"];
       }
+      pecas.forEach(p => { p.pedido = p.opcoes[0]; });
     }
     const [pl, pp, ps] = pecas;
     if (semSelo) pecas.pop(); // ela pediu sem o selo de chamada: preço e logo continuam
@@ -1878,6 +1916,8 @@
     const msg = { role: "user", texto, foto: fotoAtual };
     conversa.push(msg);
     if (msg.foto && msg.foto.guardar) fotosGuardadas.salvar(msg.foto.id, msg.foto.guardar);
+    // a IA já está pronta: começa a recortar o produto enquanto o Sonnet responde (o fundo novo aparece mais rápido)
+    if (msg.foto && iaPronta) setTimeout(() => recortar(msg.foto).catch(() => {}), 300);
     $("texto").value = ""; ajustarAltura();
     fotoAtual = null; $("fotoEscolhida").classList.add("hidden");
     desenhar();
