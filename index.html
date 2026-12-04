@@ -46,6 +46,12 @@
     font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 0 0; cursor: pointer; }
   .b-copiar { background: #fff; color: var(--ink); border: 1px solid var(--line) !important; }
   .aviso-fundo { margin-top: 6px; font-size: 14px; color: #7a5a3a; text-align: center; }
+  .balao-conferir { background: #fff4d6; border: 2px solid #e0a100; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .balao-conferir p { margin: 0 0 8px; font-weight: 700; color: #6b4a00; }
+  .b-certo, .b-corrigir { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 10px; cursor: pointer; }
+  .b-certo { background: #1f8f4e; color: #fff; } .b-corrigir { background: #fff; color: #6b4a00; border: 2px solid #e0a100; }
+  .pronto.travado img.cartao { opacity: .45; }
+  .pronto button:disabled { opacity: .45; cursor: not-allowed; }
   .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
@@ -215,6 +221,13 @@
   const cacheCartao = new Map(); // chave -> Promise<{url, arquivo}>
 
   function lerCartao(texto) {
+    const conf = texto.match(/^\s*CONFERIR:\s*(.+)$/im);
+    if (conf) texto = texto.replace(conf[0], "").trimEnd();
+    const r = lerCartao0(texto);
+    if (conf) { r.conferir = conf[1].trim(); r.dados = { ...(r.dados || {}), conferir: r.conferir }; }
+    return r;
+  }
+  function lerCartao0(texto) {
     const m = texto.match(/^\s*CARTAO:\s*(.+)$/im);
     if (!m) return { texto, dados: null };
     const dados = {};
@@ -233,6 +246,27 @@
     else if (/\.\d{3}$/.test(s)) s = s.replace(/\./g, "");
     const n = parseFloat(s);
     return isFinite(n) && n > 0 ? n : null;
+  }
+  // Números que ela escreveu (ex.: "de 69,90 por 50", "15 reais", "R$ 1.200")
+  function numerosDela(texto) {
+    // ignora quantidades e medidas ("5 potes", "6 copos", "500 ml", "2 lugares")
+    const t = String(texto || "").toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:x\b|potes?|pe[çc]as?|pcs?|copos?|ta[çc]as?|x[íi]caras?|pratos?|unidades?|und?|itens?|jogos?|lugares?|toalhas?|len[çc]o[íi]s|fronhas?|cm|mm|ml|l\b|litros?|metros?|m\b|kg|g\b|gramas?|anos?|meses?)/g, " ");
+    return (t.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) || []).map(numero).filter(Boolean);
+  }
+  // Devolve o motivo para pedir confirmação, ou null se está tudo certo
+  function conferirPreco(dados, textoDela) {
+    if (!dados) return null;
+    const de = numero(dados.de), por = numero(dados.por);
+    const r = v => reais(v);
+    if (por) {
+      const nums = numerosDela(textoDela);
+      // o preço novo pode ser o dela ou até R$ 1 a menos (ex.: 50 -> 49,90), nunca mais que 10%
+      const bate = nums.some(n => n - por >= -0.005 && n - por <= Math.min(1, n * 0.1) + 0.005);
+      if (!bate) return `O preço ficou ${r(por)}. Está certo?`;
+      if (de && !nums.some(n => Math.abs(n - de) < 0.011)) return `O preço antigo ficou ${r(de)}. Está certo?`;
+      if (de && de > por && 1 - por / de > 0.55) return `De ${r(de)} por ${r(por)} dá ${Math.round((1 - por / de) * 100)}% de desconto. É isso mesmo?`;
+    }
+    return dados.conferir || null;
   }
   const reais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -688,9 +722,24 @@
     },
   };
 
-  function blocoPronto(t, dados, fotoDaResposta) {
+  function blocoPronto(t, dados, fotoDaResposta, textoDela) {
     const box = document.createElement("div");
     box.className = "pronto";
+    // balão de conferência de preço: bloqueia o envio até ela tocar em "Está certo"
+    const chaveOk = "ok|" + t.slice(0, 120);
+    const motivo = modeloDaResposta.has(chaveOk) ? null : conferirPreco(dados, textoDela);
+    const travar = on => { box.classList.toggle("travado", on); box.querySelectorAll(".b-wa, .b-stories").forEach(b => { b.disabled = on; }); };
+    if (motivo) {
+      const balao = document.createElement("div"); balao.className = "balao-conferir";
+      const p = document.createElement("p"); p.textContent = "⚠️ " + motivo; balao.append(p);
+      const sim = document.createElement("button"); sim.className = "b-certo"; sim.textContent = "✅ Está certo";
+      const nao = document.createElement("button"); nao.className = "b-corrigir"; nao.textContent = "✏️ Corrigir";
+      sim.onclick = () => { modeloDaResposta.set(chaveOk, 1); balao.remove(); travar(false); };
+      nao.onclick = () => { $("texto").value = "O preço certo é "; ajustarAltura(); $("texto").focus(); };
+      const bs = document.createElement("div"); bs.className = "acoes"; bs.append(sim, nao); balao.append(bs);
+      box.append(balao);
+      setTimeout(() => travar(true));
+    }
     const foto = fotoDaResposta === undefined ? ultimaFoto() : fotoDaResposta;
     let cartao = null, usarCartao = true;
 
@@ -767,13 +816,13 @@
     return box;
   }
 
-  function desenharResposta(el, bruto, foto) {
+  function desenharResposta(el, bruto, foto, textoDela) {
     const { texto, dados } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
       if (!t.trim()) return;
-      if (i % 2 === 1) el.append(blocoPronto(t, dados, foto));
+      if (i % 2 === 1) el.append(blocoPronto(t, dados, foto, textoDela));
       else el.append(document.createTextNode(t + "\n"));
     });
   }
@@ -788,6 +837,7 @@
       c.append(v);
     }
     let fotoAntes = null; // cada resposta usa a foto enviada antes dela
+    const dela = []; // o que ela escreveu (para conferir os preços)
     conversa.forEach(m => {
       const d = document.createElement("div");
       d.className = "msg " + (m.role === "user" ? "eu" : "ia");
@@ -795,9 +845,10 @@
         if (m.foto || m.temFoto) fotoAntes = m.foto || null;
         if (m.foto) { const im = document.createElement("img"); im.src = m.foto.url; im.alt = "Foto enviada"; d.append(im); }
         else if (m.temFoto) { const s = document.createElement("div"); s.className = "semfoto"; s.textContent = "📷 foto"; d.append(s); }
-        if (m.texto) d.append(document.createTextNode(m.texto));
+        if (m.texto) { d.append(document.createTextNode(m.texto)); dela.push(m.texto); }
       } else {
-        desenharResposta(d, m.texto, fotoAntes);
+        desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "));
+        if (/TEXTO PRONTO/i.test(m.texto || "")) dela.length = 0; // o próximo pedido começa do zero
       }
       c.append(d);
     });
