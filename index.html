@@ -175,6 +175,7 @@
   .estq-card .topo-e { display: flex; gap: 10px; align-items: center; }
   .estq-card img { width: 56px !important; height: 56px; max-height: none !important; object-fit: cover; border-radius: 8px; margin: 0 !important; flex: none; }
   .estq-card b { color: #1e3a5f; }
+  .estq-card small { color: #5b6478; font-size: 13px; }
   .estq-card .alerta-e { margin-top: 6px; font-size: 14px; font-weight: 700; color: #8a5a00; }
   .estq-card .acoes-e { display: flex; gap: 8px; margin-top: 10px; }
   .estq-card .acoes-e button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 8px; cursor: pointer; }
@@ -353,6 +354,7 @@
 
   // Conversa: {role, texto, foto?: {b64, url, arquivo}, temFoto}
   let conversa = [];
+  let respostaNova = null; // texto da resposta que acabou de chegar
   try {
     conversa = JSON.parse(guardar.ler("conversa2") || "[]").map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId }));
   } catch { conversa = []; }
@@ -1394,9 +1396,10 @@
       // desenha depois que o app terminou de carregar (o módulo do estoque fica mais abaixo no código)
       const vaga = document.createElement("div"); el.append(vaga);
       const f = fotoDoPedido || null; // só a foto do próprio pedido; sem foto, mantém a que o produto já tem
+      const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoEstoque(est, f, textoDela); } catch (e) { console.error(e); }
+        try { c = cartaoEstoque(est, f, textoDela, nova); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     }
@@ -1505,7 +1508,9 @@
       if (!r.ok) throw new Error(dados.erro || "Algo deu errado. Tenta de novo.");
       conversa.push({ role: "assistant", texto: dados.resposta });
       salvarConversa();
+      respostaNova = dados.resposta;
       desenhar();
+      respostaNova = null;
       const ult = $("conversa").lastElementChild;
       if (ult) ult.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
@@ -1895,53 +1900,94 @@
     get(k) { return this.tudo[k]; },
     set(k, v) { this.tudo[k] = v; const c = Object.keys(this.tudo); if (c.length > 400) c.slice(0, c.length - 400).forEach(x => delete this.tudo[x]); guardar.salvar("estq_decisoes", JSON.stringify(this.tudo)); },
   };
-  function cartaoEstoque(e, foto, textoDela) {
+  function cartaoEstoque(e, foto, textoDela, nova) {
     const nome = (e.produto || "").trim(), preco = numero(e.preco), qtd = lerQtd(e.quantidade);
     if (!nome || !preco || qtd === null) return null;
     const chave = "estq|" + nomeComparavel(nome) + "|" + preco + "|" + qtd + "|" + (foto && foto.id || "");
     const estado = decisaoEstq.get(chave);
     if (estado === "nao") return null;
     const card = document.createElement("div"); card.className = "estq-card";
-    const resumo = `<b></b><br>${reais(preco)} · ${textoQtd(qtd)}`;
     const topo = document.createElement("div"); topo.className = "topo-e";
     if (foto && foto.url) { const im = document.createElement("img"); im.src = foto.url; im.alt = ""; topo.append(im); }
     const info = document.createElement("div"); topo.append(info); card.append(topo);
-    const feito = () => {
-      card.classList.add("feito"); info.innerHTML = "✅ Guardado no estoque<br>" + resumo; info.querySelector("b").textContent = nome;
-      card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    const escrever = (titulo, extra) => {
+      info.innerHTML = titulo + "<br><b></b><br>" + reais(preco) + " · " + textoQtd(qtd) + (extra ? "<br><small></small>" : "");
+      info.querySelector("b").textContent = nome;
+      if (extra) info.querySelector("small").textContent = extra;
     };
-    if (estado === "sim") { feito(); return card; }
-    info.innerHTML = "📦 Guardar no estoque?<br>" + resumo; info.querySelector("b").textContent = nome;
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+
+    // guarda e devolve como era antes (para o Desfazer)
+    async function guardarAgora() {
+      const existente = await produtoComNome(nome);
+      const antes = existente ? { preco: existente.preco, qtd: existente.qtd, foto: existente.foto } : null;
+      const item = existente || { nome };
+      item.preco = preco; item.qtd = qtd;
+      if (foto && foto.guardar) item.foto = foto.guardar;
+      await estoque.salvar(item);
+      decisaoEstq.set(chave, "sim");
+      return { item, antes };
+    }
+    function mostrarGuardado(res, comDesfazer) {
+      limpar(); card.classList.add("feito");
+      const extra = res && res.antes ? `Antes: ${textoQtd(res.antes.qtd)}${res.antes.preco !== preco ? " a " + reais(res.antes.preco) : ""}` : "";
+      escrever("✅ Guardado no estoque", extra);
+      if (!comDesfazer || !res) return;
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
+      desf.onclick = async () => {
+        desf.disabled = true;
+        try {
+          if (res.antes) { Object.assign(res.item, res.antes); if (!res.antes.foto) delete res.item.foto; await estoque.salvar(res.item); }
+          else await estoque.apagar(res.item.id);
+        } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+        decisaoEstq.set(chave, "nao");
+        limpar(); card.classList.remove("feito");
+        escrever("↩️ Desfeito: o estoque ficou como estava");
+      };
+      acoes.append(desf); card.append(acoes);
+    }
+
+    if (estado === "sim") { mostrarGuardado(null, false); return card; }
+
     // confere com o que ela escreveu: preço entre os números dela e a quantidade escrita por ela
     const alertas = [];
     if (!numerosDela(textoDela).some(n => Math.abs(n - preco) < 0.011)) alertas.push(`Confira o preço: ficou ${reais(preco)}.`);
     if (!(String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd)) alertas.push(`Confira a quantidade: ficou ${textoQtd(qtd)}.`);
-    const alerta = document.createElement("div"); alerta.className = "alerta-e"; alerta.textContent = alertas.map(a => "⚠️ " + a).join(" ");
-    if (alertas.length) card.append(alerta);
-    const acoes = document.createElement("div"); acoes.className = "acoes-e";
-    const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Guardar";
-    const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
-    acoes.append(sim, nao); card.append(acoes);
-    let existente = null;
-    produtoComNome(nome).then(p => {
-      existente = p;
-      if (p && !card.classList.contains("feito")) {
-        sim.textContent = "Atualizar estoque";
-        const a = document.createElement("div"); a.className = "alerta-e";
-        a.textContent = `Já está no estoque com ${textoQtd(p.qtd)}. Vai ficar com ${textoQtd(qtd)}.`;
-        acoes.before(a);
-      }
-    });
-    sim.onclick = async () => {
-      sim.disabled = true;
-      const item = existente || (await produtoComNome(nome)) || { nome };
-      item.preco = preco; item.qtd = qtd;
-      if (foto && foto.guardar) item.foto = foto.guardar;
-      try { await estoque.salvar(item); } catch { sim.disabled = false; toast("Não consegui guardar. Tenta de novo."); return; }
-      decisaoEstq.set(chave, "sim"); feito(); toast("Guardado no estoque ✅");
-    };
-    nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+
+    // tudo batendo e a resposta acabou de chegar: guarda sem perguntar (com Desfazer)
+    if (nova && !alertas.length) {
+      escrever("📦 Guardando no estoque…");
+      guardarAgora().then(res => { mostrarGuardado(res, true); toast("Guardado no estoque ✅"); }, () => { pedirConfirmacao([]); toast("Não consegui guardar sozinho. Toque em Guardar."); });
+      return card;
+    }
+    pedirConfirmacao(alertas);
     return card;
+
+    // algo não bateu (ou é uma resposta antiga): ela confirma com um toque
+    function pedirConfirmacao(alertas) {
+      limpar();
+      escrever("📦 Guardar no estoque?");
+      if (alertas.length) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = alertas.map(x => "⚠️ " + x).join(" "); card.append(a); }
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Guardar";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      acoes.append(sim, nao); card.append(acoes);
+      produtoComNome(nome).then(p => {
+        if (p && sim.isConnected) {
+          sim.textContent = "Atualizar estoque";
+          const a = document.createElement("div"); a.className = "alerta-e";
+          a.textContent = `Já está no estoque com ${textoQtd(p.qtd)}. Vai ficar com ${textoQtd(qtd)}.`;
+          acoes.before(a);
+        }
+      });
+      sim.onclick = async () => {
+        sim.disabled = true;
+        try { const res = await guardarAgora(); mostrarGuardado(res, true); toast("Guardado no estoque ✅"); }
+        catch { sim.disabled = false; toast("Não consegui guardar. Tenta de novo."); }
+      };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+    }
   }
 
   let tTimer;
