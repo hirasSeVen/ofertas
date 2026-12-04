@@ -312,15 +312,80 @@
     return lw;
   }
 
+  // ---------- onde colocar o preço na foto ----------
+  const LUGARES = ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita"];
+  function normalizarLugar(l) {
+    l = String(l || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "-")
+      .replace("embaixo", "baixo").replace("em-baixo", "baixo").replace("em-cima", "cima").replace("-centro", "");
+    return LUGARES.includes(l) ? l : null;
+  }
+  // Sem indicação do Sonnet: escolhe a região com menos "coisa" (bordas e cores diferentes do fundo)
+  function mapaDaFoto(img) {
+    const N = 40, c = document.createElement("canvas"); c.width = N; c.height = N;
+    const g = c.getContext("2d");
+    const esc = Math.max(N / img.naturalWidth, N / img.naturalHeight);
+    g.drawImage(img, (N - img.naturalWidth * esc) / 2, (N - img.naturalHeight * esc) / 2, img.naturalWidth * esc, img.naturalHeight * esc);
+    const d = g.getImageData(0, 0, N, N).data;
+    const lum = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    // cor média da borda = fundo provável
+    let br = 0, bg = 0, bb = 0, nb = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x < 2 || y < 2 || x > N - 3 || y > N - 3) {
+      const i = (y * N + x) * 4; br += d[i]; bg += d[i + 1]; bb += d[i + 2]; nb++;
+    }
+    br /= nb; bg /= nb; bb /= nb;
+    const e = new Float32Array(N * N);
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      const k = y * N + x, i = k * 4;
+      const grad = Math.abs(lum(k + 1) - lum(k - 1)) + Math.abs(lum(k + N) - lum(k - N));
+      const dif = Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb);
+      e[k] = grad + dif * 0.5;
+    }
+    const soma = (x0, y0, x1, y1) => { let s = 0; for (let y = Math.floor(y0 * N); y < y1 * N; y++) for (let x = Math.floor(x0 * N); x < x1 * N; x++) s += e[y * N + x]; return s; };
+    const caixas = {
+      "baixo": [0.15, 0.68, 0.85, 1], "baixo-esquerda": [0, 0.68, 0.7, 1], "baixo-direita": [0.3, 0.68, 1, 1],
+      "cima": [0.15, 0.1, 0.85, 0.42], "cima-esquerda": [0, 0.1, 0.7, 0.42], "cima-direita": [0.3, 0.1, 1, 0.42],
+    };
+    let melhor = "baixo", menor = Infinity;
+    for (const l of LUGARES) {
+      const v = soma(...caixas[l]) * (l === "baixo" ? 0.85 : 1); // leve preferência pelo rodapé
+      if (v < menor) { menor = v; melhor = l; }
+    }
+    return { lugar: melhor, soma };
+  }
+  // Canto do selo secundário: entre os cantos livres (sem o preço), o que cobre menos o produto
+  function cantoDoSelo(lugar, soma) {
+    const v = lugar.split("-")[0];
+    const opcoes = v === "cima"
+      ? [["baixo-direita", [0.62, 0.68, 1, 1]], ["baixo-esquerda", [0, 0.68, 0.38, 1]]]
+      : [["cima-direita", [0.62, 0, 1, 0.32]], ["cima-esquerda", [0, 0.1, 0.38, 0.42]]];
+    let melhor = opcoes[0][0], menor = Infinity;
+    opcoes.forEach(([nome, cx], i) => { const s = soma(...cx) * (i === 0 ? 0.8 : 1); if (s < menor) { menor = s; melhor = nome; } });
+    return melhor;
+  }
+  // Posição da peça do preço (largura L, altura H) conforme o lugar
+  function posPreco(T, L, H, lugar, margem = 36) {
+    const [v, h] = lugar.split("-");
+    const x = h === "esquerda" ? 24 : h === "direita" ? T - L - 24 : (T - L) / 2;
+    const y = v === "cima" ? 128 : T - H - margem;
+    return { x, y };
+  }
+  // Posição do selo secundário: canto oposto ao preço
+  function posSelo(T, L, H, canto) {
+    const [v, h] = canto.split("-");
+    const x = h === "esquerda" ? 24 : T - L - 28;
+    const y = v === "baixo" ? T - H - 24 : h === "esquerda" ? 112 : 20; // à esquerda, fica abaixo do nome da loja
+    return { x, y };
+  }
+
   // Modelo 2: etiqueta vermelha com o preço + selo "DESCONTO DE X%"
-  function modeloEtiqueta(g, T, dados, R) {
+  function modeloEtiqueta(g, T, dados, R, lugar, canto) {
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
     desenharLoja(g, 36, 36);
 
     if (temDesconto) {
       const off = Math.round((1 - por / de) * 100);
-      const im = R.img.selo, L = 320, H = im.height * L / im.width, x = T - L - 34, y = 26;
+      const im = R.img.selo, L = 320, H = im.height * L / im.width, { x, y } = posSelo(T, L, H, canto);
       g.drawImage(im, x, y, L, H);
       // círculo vermelho ocupa ~ do topo até 63% da altura; a fita fica embaixo
       const cx = x + L * 0.47;
@@ -330,7 +395,7 @@
     }
 
     const im = R.img.etiqueta, L = 740, H = im.height * L / im.width;
-    const x = (T - L) / 2, y = T - H - 40;
+    const { x, y } = posPreco(T, L, H, lugar, 40);
     g.drawImage(im, x, y, L, H);
     const cx = x + L * 0.54, larg = L * 0.72;
     if (temDesconto) {
@@ -343,18 +408,20 @@
   }
 
   // Modelo 3: "SUPER OFERTA!" com fogo + pincelada preta (atrás) e vermelha (na frente)
-  function modeloPincelada(g, T, dados, R) {
+  function modeloPincelada(g, T, dados, R, lugar, canto) {
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
     desenharLoja(g, 36, 36);
 
     const so = R.img.super_oferta, LS = 450, HS = so.height * LS / so.width;
-    g.drawImage(so, T - LS - 28, 18, LS, HS);
+    const ps = posSelo(T, LS, HS, canto);
+    g.drawImage(so, ps.x, ps.y, LS, HS);
 
     const preto = R.img.pincel_preto, verm = R.img.pincel_vermelho;
     const LV = 900, HV = verm.height * LV / verm.width;
     const LP = 760, HP = preto.height * LP / preto.width;
-    const xv = (T - LV) / 2, yv = T - HV - 50;
+    const grupoH = HV + HP * 0.62, pg = posPreco(T, LV, grupoH, lugar, 50);
+    const xv = pg.x, yv = pg.y + HP * 0.62;
     const xp = xv + 40, yp = yv - HP * 0.62;
     g.drawImage(preto, xp, yp, LP, HP);
     g.drawImage(verm, xv, yv, LV, HV);
@@ -368,13 +435,13 @@
   }
 
   // Modelo 1: estrela amarela com o preço + faixa "OFERTA ESPECIAL!"
-  function modeloEstrela(g, T, dados, R) {
+  function modeloEstrela(g, T, dados, R, lugar, canto) {
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
     desenharLoja(g, 36, 36);
 
     // faixa no canto de cima; o texto acompanha a subida da faixa
-    const fx = R.img.faixa, LF = 450, HF = fx.height * LF / fx.width, xf = T - LF - 26, yf = 22;
+    const fx = R.img.faixa, LF = 450, HF = fx.height * LF / fx.width, { x: xf, y: yf } = posSelo(T, LF, HF, canto);
     g.drawImage(fx, xf, yf, LF, HF);
     g.save();
     g.translate(xf + LF * 0.5, yf + HF * 0.42); g.rotate(-0.05);
@@ -383,7 +450,7 @@
     g.restore();
 
     const im = R.img.estrela, L = 740, H = im.height * L / im.width;
-    const x = (T - L) / 2, y = T - H - 20;
+    const { x, y } = posPreco(T, L, H, lugar, 20);
     g.drawImage(im, x, y, L, H);
     const cx = x + L * 0.5, escuro = "#1b1410";
     const preco = pedacosPrecoNovo(por, 168).map(p => ({ ...p, cor: "#e3131b", duplo: true }));
@@ -490,9 +557,12 @@
     g.drawImage(img, (T - w) / 2, (T - h) / 2, w, h);
     g.filter = "none";
 
-    if (modelo === "etiqueta") modeloEtiqueta(g, T, dados, R);
-    else if (modelo === "pincelada") modeloPincelada(g, T, dados, R);
-    else if (modelo === "estrela") modeloEstrela(g, T, dados, R);
+    const mapa = mapaDaFoto(img);
+    const lugar = normalizarLugar(dados.lugar) || mapa.lugar;
+    const canto = cantoDoSelo(lugar, mapa.soma);
+    if (modelo === "etiqueta") modeloEtiqueta(g, T, dados, R, lugar, canto);
+    else if (modelo === "pincelada") modeloPincelada(g, T, dados, R, lugar, canto);
+    else if (modelo === "estrela") modeloEstrela(g, T, dados, R, lugar, canto);
     else modeloClassico(g, T, dados);
 
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
