@@ -52,6 +52,19 @@
   .b-certo { background: #1f8f4e; color: #fff; } .b-corrigir { background: #fff; color: #6b4a00; border: 2px solid #e0a100; }
   .pronto.travado img.cartao { opacity: .45; }
   .pronto button:disabled { opacity: .45; cursor: not-allowed; }
+  #camera { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; }
+  #camera.hidden { display: none; }
+  #camVideo { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
+  .cam-moldura { position: absolute; left: 6%; right: 6%; top: 12%; bottom: 22%; border: 4px dashed rgba(255,255,255,.75); border-radius: 18px; pointer-events: none; transition: border-color .2s; }
+  #camera[data-estado="ajuste"] .cam-moldura { border-color: #ffd23f; }
+  #camera[data-estado="quase"] .cam-moldura { border-color: #ffd23f; border-style: solid; }
+  #camera[data-estado="bom"] .cam-moldura { border-color: #2ecc71; border-style: solid; }
+  #camDica { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: max-content; max-width: 90%; text-align: center; background: rgba(0,0,0,.65); color: #fff; font-weight: 700; font-size: 18px; padding: 10px 16px; border-radius: 14px; }
+  .cam-barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-around; padding: 18px 10px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+  .cam-barra button { font: inherit; font-weight: 700; color: #fff; background: rgba(255,255,255,.18); border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+  #camTirar { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.5); background-clip: padding-box; padding: 0; }
+  #camera.flash::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: .8; }
+  button.b-foto { border: 0; font-size: 22px; cursor: pointer; }
   .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
@@ -109,12 +122,23 @@
       <button id="tirarFoto">✕ Tirar foto</button>
     </div>
     <div class="linha">
-      <label class="b-foto" title="Foto">📷<input type="file" id="foto" accept="image/*"></label>
+      <button class="b-foto" id="abrirCamera" title="Tirar foto" aria-label="Tirar foto">📷</button>
+      <input type="file" id="foto" accept="image/*" hidden>
       <textarea id="texto" rows="1" placeholder="Escreva aqui..."></textarea>
       <button id="enviar">Enviar</button>
     </div>
   </div>
 </footer>
+<div id="camera" class="hidden">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="cam-moldura"></div>
+  <div id="camDica">Preparando a câmera…</div>
+  <div class="cam-barra">
+    <button id="camGaleria">🖼️ Galeria</button>
+    <button id="camTirar" aria-label="Tirar foto agora"></button>
+    <button id="camFechar">✕ Fechar</button>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -209,6 +233,146 @@
     $("texto").focus();
   });
   $("tirarFoto").addEventListener("click", () => { fotoAtual = null; $("fotoEscolhida").classList.add("hidden"); });
+
+  // ---------- câmera inteligente: orienta e tira a foto sozinha quando o produto está bem enquadrado ----------
+  const camera = (() => {
+    let stream = null, rodando = false, ultimoCinza = null, picoNitidez = 0;
+    const video = $("camVideo"), dica = $("camDica"), caixa = $("camera");
+    const N = 512; // tamanho da análise (menor que isso a IA não enxerga bem); a foto final sai na resolução da câmera
+
+    function mostrarDica(t, estado) { dica.textContent = t; caixa.dataset.estado = estado || ""; }
+
+    async function abrir() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("foto").click(); return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      } catch { $("foto").click(); return; } // sem permissão: usa a câmera/galeria normal do celular
+      video.srcObject = stream;
+      caixa.classList.remove("hidden");
+      await video.play().catch(() => {});
+      ultimoCinza = null; picoNitidez = 0; rodando = true;
+      mostrarDica("Preparando a câmera…");
+      laco();
+    }
+    function fechar() {
+      rodando = false;
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null; video.srcObject = null;
+      caixa.classList.add("hidden");
+    }
+
+    async function tirar() {
+      if (!stream || !video.videoWidth) return;
+      const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext("2d").drawImage(video, 0, 0);
+      caixa.classList.add("flash");
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+      fechar(); caixa.classList.remove("flash");
+      try { fotoAtual = await prepararFoto(new File([blob], "foto.jpg", { type: "image/jpeg" })); }
+      catch { toast("Não consegui usar essa foto. Tenta de novo."); return; }
+      $("fotoMini").src = fotoAtual.url;
+      $("fotoEscolhida").classList.remove("hidden");
+      toast("📸 Foto tirada! Agora escreva o que é e o preço.");
+      $("texto").focus();
+    }
+
+    // nitidez (variação do contorno) e movimento entre um quadro e outro, numa imagem pequena em cinza
+    function nitidezEMovimento(g) {
+      const M = 96, d = g.getImageData(0, 0, M, M).data, cinza = new Float32Array(M * M);
+      for (let i = 0; i < M * M; i++) cinza[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+      let soma = 0, soma2 = 0, n = 0;
+      for (let y = 1; y < M - 1; y++) for (let x = 1; x < M - 1; x++) {
+        const k = y * M + x, l = 4 * cinza[k] - cinza[k - 1] - cinza[k + 1] - cinza[k - M] - cinza[k + M];
+        soma += l; soma2 += l * l; n++;
+      }
+      const nit = soma2 / n - (soma / n) ** 2;
+      let mov = 0;
+      if (ultimoCinza) { for (let i = 0; i < M * M; i++) mov += Math.abs(cinza[i] - ultimoCinza[i]); mov /= M * M; }
+      else mov = 99;
+      ultimoCinza = cinza;
+      return { nit, mov };
+    }
+
+    async function analisar() {
+      const c = document.createElement("canvas"); c.width = N; c.height = N;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      // movimento/nitidez primeiro (rápido)
+      const p = document.createElement("canvas"); p.width = 96; p.height = 96;
+      const pg = p.getContext("2d", { willReadFrequently: true }); pg.drawImage(video, 0, 0, 96, 96);
+      const { nit, mov } = nitidezEMovimento(pg);
+      g.drawImage(video, 0, 0, N, N);
+      const d = g.getImageData(0, 0, N, N).data, t = new Float32Array(3 * N * N);
+      for (let i = 0, k = 0; i < N * N; i++, k += 4) {
+        t[i] = (d[k] - 128) / 256; t[i + N * N] = (d[k + 1] - 128) / 256; t[i + 2 * N * N] = (d[k + 2] - 128) / 256;
+      }
+      const sess = await carregarIA();
+      const o = (await sess.run({ [sess.inputNames[0]]: new ort.Tensor("float32", t, [1, 3, N, N]) }))[sess.outputNames[0]].data;
+      let mn = Infinity, mx = -Infinity;
+      for (let i = 0; i < N * N; i++) { if (o[i] < mn) mn = o[i]; if (o[i] > mx) mx = o[i]; }
+      let area = 0, algum = 0, meio = 0, x0 = N, y0 = N, x1 = -1, y1 = -1;
+      const linhas = new Uint16Array(N), colunas = new Uint16Array(N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const a = (o[y * N + x] - mn) / (mx - mn || 1);
+        if (a > 0.15) { algum++; if (a < 0.85) meio++; }
+        if (a > 0.5) { area++; linhas[y]++; colunas[x]++; }
+      }
+      const cl = Math.max(2, Math.max(...linhas) * 0.03), cc = Math.max(2, Math.max(...colunas) * 0.03);
+      for (let y = 0; y < N; y++) if (linhas[y] >= cl) { if (y0 === N) y0 = y; y1 = y; }
+      for (let x = 0; x < N; x++) if (colunas[x] >= cc) { if (x0 === N) x0 = x; x1 = x; }
+      return { area: area / (N * N), macio: algum ? meio / algum : 1, x0: x0 / N, y0: y0 / N, x1: (x1 + 1) / N, y1: (y1 + 1) / N, nit, mov };
+    }
+
+    // depois que a IA aprovou o enquadramento: confere rapidinho se o celular fica parado por ~0,9 s
+    async function ficouParado(simples) {
+      const p = document.createElement("canvas"); p.width = 96; p.height = 96;
+      const pg = p.getContext("2d", { willReadFrequently: true });
+      if (simples) { pg.drawImage(video, 0, 0, 96, 96); picoNitidez = nitidezEMovimento(pg).nit; }
+      for (let i = 0; i < (simples ? 10 : 6); i++) {
+        await new Promise(r => setTimeout(r, 150));
+        if (!rodando) return false;
+        pg.drawImage(video, 0, 0, 96, 96);
+        const { nit, mov } = nitidezEMovimento(pg);
+        if (mov > 7 || nit < picoNitidez * 0.55) { mostrarDica("Segure firme…", "quase"); return false; }
+      }
+      return true;
+    }
+
+    async function laco() {
+      while (rodando) {
+        const t0 = performance.now();
+        let r = null;
+        if (iaRapida === null) carregarIA().catch(() => {}); // descobre se o celular tem GPU boa
+        if (iaRapida === false) { // celular mais simples: sem IA ao vivo
+          mostrarDica("Coloque o produto inteiro dentro da moldura", "ajuste");
+          await new Promise(res => setTimeout(res, 1500));
+          if (rodando && video.videoWidth) { picoNitidez = 0; mostrarDica("Segure firme…", "quase"); if (await ficouParado(true)) { mostrarDica("📸", "bom"); await tirar(); break; } }
+          continue;
+        }
+        try { if (video.videoWidth && iaRapida) r = await analisar(); } catch { r = null; }
+        if (!rodando) break;
+        let ok = false;
+        if (!r) mostrarDica("Preparando a câmera…");
+        else if (r.macio > 0.3 || r.area < 0.03) mostrarDica("Aponte para o produto", "ajuste");
+        else if (r.x0 < 0.03 || r.y0 < 0.03 || r.x1 > 0.97 || r.y1 > 0.97) mostrarDica("Afaste um pouco: o produto tem que caber inteiro", "ajuste");
+        else if (r.area < 0.1) mostrarDica("Chegue um pouco mais perto", "ajuste");
+        else if (Math.abs((r.x0 + r.x1) / 2 - 0.5) > 0.17 || Math.abs((r.y0 + r.y1) / 2 - 0.5) > 0.2) mostrarDica("Deixe o produto no meio", "ajuste");
+        else if (r.mov > 9) mostrarDica("Segure firme…", "quase");
+        else { ok = true; picoNitidez = r.nit; mostrarDica("Perfeito, segure assim…", "bom"); }
+        if (ok && await ficouParado()) { mostrarDica("📸", "bom"); await tirar(); break; }
+        // dá um respiro para o celular entre uma análise e outra
+        await new Promise(res => setTimeout(res, Math.max(150, 450 - (performance.now() - t0))));
+      }
+    }
+
+    $("abrirCamera").addEventListener("click", abrir);
+    $("camFechar").addEventListener("click", fechar);
+    $("camTirar").addEventListener("click", tirar);
+    $("camGaleria").addEventListener("click", () => { fechar(); $("foto").click(); });
+    return { abrir, fechar };
+  })();
+
+
 
   // ---------- desenho da conversa ----------
   function ultimaFoto() {
@@ -550,19 +714,44 @@
     return null;
   }
 
-  let sessaoIA = null;
+  // Escolhe o jeito de rodar a IA conforme o celular:
+  //  - com placa de vídeo compatível (WebGPU + f16): modelo meia precisão na GPU (~1 s por recorte)
+  //  - sem isso: modelo leve no processador, em segundo plano (pode levar 30 s a 2 min); a câmera usa só checagens leves
+  // O modelo baixado fica guardado no aparelho (Cache Storage) para não baixar de novo.
+  let sessaoIA = null, iaRapida = null;
+  async function temGPUBoa() {
+    try {
+      if (!navigator.gpu) return false;
+      const a = await navigator.gpu.requestAdapter();
+      return !!(a && a.features.has("shader-f16"));
+    } catch { return false; }
+  }
+  async function baixarModelo(url) {
+    try {
+      const cache = await caches.open("ia-v1");
+      let r = await cache.match(url);
+      if (!r) { r = await fetch(url); if (!r.ok) throw new Error("download"); await cache.put(url, r.clone()); }
+      return new Uint8Array(await r.arrayBuffer());
+    } catch { return url; } // sem Cache Storage: deixa o próprio onnxruntime baixar
+  }
   function carregarIA() {
     if (!sessaoIA) {
-      sessaoIA = new Promise((ok, erro) => {
-        if (window.ort) return ok();
-        const s = document.createElement("script"); s.src = "ia/ort.wasm.min.js";
-        s.onload = ok; s.onerror = erro; document.head.append(s);
-      }).then(() => {
+      sessaoIA = (async () => {
+        iaRapida = await temGPUBoa();
+        if (!window.ort) await new Promise((ok, erro) => {
+          const s = document.createElement("script"); s.src = iaRapida ? "ia/ort.webgpu.min.js" : "ia/ort.wasm.min.js";
+          s.onload = ok; s.onerror = erro; document.head.append(s);
+        });
         ort.env.wasm.wasmPaths = new URL("ia/", location.href).href;
         ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        if (iaRapida) {
+          try {
+            return await ort.InferenceSession.create(await baixarModelo("ia/isnet-fp16.onnx"), { executionProviders: ["webgpu"] });
+          } catch { iaRapida = false; } // GPU falhou: cai para o processador
+        }
         ort.env.wasm.proxy = true; // roda em segundo plano, sem travar a tela
-        return ort.InferenceSession.create("ia/isnet-q8.onnx", { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-      });
+        return ort.InferenceSession.create(await baixarModelo("ia/isnet-q8.onnx"), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      })();
       sessaoIA.catch(() => { sessaoIA = null; });
     }
     return sessaoIA;
@@ -646,21 +835,31 @@
   }
 
   // Desenha o fundo e o produto recortado, com sombra, num cartão W x H
-  async function montarNoFundo(g, W, H, produto, fundo) {
+  async function montarNoFundo(g, W, H, produto, fundo, deitado) {
     const F = FUNDOS[fundo], bg = await carregarImg(F.arquivo);
     const e = Math.max(W / bg.width, H / bg.height), bw = bg.width * e, bh = bg.height * e;
     const oy = (H - bh) * 0.55;
     g.drawImage(bg, (W - bw) / 2, oy, bw, bh);
     // tamanho: cabe numa caixa central, deixando espaço para logo e selos
-    const k = Math.min(W * 0.68 / produto.width, H * 0.50 / produto.height);
+    // o maior tamanho possível: alto e fino pode subir entre a logo e o selo (cantos de cima); largo usa quase toda a largura
+    let base = F.mesa ? oy + bh * 0.60 + H * 0.15 : H * (deitado ? 0.86 : 0.77); // apoiado na mesa / no chão do estúdio
+    let k;
+    if (deitado) k = Math.min(W * 0.64 / produto.width, (base - H * 0.07) / produto.height); // deitado: produto à esquerda, coluna de selos à direita
+    else {
+      const kAlto = Math.min(W * 0.36 / produto.width, H * 0.70 / produto.height);
+      const kLargo = Math.min(W * 0.84 / produto.width, H * 0.53 / produto.height);
+      k = Math.max(kAlto, kLargo);
+    }
     const pw = produto.width * k, ph = produto.height * k;
-    const base = F.mesa ? oy + bh * 0.60 + H * 0.14 : H * 0.75; // apoiado na mesa / no chão do estúdio
-    const x = (W - pw) / 2, y = base - ph;
+    // no estúdio (sem mesa) um produto baixinho não precisa ficar lá embaixo: sobe para perto do meio
+    if (deitado && !F.mesa) base = Math.max(H * 0.62, Math.min(base, H * 0.55 + ph / 2));
+    const cx = deitado ? Math.max(W * 0.03 + pw / 2, W * 0.35) : W / 2;
+    const x = cx - pw / 2, y = base - ph;
     // sombra de contato (elipse desfocada) + sombra suave do próprio produto
     g.save();
     g.filter = `blur(${Math.round(W * 0.018)}px)`;
     g.fillStyle = "rgba(40,28,18,0.45)";
-    g.beginPath(); g.ellipse(W / 2, base - ph * 0.01, pw * 0.46, Math.max(10, pw * 0.045), 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, base - ph * 0.01, pw * 0.46, Math.max(10, pw * 0.045), 0, 0, Math.PI * 2); g.fill();
     g.restore();
     g.save();
     g.shadowColor = "rgba(30,20,10,0.28)"; g.shadowBlur = W * 0.035; g.shadowOffsetY = W * 0.012;
@@ -674,11 +873,13 @@
     const [img, R] = await Promise.all([carregarImg(foto.url), carregarRecursos()]);
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const comFundo = produto && FUNDOS[fundo];
-    // Com fundo novo: formato 4:5 (bom no WhatsApp e no feed). Sem: o formato da própria foto (entre 16:9 e 9:16)
-    const W = 1080, H = comFundo ? 1350 : Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
+    // Com fundo novo, o formato segue o produto: largo -> deitado 4:3; o resto -> em pé 4:5 (ambos ficam bem no WhatsApp e no feed).
+    // Sem fundo novo: o formato da própria foto (entre 16:9 e 9:16)
+    const deitado = !!comFundo && produto.width / produto.height > 1.4;
+    const W = 1080, H = comFundo ? (deitado ? 810 : 1350) : Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    if (comFundo) await montarNoFundo(g, W, H, produto, fundo);
+    if (comFundo) await montarNoFundo(g, W, H, produto, fundo, deitado);
     else {
       const e = Math.max(W / iw, H / ih);
       g.filter = "brightness(1.06) contrast(1.06) saturate(1.1)";
@@ -691,14 +892,25 @@
     const s = Math.min(W, H) / 1080;
     const logo = R.img.logo, wl = 330 * s * (W > H ? 0.85 : 1), hl = logo.height * wl / logo.width;
     const preco = pecaPreco(modelo, dados, R), selo = pecaSelo(modelo, dados, R);
-    const kp = 0.72 * s, ks = 0.85 * s;
+    const kp = 0.72 * s * (deitado ? 0.85 : 1), ks = 0.85 * s * (deitado ? 0.85 : 1);
     const pecas = [
       { nome: "logo", w: wl, h: hl, pedido: normalizarPos("cima-" + (dados.logo || "")), opcoes: ["cima-esquerda", "cima-direita"] },
       { nome: "preco", w: preco.w * kp, h: preco.h * kp, pedido: normalizarPos(dados.preco), preferir: "baixo", opcoes: ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita", "meio-esquerda", "meio-direita"] },
       { nome: "selo", w: selo.w * ks, h: selo.h * ks, pedido: normalizarPos(dados.selo), opcoes: ["cima-direita", "cima-esquerda", "baixo-direita", "baixo-esquerda", "meio-direita", "meio-esquerda"] },
     ];
     // com fundo novo o produto mudou de lugar: os lugares sugeridos para a foto original não valem
-    if (comFundo) pecas.forEach(p => { p.pedido = null; });
+    // e os cantos de cima e a faixa de baixo ficam livres de propósito: logo e selo em cima, preço embaixo
+    if (comFundo) {
+      pecas.forEach(p => { p.pedido = null; });
+      pecas[1].opcoes = ["baixo", "baixo-esquerda", "baixo-direita"];
+      pecas[2].opcoes = ["cima-direita", "cima-esquerda"];
+      pecas[0].pedido = "cima-esquerda"; pecas[1].pedido = "baixo";
+      if (deitado) { // coluna à direita: logo em cima, selo no meio, preço embaixo
+        pecas[0].opcoes = ["cima-direita"]; pecas[0].pedido = "cima-direita";
+        pecas[2].opcoes = ["meio-direita", "cima-esquerda"]; pecas[2].pedido = "meio-direita";
+        pecas[1].opcoes = ["baixo-direita", "baixo"]; pecas[1].pedido = "baixo-direita";
+      }
+    }
     posicionar(pecas, W, H, cobre);
     const [pl, pp, ps] = pecas;
 
