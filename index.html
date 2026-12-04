@@ -3024,11 +3024,24 @@
       const p = acharProduto(await estoque.todos(), nome);
       if (!p) { card.classList.add("problema"); escrever("⚠️ Não achei no estoque", "Confira o nome na tela do Estoque."); return; }
       foto(p);
-      if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda anotada", `${textoQtd(qtd)} vendida${qtd === 1 ? "" : "s"}`, p.nome); return; }
+      if (estado === "sim") {
+        card.classList.add("feito");
+        const linhaQtd = `${textoQtd(qtd)} vendida${qtd === 1 ? "" : "s"}`;
+        escrever("✅ Venda anotada", linhaQtd, p.nome);
+        // conversa reaberta: procura a venda gravada desta linha para mostrar o valor
+        if (idMsg) loja.vendas.todos().then(vs => {
+          const deles = vs.filter(x => x.msg === idMsg && !x.kit && x.produtoId === p.id);
+          const reg = deles.find(x => x.linha === (idx || 0)) || deles.find(x => x.linha == null && x.qtd === qtd);
+          if (!reg) return;
+          const cheio = numero(reg.totalCheio) || numero(reg.total) || 0;
+          acompanharVendas(card, [reg.id], t => escrever("✅ Venda anotada", `${linhaQtd} · ${valorComAjuste(t, cheio)}`, p.nome));
+        }).catch(() => {});
+        return;
+      }
 
       const unit = precoDaVenda(v, p, qtd), totalVenda = Math.round(unit * qtd * 100) / 100;
       const baixar = async () => {
-        const r = await registrarVenda(p, qtd, { preco: unit, total: totalVenda, msg: idMsg || null }), antes = r.antes;
+        const r = await registrarVenda(p, qtd, { preco: unit, total: totalVenda, msg: idMsg || null, linha: idx || 0 }), antes = r.antes;
         decisaoEstq.set(chave, "sim");
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
         const linhaQtd = `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""}`;
@@ -3675,8 +3688,8 @@
     return { arquivo: new File([blob], `${k.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), texto: textoDoKit(k, soma), guardar: blob };
   }
   // Vende n kits: tira cada produto e guarda uma venda por produto, dividindo o valor do kit pelo preço de cada um
-  function venderKit(k, n, totalDito, msg) { return emFila(() => venderKit0(k, n, totalDito, msg)); }
-  async function venderKit0(k, n, totalDito, msg) {
+  function venderKit(k, n, totalDito, msg, linha) { return emFila(() => venderKit0(k, n, totalDito, msg, linha)); }
+  async function venderKit0(k, n, totalDito, msg, linha) {
     const prods = await estoque.todos(), res = resolverKit(k, prods);
     if (res.faltando.length) throw new Error("falta " + res.faltando.join(", "));
     const total = centavos(totalDito || k.preco * n), base = res.itens.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0) || res.itens.length;
@@ -3694,7 +3707,7 @@
         const antes = i.p.qtd || 0;
         i.p.qtd = Math.max(0, antes - q); await estoque.salvar(i.p);
         tirado.push({ p: i.p, q: antes - i.p.qtd });
-        regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome }));
+        regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome, ...(msg ? { linha: linha || 0 } : {}) }));
       }
     } catch (e) {
       // falhou no meio: devolve o que já tinha saído do estoque e apaga as vendas já gravadas
@@ -3718,7 +3731,20 @@
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
     const k = acharKit(nomeKit);
     if (!k) { card.classList.add("problema"); escrever("⚠️ Não achei esse kit", nomeKit, "Confira em Estoque › Kits."); return card; }
-    if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda de kit anotada", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""}`); return card; }
+    if (estado === "sim") {
+      card.classList.add("feito");
+      const linhaQtd = `${qtd} kit${qtd > 1 ? "s" : ""}`;
+      escrever("✅ Venda de kit anotada", k.nome, linhaQtd);
+      // conversa reaberta: soma as vendas gravadas deste kit nesta mensagem
+      if (idMsg) loja.vendas.todos().then(vs => {
+        let deles = vs.filter(x => x.msg === idMsg && x.kit === k.nome);
+        if (deles.some(x => x.linha != null)) deles = deles.filter(x => x.linha === (idx || 0));
+        if (!deles.length) return;
+        const cheio = centavos(deles.reduce((s2, x) => s2 + (numero(x.totalCheio) || numero(x.total) || 0), 0));
+        acompanharVendas(card, deles.map(x => x.id), t => escrever("✅ Venda de kit anotada", k.nome, `${linhaQtd} · ${valorComAjuste(t, cheio)}`));
+      }).catch(() => {});
+      return card;
+    }
     escrever("🧾 Venda de kit…", k.nome);
     (async () => {
       const res = resolverKit(k, await estoque.todos());
@@ -3726,7 +3752,7 @@
       const totalDito = numero(v.total) || (numero(v.preco) ? numero(v.preco) * qtd : 0);
       const total = centavos(totalDito || k.preco * qtd);
       const fazer = async () => {
-        const r = await venderKit(k, qtd, total, idMsg);
+        const r = await venderKit(k, qtd, total, idMsg, idx);
         decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
         const linhaKit = t => `${qtd} kit${qtd > 1 ? "s" : ""} · ${valorComAjuste(t, r.total)} · ficou ${r.linhas.join(", ")}`;
         escrever("✅ Venda de kit anotada", k.nome, linhaKit(r.total));
