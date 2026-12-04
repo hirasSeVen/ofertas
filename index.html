@@ -267,6 +267,29 @@
   .estq-botoes { display: flex; gap: 8px; margin: 8px 0 6px; }
   .estq-botoes .gerar-catalogo { flex: 1 1 0; margin: 0; font-size: 16px; padding-left: 6px; padding-right: 6px; line-height: 1.2; }
   .gerar-catalogo.novidade { background: #7b3fa0; }
+  .gerar-catalogo.kits { background: #1f7a5a; }
+  .estq-botoes .gerar-catalogo { white-space: pre-line; font-size: 15px; }
+  .kit-i { background: #fff; border: 1px solid #e3e7ef; border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .kit-i .kit-topo { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .kit-i .kit-topo b { color: #1e3a5f; font-size: 16px; } .kit-i .kit-topo strong { color: #c2410c; font-size: 17px; white-space: nowrap; }
+  .kit-i small { display: block; color: #5b6478; font-size: 13px; margin-top: 3px; } .kit-i small.falta { color: #b4232a; font-weight: 700; }
+  .kit-i .kit-acoes { display: flex; gap: 6px; margin-top: 10px; }
+  .kit-i .kit-acoes button { flex: 1; font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 4px; cursor: pointer; background: #f2f4f8; color: #4a5468; }
+  .kit-i .kit-acoes .k-anunciar { background: #c2410c; color: #fff; } .kit-i .kit-acoes .k-apagar { flex: none; padding: 9px 12px; }
+  .kit-i .kit-feito { margin-top: 8px; font-size: 14px; color: #2e7d4f; font-weight: 700; } .kit-i .kit-feito button { font: inherit; font-size: 14px; color: #3d7fcf; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0 4px; }
+  .kit-prod { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid #eef0f5; }
+  .kit-prod:first-child { border-top: 0; }
+  .kit-prod img, .kit-prod .sem { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #efe7de; flex: none; }
+  .hist-folha .kit-prod img, .hist-folha .kit-prod .sem { width: 44px !important; height: 44px !important; max-height: none !important; margin: 0 !important; aspect-ratio: auto !important; border-radius: 8px; object-fit: cover; flex: none; }
+  .kit-prod .n { flex: 1; font-size: 15px; color: #1e3a5f; } .kit-prod .n small { display: block; color: #6b7385; font-size: 13px; }
+  .kit-prod .passo { display: flex; align-items: center; gap: 6px; flex: none; }
+  .kit-prod .passo button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cfd6e4; background: #fff; font-size: 20px; font-weight: 700; color: #3d7fcf; cursor: pointer; line-height: 1; }
+  .kit-prod .passo span { min-width: 18px; text-align: center; font-weight: 800; color: #1e3a5f; }
+  .kit-prod.on { background: #eef6f1; border-radius: 10px; }
+  .k-link { display: block; margin: 10px auto 0; font: inherit; font-size: 15px; color: #3d7fcf; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+  .lembrete-box textarea, .estq-card textarea.lembrete { width: 100%; box-sizing: border-box; min-height: 150px; font: inherit; font-size: 15px; line-height: 1.4; padding: 10px; border: 1px solid #cfd6e4; border-radius: 10px; margin-top: 8px; resize: vertical; }
+  .lembrete-box small { display: block; color: #6b7385; font-size: 13px; margin-top: 4px; }
+  .b-lembrete { flex: none; width: 100%; margin-top: 10px; font: inherit; font-size: 16px; font-weight: 700; color: #6a2f91; background: #f3ecfa; border: 0; border-radius: 14px; padding: 12px 10px; cursor: pointer; }
   .estq-filtro { margin: 2px 0 8px; } .estq-filtro:empty { display: none; }
   .nov-periodo { justify-content: center; margin: 2px 0 8px; }
   .hist-folha .nov-img { display: block; width: 100%; max-height: min(52vh, 440px); object-fit: contain; border-radius: 10px; margin: 4px 0 12px; cursor: zoom-in; }
@@ -396,6 +419,39 @@
       <div class="parte" id="contaParte" hidden><input id="contaValor" inputmode="decimal" placeholder="Quanto ela pagou?"><button class="f-sim" id="contaOk" style="flex:none;padding:0 18px">OK</button></div>
     </div>
     <button class="estq-salvar" id="contaExtrato">📄 Enviar extrato para a cliente</button>
+    <button class="b-lembrete" id="contaLembrar">💬 Lembrar de pagar</button>
+    <div class="lembrete-box" id="contaLembrete" hidden>
+      <small id="contaLembreteInfo"></small>
+      <textarea id="contaMsg" aria-label="Mensagem de lembrete"></textarea>
+      <small>Pode mudar o texto antes de enviar. O extrato vai junto.</small>
+      <button class="estq-salvar" id="contaMsgEnviar">Enviar lembrete no WhatsApp</button>
+    </div>
+  </div>
+</div>
+<div id="kitPopup" class="popup-centro">
+  <div class="hist-folha estq-form" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3 id="kitTitulo">Kits</h3>
+    <div id="kitTelaLista">
+      <div class="hist-quando">Junte produtos do estoque num kit com preço especial. Ao vender o kit, cada produto sai do estoque.</div>
+      <div id="kitLista"></div>
+      <button class="estq-salvar" id="kitNovoBtn">+ Montar kit</button>
+    </div>
+    <div id="kitTelaForm" hidden>
+      <div class="hist-quando">Toque no + dos produtos que entram no kit.</div>
+      <div id="kitProdutos"></div>
+      <label>Nome do kit<input id="kitNome" type="text" autocomplete="off" maxlength="60"></label>
+      <label>Preço do kit (R$)<input id="kitPreco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 189,90"></label>
+      <div class="hist-quando" id="kitSoma"></div>
+      <button class="estq-salvar" id="kitSalvar">Salvar kit</button>
+      <button class="k-link" id="kitCancelar">‹ Voltar aos kits</button>
+    </div>
+    <div id="kitTelaVer" hidden>
+      <img class="nov-img" id="kitImg" alt="Anúncio do kit">
+      <div class="hist-botoes"><button class="h-enviar" id="kitEnviar">Enviar no WhatsApp</button></div>
+      <button class="b-stories" id="kitStories">📲 Postar nos Stories</button>
+      <button class="k-link" id="kitVoltar">‹ Voltar aos kits</button>
+    </div>
   </div>
 </div>
 <div id="fiadoNovo" class="popup-centro">
@@ -416,8 +472,9 @@
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Estoque</h2></div>
     <div class="tipos estq-filtro" id="estqFiltro"></div>
     <div class="estq-botoes">
-      <button class="gerar-catalogo" id="estqCatalogo">📖 Gerar catálogo</button>
-      <button class="gerar-catalogo novidade" id="estqNovidade">✨ Chegou novidade</button>
+      <button class="gerar-catalogo" id="estqCatalogo">📖 Catálogo</button>
+      <button class="gerar-catalogo novidade" id="estqNovidade">✨ Novidades</button>
+      <button class="gerar-catalogo kits" id="estqKits">🎁 Kits</button>
     </div>
     <div id="estqLista" class="hist-grade"></div>
   </div>
@@ -847,13 +904,15 @@
       const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); });
       return d;
     };
-    const fiado = linhaCampos("FIADO"), pago = linhaCampos("PAGO"), extrato = linhaCampos("EXTRATO");
+    const fiado = linhaCampos("FIADO"), pago = linhaCampos("PAGO"), extrato = linhaCampos("EXTRATO"), kit = linhaCampos("KIT"), cobrar = linhaCampos("COBRAR");
     const r = lerCartao1(texto);
     if (cat) r.catalogo = { tipos: tiposDoTexto(cat[1]) };
     if (nov) { const d = parseInt((nov[1].match(/dias\s*=\s*(\d+)/i) || [])[1], 10); r.novidades = { dias: d > 0 && d <= 365 ? d : 7 }; }
     if (fiado) r.fiado = fiado;
     if (pago) r.pago = pago;
     if (extrato) r.extrato = extrato;
+    if (kit) r.kit = kit;
+    if (cobrar) r.cobrar = cobrar;
     if (vens.length) {
       r.vendas = vens.map(m => { const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); }); return d; });
       r.venda = r.vendas[0];
@@ -1639,7 +1698,7 @@
   }
 
   function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima) {
-    const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato } = lerCartao(bruto);
+    const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato, kit, cobrar } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1688,6 +1747,15 @@
         try { c = cartaoExtrato(extrato); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
+    }
+    if (kit) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => { let c = null; try { c = cartaoKit(kit, textoDela, nova, idMsg); } catch (e) { console.error(e); } if (c) vaga.replaceWith(c); else vaga.remove(); }, 0);
+    }
+    if (cobrar) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      setTimeout(() => { let c = null; try { c = cartaoCobrar(cobrar); } catch (e) { console.error(e); } if (c) vaga.replaceWith(c); else vaga.remove(); }, 0);
     }
     if (fiado || pago) {
       const vaga = document.createElement("div"); el.append(vaga);
@@ -1822,7 +1890,7 @@
       const r = await fetch(IA_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), ...(await dadosParaIA().catch(() => ({}))) })
+        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), kits: kits.todos().slice(0, 30).map(k => ({ nome: k.nome, preco: k.preco, itens: k.itens.map(i => `${i.qtd} ${i.produto}`).join(" + ") })), ...(await dadosParaIA().catch(() => ({}))) })
       });
       const dados = await r.json().catch(() => ({}));
       if (r.status === 401) {
@@ -2157,7 +2225,7 @@
         fil.append(b);
       });
     }
-    $("estqCatalogo").textContent = filtroEstq ? `📖 Catálogo de ${filtroEstq}` : "📖 Gerar catálogo";
+    $("estqCatalogo").textContent = filtroEstq ? `📖 Catálogo\n${filtroEstq}` : "📖 Catálogo";
     const lista = filtroEstq ? todos.filter(p => tipoDo(p) === filtroEstq) : todos;
     urlsEstoque.forEach(u => URL.revokeObjectURL(u)); urlsEstoque = [];
     caixa.textContent = "";
@@ -2824,6 +2892,7 @@
 
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
   function cartaoVenda(v, textoDela, nova, idMsg, idx) {
+    if (v.kit) return cartaoVendaKit(v, textoDela, nova, idMsg, idx);
     const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
     if (!nome || !qtd) return null;
     const chave = "venda|" + (idMsg ? idMsg + (idx ? "|" + idx : "") : nomeComparavel(nome) + "|" + qtd);
@@ -2951,6 +3020,13 @@
       if (vendas.length) {
         const lista = await estoque.todos();
         for (const v of vendas) {
+          if (v.kit) {
+            const k = acharKit(v.kit), q = lerQtd(v.quantidade);
+            if (!k || !q) { achouTodos = false; continue; }
+            const preco = numero(v.preco) || (numero(v.total) ? numero(v.total) / q : 0) || k.preco;
+            itens.push({ produto: k.nome, qtd: q, preco, total: centavos(preco * q) }); soma += preco * q;
+            continue;
+          }
           const p = acharProduto(lista, v.produto), q = lerQtd(v.quantidade);
           if (!p || !q) { achouTodos = false; continue; }
           const preco = precoDaVenda(v, p, q);
@@ -3223,6 +3299,389 @@
     };
   }
 
+  // ---------- Lembrete de cobrança: mensagem educada + extrato ----------
+  const primeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "";
+  function textoLembrete(cliente, deles) {
+    const abertos = deles.filter(f => !f.quitado && faltaDo(f) > 0.009);
+    const saldo = centavos(abertos.reduce((s2, f) => s2 + faltaDo(f), 0));
+    const datas = abertos.map(f => f.vence).filter(Boolean).sort(), hoje = hojeISO();
+    const venc = datas[0] || "";
+    let quando = "";
+    if (venc && venc < hoje) quando = `, que venceu dia ${dataCurta(venc)}`;
+    else if (venc === hoje) quando = ", que vence hoje";
+    else if (venc) quando = `, que vence dia ${dataCurta(venc)}`;
+    return `Oi, ${primeiroNome(cliente)}! Tudo bem? 😊\n\n` +
+      `Passando para lembrar do valor de ${reais(saldo)} da sua conta aqui na ${LOJA}${quando}. Te mandei o extrato com tudo certinho.\n\n` +
+      `Quando puder, me avisa como fica melhor para você. Obrigada!`;
+  }
+  const lembretes = () => { try { return JSON.parse(guardar.ler("lembretes") || "{}"); } catch { return {}; } };
+  const ultimoLembrete = cliente => lembretes()[nomeComparavel(cliente)] || 0;
+  async function enviarLembrete(cliente, deles, texto) {
+    const r = await imagemExtrato(cliente, deles);
+    const marcar = () => { const l = lembretes(); l[nomeComparavel(cliente)] = Date.now(); guardar.salvar("lembretes", JSON.stringify(l)); };
+    await copiar(texto);
+    if (navigator.canShare && navigator.canShare({ files: [r.arquivo] })) {
+      try { await navigator.share({ files: [r.arquivo], text: texto }); marcar(); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    marcar();
+    const a = document.createElement("a"); a.href = r.url; a.download = r.arquivo.name; document.body.append(a); a.click(); a.remove();
+    toast("Extrato salvo e mensagem copiada. No WhatsApp da cliente, anexe o extrato e cole a mensagem.");
+  }
+  // Pelo chat: "COBRAR: cliente=..." -> mensagem pronta (dá para mudar) e o extrato junto
+  function cartaoCobrar(e) {
+    const dito = String(e.cliente || "").trim();
+    if (!dito) return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); info.textContent = "💬 Preparando o lembrete…"; card.append(info);
+    (async () => {
+      const todos = await loja.fiado.todos();
+      let deles = fiadosDe(todos, dito);
+      if (!deles.length) {
+        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(nomeComparavel(dito)) || nomeComparavel(dito).includes(n)))];
+        if (nomes.length === 1) deles = todos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
+      }
+      if (!deles.length) { card.classList.add("problema"); info.textContent = `⚠️ Não achei conta de ${dito}. Confira o nome no Caixa.`; return; }
+      const nome = deles[0].cliente, saldo = centavos(deles.reduce((s2, f) => s2 + faltaDo(f), 0));
+      if (saldo <= 0.009) { card.classList.add("feito"); info.innerHTML = "✅ <b></b> não deve nada."; info.querySelector("b").textContent = nome; return; }
+      info.innerHTML = "💬 <b></b><br><span></span>";
+      info.querySelector("b").textContent = `Lembrete para ${nome}`;
+      const ult = ultimoLembrete(nome);
+      info.querySelector("span").textContent = `Total em aberto: ${reais(saldo)}` + (ult ? ` · último lembrete ${dataLonga(ult)}` : "");
+      const ta = document.createElement("textarea"); ta.className = "lembrete"; ta.value = textoLembrete(nome, deles);
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "Enviar no WhatsApp";
+      bw.onclick = async () => { bw.disabled = true; try { await enviarLembrete(nome, deles, ta.value); } finally { bw.disabled = false; } };
+      acoes.append(bw); card.append(ta, acoes);
+    })();
+    return card;
+  }
+
+  // ---------- Kits: produtos do estoque juntos com preço especial ----------
+  const kits = {
+    todos() { try { const l = JSON.parse(guardar.ler("kits") || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } },
+    gravar(l) { guardar.salvar("kits", JSON.stringify(l)); },
+    salvar(k) { const l = this.todos(), i = l.findIndex(x => x.id === k.id); if (i >= 0) l[i] = k; else l.unshift(k); this.gravar(l); return k; },
+    apagar(id) { this.gravar(this.todos().filter(k => k.id !== id)); },
+  };
+  function acharKit(nome) {
+    const alvo = nomeComparavel(nome), l = kits.todos();
+    const igual = l.find(k => nomeComparavel(k.nome) === alvo);
+    if (igual) return igual;
+    const parecidos = l.filter(k => { const n = nomeComparavel(k.nome); return n.includes(alvo) || alvo.includes(n); });
+    return parecidos.length === 1 ? parecidos[0] : null;
+  }
+  // Liga cada item do kit ao produto de agora no estoque (pelo id; se mudou, pelo nome)
+  function resolverKit(k, prods) {
+    const itens = k.itens.map(i => ({ ...i, p: prods.find(p => p.id === i.produtoId) || acharProduto(prods, i.produto) }));
+    const faltando = itens.filter(i => !i.p).map(i => i.produto);
+    const soma = centavos(itens.reduce((s2, i) => s2 + (i.p ? (numero(i.p.preco) || 0) * i.qtd : 0), 0));
+    const montaveis = faltando.length ? 0 : Math.min(...itens.map(i => Math.floor((i.p.qtd || 0) / i.qtd)));
+    return { itens, faltando, soma, montaveis };
+  }
+  function nomeAutoKit(itens) {
+    const tipos = [...new Set(itens.map(i => tipoDo(i.p || { nome: i.produto })))].filter(t => t !== "Outros");
+    return tipos.length ? "Kit " + tipos.join(" + ") : "Kit especial";
+  }
+  const itemKit = i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`;
+  const listaItensKit = k => k.itens.map(itemKit).join(" + ");
+  function textoDoKit(k, soma) {
+    const preco = k.preco;
+    return `🎁 *${k.nome}*\n\n` + k.itens.map(i => `• ${itemKit(i)}`).join("\n") + "\n\n" +
+      (soma > preco + 0.009 ? `De ~${reais(soma)}~ por *${reais(preco)}*` : `Por *${reais(preco)}*`) + "\n\nPeça pelo WhatsApp!";
+  }
+  async function imagemKit(k, res) {
+    const R = await carregarRecursos().catch(() => ({ img: {} }));
+    const W = 1080, H = 1350, M = 48;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
+    const logo = R.img && R.img.logo;
+    if (logo) { const lh = 150, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#1f7a5a"; g.font = "130px Anton, Impact, sans-serif"; g.fillText("KIT", W - M, 170);
+    g.textAlign = "center"; g.fillStyle = "#3b2418"; g.font = "800 54px system-ui, sans-serif";
+    const tit = quebrarLinhas(g, k.nome, W - 2 * M, 2) || [k.nome.slice(0, 30) + "…"];
+    tit.forEach((t, i) => g.fillText(t, W / 2, 275 + i * 62));
+    const itens = res.itens.slice(0, 4), n = itens.length;
+    const grade = n === 4, cols = grade ? 2 : n, GAP = 70;
+    const lado = grade ? 300 : n === 3 ? 270 : n === 2 ? 430 : 520;
+    // fotos centralizadas no espaço entre o título e o preço
+    const topoLivre = 275 + tit.length * 62 - 20, fimLivre = H - 250 - 20;
+    const alturaBloco = grade ? 2 * lado + 110 + 80 : lado + 80;
+    const yFotos = topoLivre + Math.max(0, (fimLivre - topoLivre - alturaBloco) / 2);
+    const largura = cols * lado + (cols - 1) * GAP, x0 = (W - largura) / 2;
+    for (let i = 0; i < n; i++) {
+      const it = itens[i], col = grade ? i % 2 : i, lin = grade ? Math.floor(i / 2) : 0;
+      const x = x0 + col * (lado + GAP), y = yFotos + lin * (lado + 110);
+      g.save(); g.shadowColor = "rgba(60,30,10,.14)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
+      g.fillStyle = "#fff"; caixaArredondada(g, x, y, lado, lado, 30); g.fill(); g.restore();
+      g.save(); caixaArredondada(g, x, y, lado, lado, 30); g.clip(); g.fillStyle = "#efe7de"; g.fillRect(x, y, lado, lado);
+      let im = null;
+      if (it.p && it.p.foto) { try { im = await imagemDoBlob(it.p.foto); } catch {} }
+      if (im) { const e = Math.max(lado / im.width, lado / im.height), w = im.width * e, h = im.height * e; g.drawImage(im, x + (lado - w) / 2, y + (lado - h) / 2, w, h); if (im.close) im.close(); }
+      g.restore();
+      if (it.qtd > 1) {
+        g.fillStyle = "#1f7a5a"; g.beginPath(); g.arc(x + lado - 34, y + 34, 34, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fff"; g.font = "800 34px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(it.qtd + "x", x + lado - 34, y + 46);
+      }
+      g.fillStyle = "#3b2418"; g.textAlign = "center"; g.font = `700 ${n >= 3 ? 26 : 30}px system-ui, sans-serif`;
+      const nl = quebrarLinhas(g, it.produto, lado + GAP - 20, 2) || [it.produto.slice(0, 22) + "…"];
+      nl.forEach((t, k2) => g.fillText(t, x + lado / 2, y + lado + 40 + k2 * 34));
+      // "+" entre as fotos
+      const proxNaLinha = grade ? col === 0 : i < n - 1;
+      if (proxNaLinha) { g.fillStyle = "#c2410c"; g.font = "800 70px system-ui, sans-serif"; g.fillText("+", x + lado + GAP / 2, y + lado / 2 + 24); }
+    }
+    // preço
+    const yp = H - 250, soma = res.soma, preco = k.preco;
+    g.fillStyle = "#fff"; caixaArredondada(g, M, yp, W - 2 * M, 170, 30); g.fill();
+    if (soma > preco + 0.009) {
+      g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 38px system-ui, sans-serif";
+      const de = "De " + reais(soma); g.fillText(de, M + 40, yp + 70);
+      const wde = g.measureText(de).width; g.fillStyle = "#b4232a"; g.fillRect(M + 40 + g.measureText("De ").width - 4, yp + 56, wde - g.measureText("De ").width + 8, 4);
+      g.fillStyle = "#2e7d4f"; g.font = "700 30px system-ui, sans-serif"; g.fillText("Economize " + reais(centavos(soma - preco)), M + 40, yp + 128);
+    } else { g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 40px system-ui, sans-serif"; g.fillText("Kit por", M + 40, yp + 100); }
+    g.textAlign = "right"; g.fillStyle = "#c2410c"; g.font = 'italic 900 92px MontBlack, "Arial Black", sans-serif';
+    g.fillText(reais(preco), W - M - 40, yp + 120);
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 32px system-ui, sans-serif";
+    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 40);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    return { arquivo: new File([blob], `${k.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), texto: textoDoKit(k, soma), guardar: blob };
+  }
+  // Vende n kits: tira cada produto e guarda uma venda por produto, dividindo o valor do kit pelo preço de cada um
+  async function venderKit(k, n, totalDito, msg) {
+    const prods = await estoque.todos(), res = resolverKit(k, prods);
+    if (res.faltando.length) throw new Error("falta " + res.faltando.join(", "));
+    const total = centavos(totalDito || k.preco * n), base = res.itens.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0) || res.itens.length;
+    const antes = res.itens.map(i => ({ p: i.p, qtd: i.p.qtd })), regs = [];
+    let usado = 0;
+    for (let x = 0; x < res.itens.length; x++) {
+      const i = res.itens[x], q = i.qtd * n;
+      const parte = x === res.itens.length - 1 ? centavos(total - usado) : centavos(total * ((numero(i.p.preco) || 1) * i.qtd) / base);
+      usado = centavos(usado + parte);
+      i.p.qtd = Math.max(0, (i.p.qtd || 0) - q); await estoque.salvar(i.p);
+      regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome }));
+    }
+    const desfazer = async () => {
+      for (const a of antes) { a.p.qtd = a.qtd; await estoque.salvar(a.p); }
+      for (const r of regs) await loja.vendas.apagar(r.id);
+    };
+    return { total, desfazer, linhas: res.itens.map(i => `${i.p.nome}: ${i.p.qtd}`) };
+  }
+  // Pelo chat: "VENDA: kit=...; quantidade=..."
+  function cartaoVendaKit(v, textoDela, nova, idMsg, idx) {
+    const nomeKit = String(v.kit || "").trim(), qtd = lerQtd(v.quantidade) || 1;
+    const chave = "vendakit|" + (idMsg ? idMsg + (idx ? "|" + idx : "") : nomeComparavel(nomeKit) + "|" + qtd);
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const escrever = (t, b, l) => { info.innerHTML = t + "<br><b></b>" + (l ? "<br><span></span>" : ""); info.querySelector("b").textContent = b; if (l) info.querySelector("span").textContent = l; };
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    const k = acharKit(nomeKit);
+    if (!k) { card.classList.add("problema"); escrever("⚠️ Não achei esse kit", nomeKit, "Confira em Estoque › Kits."); return card; }
+    if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda de kit anotada", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""}`); return card; }
+    escrever("🧾 Venda de kit…", k.nome);
+    (async () => {
+      const res = resolverKit(k, await estoque.todos());
+      if (res.faltando.length) { card.classList.add("problema"); escrever("⚠️ Produto do kit não está no estoque", k.nome, res.faltando.join(", ")); return; }
+      const totalDito = numero(v.total) || (numero(v.preco) ? numero(v.preco) * qtd : 0);
+      const total = centavos(totalDito || k.preco * qtd);
+      const fazer = async () => {
+        const r = await venderKit(k, qtd, total, idMsg);
+        decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        escrever("✅ Venda de kit anotada", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""} · ${reais(r.total)} · ficou ${r.linhas.join(", ")}`);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
+        d.onclick = async () => { d.disabled = true; try { await r.desfazer(); } catch { d.disabled = false; toast("Não consegui desfazer."); return; } decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o estoque ficou como estava", k.nome); };
+        acoes.append(d); card.append(acoes);
+      };
+      const qtdDela = qtd === 1 || (String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd);
+      const valorDela = !totalDito || numerosDela(textoDela).some(x => Math.abs(x - (numero(v.total) || numero(v.preco))) < 0.011);
+      if (nova && qtdDela && valorDela && res.montaveis >= qtd) { try { await fazer(); toast("Venda anotada ✅"); } catch { toast("Não consegui tirar do estoque. Tenta de novo."); } return; }
+      card.classList.add("problema");
+      escrever("🧾 Tirar o kit do estoque?", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""} · ${reais(total)} · ${listaItensKit(k)}`);
+      const alerta = t => { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = t; card.append(a); };
+      if (res.montaveis < qtd) alerta(`⚠️ O estoque só dá para ${res.montaveis} kit${res.montaveis === 1 ? "" : "s"}. O que faltar fica 0.`);
+      if (!valorDela) alerta(`⚠️ Confira o valor: ${reais(total)}.`);
+      if (!qtdDela) alerta(`⚠️ Confira: ficou ${qtd} kits.`);
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Tirar do estoque";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      sim.onclick = async () => { sim.disabled = true; try { await fazer(); toast("Venda anotada ✅"); } catch { sim.disabled = false; toast("Não consegui. Tenta de novo."); } };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+      acoes.append(sim, nao); card.append(acoes);
+    })();
+    return card;
+  }
+  // Pelo chat: "KIT: produtos=1 Jogo de cama | 2 Toalha; preco=189,90; nome=..." -> guarda o kit e mostra o anúncio
+  function itensDoTexto(t) {
+    return String(t || "").split("|").map(x => x.trim()).filter(Boolean).map(x => {
+      const m = x.match(/^(\d{1,3})\s*x?\s+(.+)$/i);
+      return m ? { qtd: +m[1], nome: m[2].trim() } : { qtd: 1, nome: x };
+    });
+  }
+  function mostrarAnuncioKit(card, k, r) {
+    card.querySelectorAll(".cat-paginas, .texto-kit, .acoes-e, .b-stories").forEach(x => x.remove());
+    const tira = document.createElement("div"); tira.className = "cat-paginas";
+    const im = document.createElement("img"); im.src = r.url; im.alt = k.nome; im.onclick = () => verImagem(im); tira.append(im);
+    const tx = document.createElement("div"); tx.className = "texto-kit"; tx.style.marginTop = "8px"; tx.style.whiteSpace = "pre-line"; tx.textContent = r.texto;
+    const acoes = document.createElement("div"); acoes.className = "acoes-e";
+    const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "Enviar no WhatsApp";
+    bw.onclick = () => compartilhar(r.texto, r.arquivo);
+    acoes.append(bw);
+    const bs = document.createElement("button"); bs.className = "b-stories"; bs.textContent = "📲 Postar nos Stories";
+    bs.onclick = () => postarStories(r.arquivo, r.texto);
+    card.append(tira, tx, acoes, bs);
+  }
+  function cartaoKit(kd, textoDela, nova, idMsg) {
+    const pedidos = itensDoTexto(kd.produtos);
+    if (!pedidos.length) return null;
+    const chave = "kit|" + (idMsg || nomeComparavel(kd.produtos));
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const escrever = (t, b, l) => { info.innerHTML = t + "<br><b></b>" + (l ? "<br><span></span>" : ""); info.querySelector("b").textContent = b; if (l) info.querySelector("span").textContent = l; };
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e, .cat-paginas, .texto-kit, .b-stories, .kit-preco").forEach(x => x.remove());
+    escrever("🎁 Montando o kit…", "");
+    (async () => {
+      const prods = await estoque.todos();
+      // já guardado: mostra o anúncio de novo
+      if (estado && estado !== "nao") {
+        const k = kits.todos().find(x => x.id === estado);
+        if (!k) { escrever("🎁 Kit apagado", "", "Esse kit não está mais em Estoque › Kits."); return; }
+        const r = await imagemKit(k, resolverKit(k, prods));
+        card.classList.add("feito"); escrever("🎁 Kit guardado", k.nome, `${listaItensKit(k)} · ${reais(k.preco)}`); mostrarAnuncioKit(card, k, r); return;
+      }
+      const itens = pedidos.map(x => ({ ...x, p: acharProduto(prods, x.nome) }));
+      const falta = itens.filter(i => !i.p);
+      if (falta.length) { card.classList.add("problema"); escrever("⚠️ Não achei no estoque", falta.map(i => i.nome).join(", "), "Confira o nome na tela do Estoque."); return; }
+      const base = { id: "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), itens: itens.map(i => ({ produtoId: i.p.id, produto: i.p.nome, qtd: i.qtd })), criado: Date.now() };
+      base.nome = String(kd.nome || "").replace(/\s+/g, " ").trim().slice(0, 60) || nomeAutoKit(itens);
+      if (!/^(kit|combo)\b/i.test(base.nome)) base.nome = "Kit " + base.nome;
+      const soma = centavos(itens.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0));
+      const guardarKit = async preco => {
+        const k = kits.salvar({ ...base, preco });
+        decisaoEstq.set(chave, k.id);
+        limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        escrever("🎁 Kit guardado", k.nome, `${listaItensKit(k)} · ${reais(preco)}${soma > preco ? ` (separado sai ${reais(soma)})` : ""}`);
+        const r = await imagemKit(k, resolverKit(k, await estoque.todos()));
+        mostrarAnuncioKit(card, k, r);
+        const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer"; d.style.marginTop = "8px";
+        d.onclick = () => { kits.apagar(k.id); decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Kit apagado", k.nome); d.remove(); };
+        card.querySelector(".acoes-e").append(d);
+      };
+      const preco = numero(kd.preco);
+      const precoDela = preco && numerosDela(textoDela).some(x => Math.abs(x - preco) < 0.011);
+      if (nova && precoDela) { await guardarKit(preco); return; }
+      // sem preço (ou preço que ela não disse): ela confirma
+      card.classList.add("problema");
+      escrever("🎁 Guardar este kit?", base.nome, `${itens.map(i => itemKit({ qtd: i.qtd, produto: i.p.nome })).join(" + ")} · separado sai ${reais(soma)}`);
+      const box = document.createElement("div"); box.className = "acoes-e kit-preco";
+      const inp = document.createElement("input"); inp.inputMode = "decimal"; inp.placeholder = "Preço do kit"; inp.value = preco ? reais(preco).replace("R$", "").trim() : "";
+      inp.style.cssText = "flex:1;min-width:0;font:inherit;padding:10px;border:1px solid #cfd6e4;border-radius:10px";
+      const ok = document.createElement("button"); ok.className = "e-sim"; ok.textContent = "Guardar kit"; ok.style.flex = "none";
+      ok.onclick = async () => { const v = numero(inp.value); if (!v) { toast("Escreva o preço do kit (ex.: 189,90)"); return; } ok.disabled = true; await guardarKit(v); };
+      box.append(inp, ok); card.append(box);
+    })();
+    return card;
+  }
+
+  // Tela de kits (Estoque › Kits): lista, montar novo, anunciar, vender
+  let kitAnuncio = null, kitEscolha = new Map(), urlsKit = [];
+  const telaKit = qual => { ["Lista", "Form", "Ver"].forEach(t => { $("kitTela" + t).hidden = t !== qual; }); $("kitTitulo").textContent = qual === "Form" ? "Montar kit" : qual === "Ver" ? "Anúncio do kit" : "Kits"; };
+  async function mostrarKits() {
+    telaKit("Lista");
+    const prods = await estoque.todos(), caixa = $("kitLista"); caixa.textContent = "";
+    const l = kits.todos();
+    if (!l.length) { const v = document.createElement("div"); v.className = "hist-quando"; v.style.marginTop = "12px"; v.textContent = "Nenhum kit ainda. Toque em “+ Montar kit” ou peça no chat: “faz um kit com o jogo de cama e a toalha por 189,90”."; caixa.append(v); return; }
+    for (const k of l) {
+      const res = resolverKit(k, prods);
+      const d = document.createElement("div"); d.className = "kit-i";
+      d.innerHTML = '<div class="kit-topo"><b></b><strong></strong></div><small class="itens"></small><small class="disp"></small><div class="kit-acoes"><button class="k-anunciar">📣 Anunciar</button><button class="k-vender">🧾 Vendi 1</button><button class="k-apagar" aria-label="Apagar kit">🗑️</button></div>';
+      d.querySelector("b").textContent = k.nome; d.querySelector("strong").textContent = reais(k.preco);
+      d.querySelector(".itens").textContent = listaItensKit(k) + (res.soma > k.preco + 0.009 ? ` · separado sai ${reais(res.soma)}` : "");
+      const disp = d.querySelector(".disp");
+      if (res.faltando.length) { disp.textContent = `Não está mais no estoque: ${res.faltando.join(", ")}`; disp.classList.add("falta"); }
+      else if (!res.montaveis) { disp.textContent = "Falta produto para montar este kit"; disp.classList.add("falta"); }
+      else disp.textContent = `Dá para montar ${res.montaveis} kit${res.montaveis === 1 ? "" : "s"}`;
+      d.querySelector(".k-anunciar").onclick = () => verKit(k);
+      const bv = d.querySelector(".k-vender");
+      bv.disabled = !!res.faltando.length;
+      bv.onclick = async () => {
+        if (!bv.dataset.ok) { bv.dataset.ok = "1"; bv.textContent = "Toque de novo"; setTimeout(() => { if (bv.isConnected) { delete bv.dataset.ok; bv.textContent = "🧾 Vendi 1"; } }, 3000); return; }
+        bv.disabled = true;
+        try {
+          const r = await venderKit(k, 1);
+          await mostrarKits();
+          const f = document.createElement("div"); f.className = "kit-feito"; f.textContent = `✅ Venda anotada: ${k.nome} · ${reais(r.total)}`;
+          const u = document.createElement("button"); u.textContent = "Desfazer";
+          u.onclick = async () => { await r.desfazer(); toast("Venda desfeita"); mostrarKits(); };
+          f.append(u); caixa.prepend(f);
+          window.mostrarEstoque && window.mostrarEstoque();
+        } catch (e) { console.error(e); toast("Não consegui anotar a venda."); bv.disabled = false; }
+      };
+      const ba = d.querySelector(".k-apagar");
+      ba.onclick = () => {
+        if (!ba.dataset.ok) { ba.dataset.ok = "1"; ba.textContent = "Apagar?"; setTimeout(() => { if (ba.isConnected) { delete ba.dataset.ok; ba.textContent = "🗑️"; } }, 3000); return; }
+        kits.apagar(k.id); toast("Kit apagado"); mostrarKits();
+      };
+      caixa.append(d);
+    }
+  }
+  async function verKit(k) {
+    telaKit("Ver"); $("kitImg").removeAttribute("src");
+    if (kitAnuncio) URL.revokeObjectURL(kitAnuncio.url);
+    kitAnuncio = await imagemKit(k, resolverKit(k, await estoque.todos()));
+    $("kitImg").src = kitAnuncio.url; $("kitImg").onclick = () => verImagem($("kitImg"));
+  }
+  async function montarFormKit() {
+    telaKit("Form"); kitEscolha = new Map();
+    urlsKit.forEach(u => URL.revokeObjectURL(u)); urlsKit = [];
+    const prods = (await estoque.todos()).filter(p => p.nome).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const caixa = $("kitProdutos"); caixa.textContent = "";
+    $("kitNome").value = ""; $("kitNome").dataset.auto = "1"; $("kitPreco").value = "";
+    const atualizar = () => {
+      const esc = [...kitEscolha.entries()].map(([id, q]) => ({ p: prods.find(x => x.id === id), qtd: q }));
+      const soma = centavos(esc.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0));
+      $("kitSoma").textContent = esc.length ? `Separado sai ${reais(soma)}` : "";
+      if ($("kitNome").dataset.auto) $("kitNome").value = esc.length ? nomeAutoKit(esc.map(i => ({ p: i.p, produto: i.p.nome }))) : "";
+    };
+    if (!prods.length) { caixa.textContent = "O estoque está vazio."; return; }
+    for (const p of prods) {
+      const d = document.createElement("div"); d.className = "kit-prod";
+      if (p.foto) { const im = document.createElement("img"); const u = URL.createObjectURL(p.foto); urlsKit.push(u); im.src = u; im.alt = ""; d.append(im); } else { const s2 = document.createElement("div"); s2.className = "sem"; d.append(s2); }
+      const n = document.createElement("div"); n.className = "n"; n.textContent = p.nome;
+      const sm = document.createElement("small"); sm.textContent = `${reais(numero(p.preco) || 0)} · tem ${p.qtd || 0}`; n.append(sm); d.append(n);
+      const passo = document.createElement("div"); passo.className = "passo";
+      const menos = document.createElement("button"); menos.type = "button"; menos.textContent = "−"; menos.setAttribute("aria-label", "Menos");
+      const q = document.createElement("span"); q.textContent = "0";
+      const mais = document.createElement("button"); mais.type = "button"; mais.textContent = "+"; mais.setAttribute("aria-label", "Mais");
+      const mudar = dv => { const v = Math.max(0, Math.min(20, (kitEscolha.get(p.id) || 0) + dv)); if (v) kitEscolha.set(p.id, v); else kitEscolha.delete(p.id); q.textContent = v; d.classList.toggle("on", v > 0); atualizar(); };
+      menos.onclick = () => mudar(-1); mais.onclick = () => mudar(1);
+      passo.append(menos, q, mais); d.append(passo); caixa.append(d);
+    }
+    atualizar();
+  }
+  $("kitNome").addEventListener("input", () => { delete $("kitNome").dataset.auto; });
+  $("estqKits").addEventListener("click", e => { abrirPop($("kitPopup"), e.currentTarget); mostrarKits(); });
+  $("kitNovoBtn").onclick = montarFormKit;
+  $("kitCancelar").onclick = mostrarKits;
+  $("kitVoltar").onclick = mostrarKits;
+  $("kitSalvar").onclick = async () => {
+    const prods = await estoque.todos();
+    const itens = [...kitEscolha.entries()].map(([id, qtd]) => { const p = prods.find(x => x.id === id); return { produtoId: id, produto: p.nome, qtd }; });
+    const preco = numero($("kitPreco").value);
+    if (itens.length < 1 || (itens.length === 1 && itens[0].qtd < 2)) { toast("Escolha pelo menos 2 peças para o kit"); return; }
+    if (!preco) { toast("Escreva o preço do kit (ex.: 189,90)"); $("kitPreco").focus(); return; }
+    let nome = $("kitNome").value.replace(/\s+/g, " ").trim().slice(0, 60) || "Kit especial";
+    if (!/^(kit|combo)\b/i.test(nome)) nome = "Kit " + nome;
+    const k = kits.salvar({ id: "k" + Date.now().toString(36), nome, itens, preco, criado: Date.now() });
+    toast("Kit guardado ✅"); verKit(k);
+  };
+  $("kitEnviar").onclick = () => { if (kitAnuncio) compartilhar(kitAnuncio.texto, kitAnuncio.arquivo); };
+  $("kitStories").onclick = () => { if (kitAnuncio) postarStories(kitAnuncio.arquivo, kitAnuncio.texto); };
+
   // ---------- Tela Caixa ----------
   let ultimoRecebido = null; // {texto, desfazer} para o "Desfazer" no topo do fiado
   const linhaCx = (nome, sub, valor) => {
@@ -3346,6 +3805,7 @@
       d.append(e, b); caixa.append(d);
     });
     $("contaAcoes").hidden = saldo <= 0.009; $("contaParte").hidden = true;
+    $("contaLembrar").hidden = saldo <= 0.009; $("contaLembrete").hidden = true;
   }
   async function receberDaConta(valor) {
     const deles = abertosDe(await loja.fiado.todos(), contaAberta);
@@ -3359,6 +3819,21 @@
   $("contaTudo").onclick = async () => { const deles = abertosDe(await loja.fiado.todos(), contaAberta); receberDaConta(deles.reduce((s2, f) => s2 + faltaDo(f), 0)); };
   $("contaParteBtn").onclick = () => { $("contaParte").hidden = false; $("contaValor").value = ""; $("contaValor").focus(); };
   $("contaOk").onclick = () => { const v = numero($("contaValor").value); if (!v) { toast("Escreva o valor (ex.: 100)"); return; } receberDaConta(v); };
+  $("contaLembrar").onclick = async () => {
+    const deles = fiadosDe(await loja.fiado.todos(), contaAberta);
+    if (!deles.length) return;
+    $("contaMsg").value = textoLembrete(deles[0].cliente, deles);
+    const ult = ultimoLembrete(deles[0].cliente);
+    $("contaLembreteInfo").textContent = ult ? `Último lembrete: ${dataLonga(ult)}` : "";
+    $("contaLembrete").hidden = false;
+    $("contaMsg").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  $("contaMsgEnviar").onclick = async () => {
+    const b = $("contaMsgEnviar"); b.disabled = true;
+    try { const deles = fiadosDe(await loja.fiado.todos(), contaAberta); await enviarLembrete(deles[0].cliente, deles, $("contaMsg").value); preencherConta(); }
+    catch (e) { console.error(e); toast("Não consegui montar o lembrete. Tenta de novo."); }
+    finally { b.disabled = false; }
+  };
   $("contaExtrato").onclick = async () => {
     const b = $("contaExtrato"); b.disabled = true;
     try { const deles = fiadosDe(await loja.fiado.todos(), contaAberta); const r = await imagemExtrato(deles[0].cliente, deles); await enviarExtrato(deles[0].cliente, r.arquivo); }
@@ -3477,7 +3952,7 @@
       const copia = {
         app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
         estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
-        vendas, fiado: fiados,
+        vendas, fiado: fiados, kits: kits.todos(),
         historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
       };
       const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
@@ -3518,6 +3993,7 @@
         await loja.vendas.limpar(); for (const v of copia.vendas || []) await loja.vendas.salvar(v);
         await loja.fiado.limpar(); for (const f of copia.fiado || []) await loja.fiado.salvar(f);
         await historico.limpar(); for (const a of hist) await historico.colocar(a);
+        if (Array.isArray(copia.kits)) kits.gravar(copia.kits);
         conf.hidden = true; toast("Cópia restaurada ✅");
       } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
     };
@@ -3544,6 +4020,8 @@
       "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
       "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”.",
       "No Caixa você vê quanto tem em mercadoria e quanto vendeu no mês.",
+      "Monte kits no Estoque: “faz um kit com o jogo de cama e a toalha por 189,90”.",
+      "Fiado atrasado? Na conta da cliente, toque em “Lembrar de pagar”.",
     ];
     $("dicaTexto").textContent = dicas[Math.floor(Math.random() * dicas.length)];
     let telaAntes = null;
