@@ -152,6 +152,9 @@
   .hist-botoes button { flex: 1; font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px 8px; cursor: pointer; }
   .hist-botoes .h-enviar { background: var(--wa); color: #fff; }
   .hist-botoes .h-editar { background: #f0953f; color: #fff; }
+  .hist-botoes .h-stories { background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; }
+  #histOnde { animation: surgir .2s ease-out; }
+  @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
   .hist-fechar { position: absolute; right: 22px; top: 22px; z-index: 1; box-shadow: 0 2px 8px rgba(0,0,0,.15); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #eef0f5; font-size: 18px; cursor: pointer; }
 </style>
 </head>
@@ -201,9 +204,13 @@
     <img id="histImg" alt="Anúncio">
     <h3 id="histNome"></h3>
     <div class="hist-quando" id="histQuando"></div>
-    <div class="hist-botoes">
+    <div class="hist-botoes" id="histBotoes">
       <button class="h-enviar" id="histEnviar">Enviar</button>
       <button class="h-editar" id="histEditar">Editar</button>
+    </div>
+    <div class="hist-botoes hidden" id="histOnde">
+      <button class="h-enviar" id="histWa">WhatsApp</button>
+      <button class="h-stories" id="histSt">Stories</button>
     </div>
   </div>
 </div>
@@ -1490,6 +1497,8 @@
     $("histQuando").textContent = "Enviado " + quandoFoi(a.data).toLowerCase() + (onde ? " · " + onde : "");
     const f = document.querySelector(".hist-folha");
     f.style.transition = "none"; f.style.transform = encolherPara(el); f.style.opacity = "0";
+    $("histBotoes").classList.remove("hidden"); $("histOnde").classList.add("hidden");
+    $("histSt").classList.toggle("hidden", !a.imagem);
     $("histPopup").classList.add("aberto");
     f.offsetWidth; // aplica a posição inicial antes de animar
     f.style.transition = ""; f.style.transform = ""; f.style.opacity = "";
@@ -1510,11 +1519,10 @@
   addEventListener("popstate", () => { if (noPopup && history.state !== "popup") { animarFechar(); noPopup = null; } });
   $("histFechar").onclick = () => fecharPopup();
   $("histPopup").addEventListener("click", e => { if (e.target.id === "histPopup") fecharPopup(); });
-  $("histEnviar").onclick = async () => {
-    const a = noPopup; if (!a) return;
-    // abre o menu do celular: ela escolhe WhatsApp, Instagram, Facebook...
-    await compartilhar(a.texto, arquivoDe(a.imagem), a.original);
-  };
+  // Enviar: troca os botões por "WhatsApp" e "Stories"
+  $("histEnviar").onclick = () => { $("histBotoes").classList.add("hidden"); $("histOnde").classList.remove("hidden"); };
+  $("histWa").onclick = async () => { const a = noPopup; if (a) await compartilhar(a.texto, arquivoDe(a.imagem), a.original); };
+  $("histSt").onclick = async () => { const a = noPopup; if (a && a.imagem) await postarStories(arquivoDe(a.imagem), a.texto, a.original); };
   $("histEditar").onclick = async () => {
     const a = noPopup; if (!a) return;
     $("histPopup").classList.remove("aberto"); noPopup = null;
