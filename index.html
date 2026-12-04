@@ -41,6 +41,9 @@
   .pronto { margin: 8px 0; padding: 10px; border: 2px solid var(--wa); border-radius: 12px; background: #f3faf6; }
   .pronto .acoes { display: flex; gap: 8px; margin-top: 10px; }
   .pronto button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 12px 8px; cursor: pointer; }
+  .pronto img.cartao { display: block; width: 100%; border-radius: 10px; margin-bottom: 8px; }
+  .pronto .alternar { display: block; width: 100%; background: none; border: 0; color: var(--muted);
+    font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 0 0; cursor: pointer; }
   .b-copiar { background: #fff; color: var(--ink); border: 1px solid var(--line) !important; }
   .b-wa { background: var(--wa); color: #fff; }
 
@@ -155,25 +158,191 @@
     return null;
   }
 
-  function blocoPronto(t) {
+  // ---------- cartão de oferta ----------
+  const LOJA = "Claudia Enxovais";
+  const cacheCartao = new Map(); // chave -> Promise<{url, arquivo}>
+
+  function lerCartao(texto) {
+    const m = texto.match(/^\s*CARTAO:\s*(.+)$/im);
+    if (!m) return { texto, dados: null };
+    const dados = {};
+    m[1].split(";").forEach(p => {
+      const [k, ...v] = p.split("=");
+      if (k && v.length) dados[k.trim().toLowerCase()] = v.join("=").trim();
+    });
+    return { texto: texto.replace(m[0], "").trimEnd(), dados };
+  }
+
+  function numero(s) {
+    if (!s) return null;
+    s = String(s).replace(/[^\d.,]/g, "");
+    if (!s) return null;
+    if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+    else if (/\.\d{3}$/.test(s)) s = s.replace(/\./g, "");
+    const n = parseFloat(s);
+    return isFinite(n) && n > 0 ? n : null;
+  }
+  const reais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  function caixaArredondada(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  function quebrarLinhas(g, texto, larguraMax, maxLinhas) {
+    const palavras = texto.split(/\s+/), linhas = [];
+    let atual = "";
+    for (const p of palavras) {
+      const teste = atual ? atual + " " + p : p;
+      if (g.measureText(teste).width <= larguraMax || !atual) atual = teste;
+      else { linhas.push(atual); atual = p; }
+    }
+    if (atual) linhas.push(atual);
+    return linhas.length <= maxLinhas ? linhas : null;
+  }
+
+  async function gerarCartao(foto, dados) {
+    const T = 1080, c = document.createElement("canvas");
+    c.width = T; c.height = T;
+    const g = c.getContext("2d");
+    const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = foto.url; });
+
+    // Foto preenchendo o quadrado, com leve ajuste de brilho/cor
+    const esc = Math.max(T / img.naturalWidth, T / img.naturalHeight);
+    const w = img.naturalWidth * esc, h = img.naturalHeight * esc;
+    g.fillStyle = "#f4efe6"; g.fillRect(0, 0, T, T);
+    g.filter = "brightness(1.06) contrast(1.06) saturate(1.1)";
+    g.drawImage(img, (T - w) / 2, (T - h) / 2, w, h);
+    g.filter = "none";
+
+    const fonte = (peso, px) => `${peso} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+
+    // Faixa escura embaixo para os textos
+    const grad = g.createLinearGradient(0, T * 0.52, 0, T);
+    grad.addColorStop(0, "rgba(20,14,8,0)");
+    grad.addColorStop(0.45, "rgba(20,14,8,0.72)");
+    grad.addColorStop(1, "rgba(20,14,8,0.92)");
+    g.fillStyle = grad; g.fillRect(0, T * 0.52, T, T * 0.48);
+
+    // Nome da loja (topo esquerdo)
+    g.font = fonte(800, 40);
+    const lw = g.measureText(LOJA).width + 56;
+    g.fillStyle = "rgba(255,255,255,0.92)";
+    caixaArredondada(g, 36, 36, lw, 70, 35); g.fill();
+    g.fillStyle = "#7c2d12"; g.textBaseline = "middle"; g.fillText(LOJA, 64, 72);
+
+    const de = numero(dados.de), por = numero(dados.por);
+    const temDesconto = de && por && de > por;
+
+    // Selo de desconto (topo direito)
+    if (temDesconto) {
+      const off = Math.round((1 - por / de) * 100);
+      g.save();
+      g.translate(T - 150, 190); g.rotate(-0.12);
+      g.fillStyle = "#dc2626";
+      g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 6;
+      g.beginPath(); g.arc(0, 0, 104, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#fff"; g.textAlign = "center";
+      g.font = fonte(900, 78); g.fillText(off + "%", 0, -14);
+      g.font = fonte(800, 40); g.fillText("OFF", 0, 50);
+      g.restore();
+    }
+
+    // Textos de baixo, montados de baixo para cima
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+    const margem = 60;
+    let y = T - 64;
+    if (por) {
+      g.font = fonte(900, 128);
+      g.fillStyle = "#ffd60a";
+      const precoTxt = reais(por);
+      if (temDesconto) {
+        g.font = fonte(700, 46); g.fillStyle = "#fff";
+        g.fillText("por", margem, y - 14);
+        const pw = g.measureText("por ").width;
+        g.font = fonte(900, 128); g.fillStyle = "#ffd60a";
+        g.fillText(precoTxt, margem + pw, y);
+      } else {
+        g.fillText(precoTxt, margem, y);
+      }
+      y -= 128;
+      if (temDesconto) {
+        g.font = fonte(600, 50); g.fillStyle = "rgba(255,255,255,0.82)";
+        const antigo = "de " + reais(de);
+        g.fillText(antigo, margem, y);
+        const aw = g.measureText(antigo).width, ax = margem + g.measureText("de ").width;
+        g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 5;
+        g.beginPath(); g.moveTo(ax - 4, y - 17); g.lineTo(margem + aw + 4, y - 17); g.stroke();
+        y -= 76;
+      } else {
+        y -= 14;
+      }
+    }
+    const nome = (dados.produto || "").trim();
+    if (nome) {
+      let tam = 66, linhas = null;
+      while (tam >= 40) {
+        g.font = fonte(800, tam);
+        linhas = quebrarLinhas(g, nome, T - margem * 2, 2);
+        if (linhas) break;
+        tam -= 4;
+      }
+      if (!linhas) { g.font = fonte(800, 40); linhas = [nome.slice(0, 40)]; }
+      g.fillStyle = "#fff";
+      for (let i = linhas.length - 1; i >= 0; i--) { g.fillText(linhas[i], margem, y); y -= tam * 1.15; }
+    }
+
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    const arquivo = new File([blob], "oferta.jpg", { type: "image/jpeg" });
+    return { url: URL.createObjectURL(blob), arquivo };
+  }
+
+  function blocoPronto(t, dados) {
     const box = document.createElement("div");
     box.className = "pronto";
-    box.append(document.createTextNode(t));
+    const foto = ultimaFoto();
+    let cartao = null, usarCartao = true;
+
+    if (foto && dados && (dados.produto || dados.por)) {
+      const img = document.createElement("img");
+      img.className = "cartao"; img.alt = "Imagem da oferta";
+      box.append(img);
+      const chave = foto.url + "|" + JSON.stringify(dados);
+      if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados));
+      cacheCartao.get(chave).then(r => { cartao = r; img.src = r.url; })
+        .catch(() => { img.remove(); });
+      const alt = document.createElement("button");
+      alt.className = "alternar"; alt.textContent = "Enviar a foto sem o cartão";
+      alt.onclick = () => {
+        usarCartao = !usarCartao;
+        img.src = usarCartao && cartao ? cartao.url : foto.url;
+        alt.textContent = usarCartao ? "Enviar a foto sem o cartão" : "Voltar para o cartão";
+      };
+      box.append(alt);
+    }
+
+    const txt = document.createElement("div");
+    txt.style.marginTop = "8px";
+    txt.textContent = t;
+    box.append(txt);
     const acoes = document.createElement("div"); acoes.className = "acoes";
     const bc = document.createElement("button"); bc.className = "b-copiar"; bc.textContent = "📋 Copiar";
     bc.onclick = async () => { await copiar(t); toast("Texto copiado ✅"); };
     const bw = document.createElement("button"); bw.className = "b-wa"; bw.textContent = "Enviar no WhatsApp";
-    bw.onclick = () => compartilhar(t);
+    bw.onclick = () => compartilhar(t, usarCartao && cartao ? cartao.arquivo : foto && foto.arquivo);
     acoes.append(bc, bw); box.append(acoes);
     return box;
   }
 
-  function desenharResposta(el, texto) {
+  function desenharResposta(el, bruto) {
+    const { texto, dados } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
       if (!t.trim()) return;
-      if (i % 2 === 1) el.append(blocoPronto(t));
+      if (i % 2 === 1) el.append(blocoPronto(t, dados));
       else el.append(document.createTextNode(t + "\n"));
     });
   }
@@ -314,11 +483,11 @@
       t.select(); document.execCommand("copy"); t.remove();
     }
   }
-  async function compartilhar(texto) {
+  async function compartilhar(texto, arquivo) {
     await copiar(texto); // se o WhatsApp não puxar a legenda, é só colar
-    const foto = ultimaFoto();
-    if (foto && navigator.canShare && navigator.canShare({ files: [foto.arquivo] })) {
-      try { await navigator.share({ files: [foto.arquivo], text: texto }); return; }
+    const foto = arquivo;
+    if (foto && navigator.canShare && navigator.canShare({ files: [foto] })) {
+      try { await navigator.share({ files: [foto], text: texto }); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
     if (foto) toast("O texto já está copiado. Anexe a foto no WhatsApp e cole o texto.");
