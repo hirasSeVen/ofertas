@@ -204,6 +204,11 @@
 
   // ---------- recursos dos modelos (fonte Anton + peças) ----------
   const MODELOS = ["etiqueta", "pincelada", "estrela", "classico"];
+  // A pincelada é só para promoção com dois preços (de / por)
+  function modelosPara(dados) {
+    const de = numero(dados.de), por = numero(dados.por);
+    return de && por && de > por ? MODELOS : MODELOS.filter(m => m !== "pincelada");
+  }
   let recursos = null;
   function carregarImg(src) {
     return new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; });
@@ -247,9 +252,14 @@
       const w = g.measureText(p.t).width;
       g.save();
       if (p.anton) g.transform(1, 0, INCLINACAO, 1, 0, 0); // a Anton não tem itálico; a Montserrat já é itálica
-      g.strokeStyle = p.contorno || opc.corContorno || "#140a06";
-      g.lineWidth = Math.max(5, px * (p.contorno ? 0.12 : 0.16));
-      g.strokeText(p.t, x, 0);
+      if (p.duplo) { // contorno escuro por fora e branco por dentro (preço da estrela)
+        g.strokeStyle = "#140a06"; g.lineWidth = px * 0.3; g.strokeText(p.t, x, 0);
+        g.strokeStyle = "#ffffff"; g.lineWidth = px * 0.15; g.strokeText(p.t, x, 0);
+      } else if (!p.semContorno) {
+        g.strokeStyle = p.contorno || opc.corContorno || "#140a06";
+        g.lineWidth = Math.max(5, px * (p.contorno ? 0.12 : 0.16));
+        g.strokeText(p.t, x, 0);
+      }
       g.fillStyle = p.cor;
       g.fillText(p.t, x, 0);
       g.restore();
@@ -327,8 +337,8 @@
       linhaForte(g, pedacosPrecoAntigo(de, 58), cx, y + H * 0.43, larg * 0.8);
       linhaForte(g, pedacosPrecoNovo(por, 112, "POR"), cx, y + H * 0.83, larg);
     } else if (por) {
-      linhaForte(g, [{ t: "POR APENAS", px: 58, cor: "#ffffff", anton: true }], cx, y + H * 0.42, larg * 0.7);
-      linhaForte(g, pedacosPrecoNovo(por, 124), cx, y + H * 0.8, larg);
+      linhaForte(g, [{ t: "POR APENAS", px: 78, cor: "#ffffff", anton: true }], cx, y + H * 0.38, larg * 0.8);
+      linhaForte(g, pedacosPrecoNovo(por, 175), cx, y + H * 0.82, larg);
     }
   }
 
@@ -372,21 +382,30 @@
     linhaForte(g, [{ t: "ESPECIAL!", px: 64, cor: "#ffd60a" }], -LF * 0.02, 58, LF * 0.56);
     g.restore();
 
-    const im = R.img.estrela, L = 660, H = im.height * L / im.width;
-    const x = (T - L) / 2, y = T - H - 28;
+    const im = R.img.estrela, L = 740, H = im.height * L / im.width;
+    const x = (T - L) / 2, y = T - H - 20;
     g.drawImage(im, x, y, L, H);
-    const cx = x + L * 0.5, escuro = "#1b1410", verm = "#e3131b";
-    const precoVermelho = pedacosPrecoNovo(por, 128).map(p => ({ ...p, cor: verm }));
+    const cx = x + L * 0.5, escuro = "#1b1410";
+    const preco = pedacosPrecoNovo(por, 168).map(p => ({ ...p, cor: "#e3131b", duplo: true }));
+    let basePreco;
     if (temDesconto) {
       const [rs, inteiro, cent] = partesPreco(de);
-      linhaForte(g, [{ t: "DE " + rs, px: 40, cor: escuro, contorno: "#ffffff" },
-        { t: inteiro + cent, px: 52, cor: escuro, contorno: "#ffffff", riscar: true }], cx, y + H * 0.33, L * 0.5);
-      linhaForte(g, [{ t: "POR APENAS:", px: 50, cor: escuro, contorno: "#ffffff" }], cx, y + H * 0.5, L * 0.56);
-      linhaForte(g, precoVermelho, cx, y + H * 0.75, L * 0.56);
-    } else if (por) {
-      linhaForte(g, [{ t: "POR APENAS:", px: 54, cor: escuro, contorno: "#ffffff" }], cx, y + H * 0.42, L * 0.58);
-      linhaForte(g, precoVermelho, cx, y + H * 0.72, L * 0.58);
+      linhaForte(g, [{ t: "DE " + rs, px: 58, cor: escuro, semContorno: true },
+        { t: inteiro + cent, px: 58, cor: escuro, semContorno: true, riscar: true }], cx, y + H * 0.33, L * 0.5);
+      linhaForte(g, [{ t: "POR APENAS:", px: 64, cor: escuro, semContorno: true }], cx, y + H * 0.5, L * 0.6);
+      basePreco = y + H * 0.79;
+    } else {
+      linhaForte(g, [{ t: "POR APENAS:", px: 70, cor: escuro, semContorno: true }], cx, y + H * 0.4, L * 0.62);
+      basePreco = y + H * 0.75;
     }
+    if (por) linhaForte(g, preco, cx, basePreco, L * 0.72);
+    // risco vermelho embaixo do preço, como na folha
+    g.save();
+    g.translate(cx + L * 0.1, basePreco + H * 0.075); g.rotate(-0.1);
+    g.fillStyle = "#e3131b"; g.strokeStyle = "#140a06"; g.lineWidth = 3; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(-L * 0.17, 8); g.quadraticCurveTo(0, -10, L * 0.17, -14);
+    g.lineTo(L * 0.16, 2); g.quadraticCurveTo(0, 2, -L * 0.17, 8); g.closePath(); g.stroke(); g.fill();
+    g.restore();
   }
 
   // Modelo discreto (o primeiro que fizemos)
@@ -482,10 +501,10 @@
   }
 
   // Alterna o modelo inicial a cada oferta, para os posts não ficarem todos iguais
-  function proximoModeloInicial() {
-    const n = (parseInt(guardar.ler("modeloN") || "0", 10) + 1) % 3; // etiqueta / pincelada / estrela
-    guardar.salvar("modeloN", String(n));
-    return n;
+  function proximoModeloInicial(qtd) { // qtd = modelos com selos (o clássico fica de fora)
+    const n = parseInt(guardar.ler("modeloN") || "0", 10) + 1;
+    guardar.salvar("modeloN", String(n % 12));
+    return n % qtd;
   }
   const modeloDaResposta = new Map(); // texto -> índice do modelo
 
@@ -500,10 +519,11 @@
       img.className = "cartao"; img.alt = "Imagem da oferta";
       box.append(img);
       const chaveResp = foto.url + "|" + t;
-      if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial());
+      if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length - 1));
 
       const mostrar = () => {
-        const modelo = MODELOS[modeloDaResposta.get(chaveResp)];
+        const lista = modelosPara(dados);
+        const modelo = lista[modeloDaResposta.get(chaveResp) % lista.length];
         const chave = foto.url + "|" + JSON.stringify(dados) + "|" + modelo;
         if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados, modelo));
         cacheCartao.get(chave).then(r => { cartao = r; if (usarCartao) img.src = r.url; })
@@ -515,7 +535,7 @@
       const bm = document.createElement("button"); bm.className = "b-copiar"; bm.textContent = "🔄 Outro modelo";
       bm.onclick = () => {
         usarCartao = true; alt.textContent = "Sem cartão";
-        modeloDaResposta.set(chaveResp, (modeloDaResposta.get(chaveResp) + 1) % MODELOS.length);
+        modeloDaResposta.set(chaveResp, (modeloDaResposta.get(chaveResp) + 1) % modelosPara(dados).length);
         mostrar();
       };
       const alt = document.createElement("button"); alt.className = "b-copiar"; alt.textContent = "Sem cartão";
