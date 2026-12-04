@@ -41,7 +41,16 @@
   .pronto { margin: 8px 0; padding: 10px; border: 2px solid var(--wa); border-radius: 12px; background: #f3faf6; }
   .pronto .acoes { display: flex; gap: 8px; margin-top: 10px; }
   .pronto button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 12px 8px; cursor: pointer; }
-  .pronto img.cartao { display: block; width: 100%; border-radius: 10px; margin-bottom: 8px; }
+  .pronto img.cartao { display: block; width: 100%; height: auto; max-height: none; border-radius: 10px; margin-bottom: 8px; cursor: zoom-in; }
+  .toque-ver { text-align: center; font-size: 13px; color: var(--muted); margin: -4px 0 8px; }
+  #verImagem { position: fixed; inset: 0; z-index: 55; background: rgba(10, 12, 20, .88); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .36s; }
+  #verImagem.aberto { opacity: 1; visibility: visible; transition: opacity .25s; }
+  #verImg { max-width: 100%; max-height: calc(100% - 44px); object-fit: contain; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    transition: transform .34s cubic-bezier(.2, .9, .25, 1); }
+  #verImagem p { color: #fff; margin: 12px 0 0; font-size: 15px; opacity: .85; }
+  #verFechar { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); width: 40px; height: 40px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.9); font-size: 18px; cursor: pointer; }
   .pronto .alternar { display: block; width: 100%; background: none; border: 0; color: var(--muted);
     font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 0 0; cursor: pointer; }
   .b-copiar { background: #fff; color: var(--ink); border: 1px solid var(--line) !important; }
@@ -213,6 +222,11 @@
       <button class="h-stories" id="histSt">Stories</button>
     </div>
   </div>
+</div>
+<div id="verImagem" role="dialog" aria-modal="true" aria-label="Como vai ficar o anúncio">
+  <button id="verFechar" aria-label="Fechar">✕</button>
+  <img id="verImg" alt="Como vai ficar o anúncio">
+  <p>Assim vai ficar o anúncio</p>
 </div>
 <div id="emBreve" class="tela hidden">
   <div class="tela-corpo">
@@ -1062,7 +1076,7 @@
   }
 
   // produto = canvas recortado (ou null para usar a foto original)
-  async function gerarCartao(foto, dados, modelo, fundo, produto) {
+  async function gerarCartao(foto, dados, modelo, fundo, produto, semSelo) {
     const [img, R] = await Promise.all([carregarImg(foto.url), carregarRecursos()]);
     const iw = img.naturalWidth, ih = img.naturalHeight;
     const comFundo = produto && FUNDOS[fundo];
@@ -1104,10 +1118,11 @@
         pecas[1].opcoes = ["baixo-direita", "baixo"]; pecas[1].pedido = "baixo-direita";
       }
     }
-    posicionar(pecas, W, H, cobre);
     const [pl, pp, ps] = pecas;
+    if (semSelo) pecas.pop(); // ela pediu sem o selo de chamada: preço e logo continuam
+    posicionar(pecas, W, H, cobre);
 
-    if (ps.r) { g.save(); g.translate(ps.r.x, ps.r.y); g.scale(ks, ks); selo.desenhar(g); g.restore(); }
+    if (!semSelo && ps.r) { g.save(); g.translate(ps.r.x, ps.r.y); g.scale(ks, ks); selo.desenhar(g); g.restore(); }
     if (pp.r) { g.save(); g.translate(pp.r.x, pp.r.y); g.scale(kp, kp); preco.desenhar(g); g.restore(); }
     if (pl.r) g.drawImage(logo, pl.r.x, pl.r.y, wl, hl);
 
@@ -1159,13 +1174,16 @@
     if (foto && dados && (dados.produto || dados.por)) {
       const img = document.createElement("img");
       img.className = "cartao"; img.alt = "Imagem da oferta";
-      box.append(img);
+      img.onclick = () => verImagem(img);
+      const dicaVer = document.createElement("div"); dicaVer.className = "toque-ver"; dicaVer.textContent = "Toque na imagem para ver em tamanho real";
+      box.append(img, dicaVer);
       const chaveResp = (foto.id || foto.url) + "|" + t.slice(0, 80);
       if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length));
 
       // fundo: o que o Sonnet sugeriu (ou madeira); guardado por resposta
       const chaveFundo = chaveResp + "|fundo";
       if (!modeloDaResposta.has(chaveFundo)) modeloDaResposta.set(chaveFundo, normalizarFundo(dados.fundo) || "madeira");
+      const chaveSelo = chaveResp + "|semselo";
       const aviso = document.createElement("div"); aviso.className = "aviso-fundo"; aviso.hidden = true;
       aviso.textContent = "✨ Arrumando o fundo…";
       box.append(aviso);
@@ -1175,9 +1193,10 @@
         const lista = modelosPara(dados);
         const modelo = lista[modeloDaResposta.get(chaveResp) % lista.length];
         const fundo = modeloDaResposta.get(chaveFundo);
+        const semSelo = !!modeloDaResposta.get(chaveSelo);
         const gerar = (f, prod) => {
-          const chave = foto.url + "|" + JSON.stringify(dados) + "|" + modelo + "|" + (prod ? f : "original");
-          if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados, modelo, f, prod));
+          const chave = foto.url + "|" + JSON.stringify(dados) + "|" + modelo + "|" + (prod ? f : "original") + (semSelo ? "|semselo" : "");
+          if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados, modelo, f, prod, semSelo));
           return cacheCartao.get(chave).catch(e => { cacheCartao.delete(chave); throw e; });
         };
         const exibir = r => { if (minha === vez) { cartao = r; img.src = r.url; } };
@@ -1209,7 +1228,11 @@
         modeloDaResposta.set(chaveFundo, ORDEM_FUNDOS[(i + 1) % ORDEM_FUNDOS.length]);
         mostrar();
       };
-      linha.append(bm, bf);
+      const bsel = document.createElement("button"); bsel.className = "b-copiar";
+      const rotuloSelo = () => { bsel.textContent = modeloDaResposta.get(chaveSelo) ? "🏷️ Pôr selo" : "🏷️ Tirar selo"; };
+      rotuloSelo();
+      bsel.onclick = () => { modeloDaResposta.set(chaveSelo, !modeloDaResposta.get(chaveSelo)); rotuloSelo(); mostrar(); };
+      linha.append(bm, bf, bsel);
       box.append(linha);
     }
 
@@ -1536,6 +1559,32 @@
     toast("Escreva o que quer mudar (ex.: o preço) e toque em Enviar");
   };
 
+  // ---------- Ver o cartão em tamanho real (toque na imagem do chat) ----------
+  let origemVer = null;
+  function transformDe(el) {
+    const v = $("verImg"), fim = v.getBoundingClientRect(), ini = el.getBoundingClientRect();
+    if (!fim.width || !el.isConnected) return "scale(.9)";
+    return `translate(${ini.left + ini.width / 2 - (fim.left + fim.width / 2)}px, ${ini.top + ini.height / 2 - (fim.top + fim.height / 2)}px) scale(${ini.width / fim.width})`;
+  }
+  async function verImagem(el) {
+    if (!el.src) return;
+    origemVer = el;
+    const v = $("verImg"); v.src = el.src; try { await v.decode(); } catch {}
+    v.style.transition = "none"; v.style.visibility = "hidden";
+    $("verImagem").classList.add("aberto");
+    v.style.transform = transformDe(el); v.style.visibility = "";
+    v.offsetWidth; v.style.transition = ""; v.style.transform = "";
+    history.pushState("ver", "", location.hash); // o "voltar" do celular fecha
+  }
+  function fecharVer() {
+    if (!origemVer) return;
+    const v = $("verImg"); v.style.transform = transformDe(origemVer);
+    $("verImagem").classList.remove("aberto"); origemVer = null;
+    setTimeout(() => { v.style.transition = "none"; v.style.transform = ""; v.offsetWidth; v.style.transition = ""; }, 360);
+  }
+  $("verImagem").addEventListener("click", e => { if (e.target.id !== "verImg" && history.state === "ver") history.back(); else if (e.target.id !== "verImg") fecharVer(); });
+  addEventListener("popstate", () => { if (origemVer && history.state !== "ver") fecharVer(); });
+
   let tTimer;
   function toast(msg) {
     const el = $("toast"); el.textContent = msg; el.classList.add("on");
@@ -1555,8 +1604,9 @@
       "Diga o preço de antes e o de agora: “de 69,90 por 49,90”.",
     ];
     $("dicaTexto").textContent = dicas[Math.floor(Math.random() * dicas.length)];
+    let telaAntes = null;
     function mostrar() {
-      const tela = location.hash.slice(1);
+      const tela = location.hash.slice(1), mudou = tela !== telaAntes; telaAntes = tela;
       $("inicio").classList.toggle("hidden", tela !== "");
       const o = outras[tela];
       $("emBreve").classList.toggle("hidden", !o);
@@ -1567,7 +1617,7 @@
       if (tela === "anuncio" || tela === "duvidas") {
         $("tituloChat").textContent = tela === "duvidas" ? "Tirar Dúvidas" : "Criar Anúncio";
         $("texto").placeholder = tela === "duvidas" ? "Pergunte o que quiser..." : "Escreva aqui...";
-        $("rolagem").scrollTop = $("rolagem").scrollHeight;
+        if (mudou) $("rolagem").scrollTop = $("rolagem").scrollHeight;
       }
     }
     document.addEventListener("click", e => {
@@ -1579,7 +1629,7 @@
     });
     addEventListener("popstate", mostrar);
     addEventListener("hashchange", mostrar);
-    if (history.state === "popup") history.replaceState("app", "", location.href); // recarregou com o popup aberto
+    if (history.state === "popup" || history.state === "ver") history.replaceState("app", "", location.href); // recarregou com o popup aberto
     if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     mostrar();
   })();
