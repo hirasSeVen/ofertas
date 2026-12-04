@@ -566,17 +566,10 @@
       const linha = document.createElement("div"); linha.className = "acoes";
       const bm = document.createElement("button"); bm.className = "b-copiar"; bm.textContent = "🔄 Outro modelo";
       bm.onclick = () => {
-        usarCartao = true; alt.textContent = "Sem cartão";
         modeloDaResposta.set(chaveResp, (modeloDaResposta.get(chaveResp) + 1) % modelosPara(dados).length);
         mostrar();
       };
-      const alt = document.createElement("button"); alt.className = "b-copiar"; alt.textContent = "Sem cartão";
-      alt.onclick = () => {
-        usarCartao = !usarCartao;
-        img.src = usarCartao && cartao ? cartao.url : foto.url;
-        alt.textContent = usarCartao ? "Sem cartão" : "Com cartão";
-      };
-      linha.append(bm, alt);
+      linha.append(bm);
       box.append(linha);
     }
 
@@ -585,11 +578,9 @@
     txt.textContent = t;
     box.append(txt);
     const acoes = document.createElement("div"); acoes.className = "acoes";
-    const bc = document.createElement("button"); bc.className = "b-copiar"; bc.textContent = "📋 Copiar";
-    bc.onclick = async () => { await copiar(t); toast("Texto copiado ✅"); };
     const bw = document.createElement("button"); bw.className = "b-wa"; bw.textContent = "Enviar no WhatsApp";
     bw.onclick = () => compartilhar(t, usarCartao && cartao ? cartao.arquivo : foto && foto.arquivo);
-    acoes.append(bc, bw); box.append(acoes);
+    acoes.append(bw); box.append(acoes);
     if (foto) {
       const bs = document.createElement("button"); bs.className = "b-stories"; bs.textContent = "📲 Postar nos Stories";
       bs.onclick = () => postarStories(usarCartao && cartao ? cartao.arquivo : foto.arquivo);
