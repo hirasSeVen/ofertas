@@ -45,6 +45,7 @@
   .pronto .alternar { display: block; width: 100%; background: none; border: 0; color: var(--muted);
     font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 0 0; cursor: pointer; }
   .b-copiar { background: #fff; color: var(--ink); border: 1px solid var(--line) !important; }
+  .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
   footer { border-top: 1px solid var(--line); background: var(--card); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
@@ -121,12 +122,40 @@
   // Conversa: {role, texto, foto?: {b64, url, arquivo}, temFoto}
   let conversa = [];
   try {
-    conversa = JSON.parse(guardar.ler("conversa2") || "[]").map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto }));
+    conversa = JSON.parse(guardar.ler("conversa2") || "[]").map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId }));
   } catch { conversa = []; }
   function salvarConversa() {
-    // Fotos não ficam salvas (ocupam muito espaço); só o texto.
-    guardar.salvar("conversa2", JSON.stringify(conversa.slice(-30).map(m => ({ role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto) }))));
+    // O texto fica no localStorage; as fotos ficam no IndexedDB (cabem mais), ligadas pelo fotoId.
+    const ultimas = conversa.slice(-30);
+    guardar.salvar("conversa2", JSON.stringify(ultimas.map(m => ({
+      role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto), fotoId: m.foto ? m.foto.id : m.fotoId
+    }))));
+    fotosGuardadas.limpar(ultimas.map(m => m.foto ? m.foto.id : m.fotoId).filter(Boolean));
   }
+
+  // ---------- fotos guardadas no aparelho (IndexedDB) ----------
+  const fotosGuardadas = (() => {
+    let banco = null;
+    const abrir = () => banco || (banco = new Promise((ok, erro) => {
+      const r = indexedDB.open("ofertas", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("fotos");
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    }));
+    const pedir = (modo, fazer) => abrir().then(db => new Promise((ok, erro) => {
+      const t = db.transaction("fotos", modo), req = fazer(t.objectStore("fotos"));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => erro(t.error);
+    }));
+    return {
+      salvar: (id, blob) => pedir("readwrite", st => st.put(blob, id)).catch(() => {}),
+      ler: id => pedir("readonly", st => st.get(id)).catch(() => null),
+      // apaga as fotos que já saíram da conversa
+      limpar: manter => pedir("readwrite", st => {
+        const r = st.getAllKeys();
+        r.onsuccess = () => r.result.forEach(k => { if (!manter.includes(k)) st.delete(k); });
+        return r;
+      }).catch(() => {}),
+    };
+  })();
 
   // ---------- foto ----------
   let fotoAtual = null; // {b64, url, arquivo}
@@ -138,7 +167,29 @@
     c.width = Math.round(img.naturalWidth * escala); c.height = Math.round(img.naturalHeight * escala);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     const b64 = c.toDataURL("image/jpeg", 0.82).split(",")[1];
-    return { b64, url, arquivo };
+    // cópia para guardar no aparelho (tamanho bom para o cartão, sem ocupar muito espaço)
+    const eg = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cg = document.createElement("canvas");
+    cg.width = Math.round(img.naturalWidth * eg); cg.height = Math.round(img.naturalHeight * eg);
+    cg.getContext("2d").drawImage(img, 0, 0, cg.width, cg.height);
+    const guardar = await new Promise(r => cg.toBlob(r, "image/jpeg", 0.9));
+    const id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return { id, b64, url, arquivo, guardar };
+  }
+  // Recupera as fotos guardadas depois de recarregar a página
+  async function recuperarFotos() {
+    let mudou = false;
+    for (const m of conversa) {
+      if (m.foto || !m.fotoId) continue;
+      const blob = await fotosGuardadas.ler(m.fotoId);
+      if (!blob) continue;
+      try {
+        const f = await prepararFoto(new File([blob], "foto.jpg", { type: "image/jpeg" }));
+        m.foto = { ...f, id: m.fotoId, guardar: blob };
+        mudou = true;
+      } catch {}
+    }
+    if (mudou) { desenhar(); rolarFim(); }
   }
   $("foto").addEventListener("change", async e => {
     const f = e.target.files[0];
@@ -476,19 +527,30 @@
     guardar.salvar("modeloN", String(n % 12));
     return n % qtd;
   }
-  const modeloDaResposta = new Map(); // texto -> índice do modelo
+  // modelo escolhido para cada resposta (guardado, para não mudar ao recarregar)
+  const modeloDaResposta = {
+    tudo: (() => { try { return JSON.parse(guardar.ler("modelos") || "{}"); } catch { return {}; } })(),
+    has(k) { return k in this.tudo; },
+    get(k) { return this.tudo[k]; },
+    set(k, v) {
+      this.tudo[k] = v;
+      const chaves = Object.keys(this.tudo);
+      if (chaves.length > 60) chaves.slice(0, chaves.length - 60).forEach(c => delete this.tudo[c]);
+      guardar.salvar("modelos", JSON.stringify(this.tudo));
+    },
+  };
 
-  function blocoPronto(t, dados) {
+  function blocoPronto(t, dados, fotoDaResposta) {
     const box = document.createElement("div");
     box.className = "pronto";
-    const foto = ultimaFoto();
+    const foto = fotoDaResposta === undefined ? ultimaFoto() : fotoDaResposta;
     let cartao = null, usarCartao = true;
 
     if (foto && dados && (dados.produto || dados.por)) {
       const img = document.createElement("img");
       img.className = "cartao"; img.alt = "Imagem da oferta";
       box.append(img);
-      const chaveResp = foto.url + "|" + t;
+      const chaveResp = (foto.id || foto.url) + "|" + t.slice(0, 80);
       if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length));
 
       const mostrar = () => {
@@ -528,16 +590,21 @@
     const bw = document.createElement("button"); bw.className = "b-wa"; bw.textContent = "Enviar no WhatsApp";
     bw.onclick = () => compartilhar(t, usarCartao && cartao ? cartao.arquivo : foto && foto.arquivo);
     acoes.append(bc, bw); box.append(acoes);
+    if (foto) {
+      const bs = document.createElement("button"); bs.className = "b-stories"; bs.textContent = "📲 Postar nos Stories";
+      bs.onclick = () => postarStories(usarCartao && cartao ? cartao.arquivo : foto.arquivo);
+      box.append(bs);
+    }
     return box;
   }
 
-  function desenharResposta(el, bruto) {
+  function desenharResposta(el, bruto, foto) {
     const { texto, dados } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
       if (!t.trim()) return;
-      if (i % 2 === 1) el.append(blocoPronto(t, dados));
+      if (i % 2 === 1) el.append(blocoPronto(t, dados, foto));
       else el.append(document.createTextNode(t + "\n"));
     });
   }
@@ -551,15 +618,17 @@
         "\"vendo esse jogo de xícaras por 60, quero fazer um desconto\".";
       c.append(v);
     }
+    let fotoAntes = null; // cada resposta usa a foto enviada antes dela
     conversa.forEach(m => {
       const d = document.createElement("div");
       d.className = "msg " + (m.role === "user" ? "eu" : "ia");
       if (m.role === "user") {
+        if (m.foto || m.temFoto) fotoAntes = m.foto || null;
         if (m.foto) { const im = document.createElement("img"); im.src = m.foto.url; im.alt = "Foto enviada"; d.append(im); }
         else if (m.temFoto) { const s = document.createElement("div"); s.className = "semfoto"; s.textContent = "📷 foto"; d.append(s); }
         if (m.texto) d.append(document.createTextNode(m.texto));
       } else {
-        desenharResposta(d, m.texto);
+        desenharResposta(d, m.texto, fotoAntes);
       }
       c.append(d);
     });
@@ -567,6 +636,7 @@
   }
   desenhar();
   rolarFim();
+  recuperarFotos();
 
   function rolarFim() { const r = $("rolagem"); r.scrollTop = r.scrollHeight; }
 
@@ -610,6 +680,7 @@
     ocupado = true; $("enviar").disabled = true;
     const msg = { role: "user", texto, foto: fotoAtual };
     conversa.push(msg);
+    if (msg.foto && msg.foto.guardar) fotosGuardadas.salvar(msg.foto.id, msg.foto.guardar);
     $("texto").value = ""; ajustarAltura();
     fotoAtual = null; $("fotoEscolhida").classList.add("hidden");
     desenhar();
@@ -687,6 +758,20 @@
     }
     if (foto) toast("O texto já está copiado. Anexe a foto no WhatsApp e cole o texto.");
     setTimeout(() => { location.href = "https://wa.me/?text=" + encodeURIComponent(texto); }, foto ? 1500 : 0);
+  }
+
+  // Stories: manda só a imagem; no menu do celular ela escolhe Instagram ou Facebook (Stories)
+  async function postarStories(arquivo) {
+    if (!arquivo) { toast("A imagem ainda está carregando. Tenta de novo."); return; }
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      toast("Escolha Instagram ou Facebook e toque em Stories");
+      try { await navigator.share({ files: [arquivo] }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    // sem menu de compartilhar: baixa a imagem para ela postar pelo app
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(arquivo); a.download = "oferta.jpg"; document.body.append(a); a.click(); a.remove();
+    toast("Imagem salva. Abra o Instagram ou Facebook e poste nos Stories.");
   }
 
   let tTimer;
