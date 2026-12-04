@@ -8,6 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vendas">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-apple.png">
 <style>
   :root {
     --bg: #faf7f2;
@@ -112,13 +115,78 @@
   .tela-topo { text-align: center; color: #33415c; font-size: 15px; margin: 0 0 18px; }
   .tela h2 { font-size: 34px; line-height: 1.1; color: #1e3a5f; margin: 0 0 20px; letter-spacing: -.5px; }
   .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .bloco { aspect-ratio: 1 / 1.05; border: 0; border-radius: 18px; color: #fff; font: inherit; font-weight: 700; font-size: 19px;
+  .bloco { aspect-ratio: 1 / .86; border: 0; border-radius: 18px; color: #fff; font: inherit; font-weight: 700; font-size: 19px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 6px;
     cursor: pointer; box-shadow: 0 6px 14px rgba(30, 40, 70, .18); transition: transform .12s; -webkit-tap-highlight-color: transparent; }
   .bloco:active { transform: scale(.96); }
   .bloco svg { width: 64px; height: 64px; }
   .b-estoque { background: #3d7fcf; } .b-anuncio { background: #f0953f; }
   .b-historico { background: #57ad78; } .b-duvidas { background: #7a5ab3; }
+  .b-caixa { background: #b8890f; } .b-colab { background: #1f5a8f; }
+  /* avisos da tela inicial (estoque acabando, fiado vencido, cópia, instalar) */
+  #avisosInicio { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+  #avisosInicio:empty { display: none; }
+  .aviso-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; border: 0; border-radius: 14px; padding: 12px 14px;
+    background: #fff; box-shadow: 0 2px 10px rgba(30, 40, 70, .10); cursor: pointer; color: #2b2f3a; -webkit-tap-highlight-color: transparent; }
+  .aviso-i .ic { font-size: 26px; flex: none; }
+  .aviso-i strong { display: block; color: #1e3a5f; font-size: 16px; }
+  .aviso-i span { font-size: 14px; }
+  .aviso-i.alerta { background: #fff4e5; } .aviso-i.alerta strong { color: #9a4d00; }
+  .aviso-i.perigo { background: #fdecec; } .aviso-i.perigo strong { color: #b4232a; }
+  /* selo de quantidade no estoque */
+  .hist-q { position: relative; }
+  .selo-qtd { position: absolute; top: 8px; left: 8px; font-size: 13px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #ffb020; color: #3d2600; }
+  .selo-qtd.zero { background: #d23b3b; color: #fff; }
+  /* tipos de mercadoria */
+  .tipos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tipos button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid #cfd6e4; background: #fff; color: #4a5468; cursor: pointer; }
+  .tipos button.sel { background: #3d7fcf; border-color: #3d7fcf; color: #fff; }
+  .estq-tipo { margin: 8px 2px 0; flex: none; } .estq-tipo > span { font-size: 13px; color: #5b6478; }
+  /* Caixa */
+  .cx-card { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(30, 40, 70, .08); margin-bottom: 12px; }
+  .cx-card > span { display: block; font-size: 14px; color: #5b6478; }
+  .cx-card > strong { display: block; font-size: 26px; color: #1e3a5f; line-height: 1.2; }
+  .cx-card > small { display: block; font-size: 13px; color: #6b7385; margin-top: 2px; }
+  .cx-destaque { background: linear-gradient(135deg, #b8890f, #d9a520); }
+  .cx-destaque > span, .cx-destaque > small { color: #fff8e1; } .cx-destaque > strong { color: #fff; font-size: 34px; }
+  .cx-sub { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: #1e3a5f; margin: 20px 2px 8px; }
+  .cx-duas { display: flex; gap: 12px; } .cx-duas .cx-card { flex: 1; min-width: 0; }
+  .cx-linha { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #eef0f5; font-size: 15px; }
+  .cx-linha:first-child { border-top: 0; padding-top: 0; }
+  .cx-linha b { color: #1e3a5f; white-space: nowrap; } .cx-linha .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cx-linha small { display: block; color: #6b7385; font-size: 13px; }
+  .cx-barra { height: 8px; border-radius: 4px; background: #eef0f5; margin-top: 5px; overflow: hidden; }
+  .cx-barra i { display: block; height: 100%; background: #d9a520; border-radius: 4px; }
+  .cx-vazio { color: #6b7385; font-size: 15px; }
+  .cx-mais { font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: #b8890f; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .fiado-i { background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(30, 40, 70, .08); margin-bottom: 10px; }
+  .fiado-i.vencido { border-left: 5px solid #d23b3b; }
+  .fiado-i .topo-f { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .fiado-i .topo-f strong { font-size: 17px; color: #1e3a5f; } .fiado-i .topo-f b { font-size: 18px; color: #1e3a5f; white-space: nowrap; }
+  .fiado-i .info-f { font-size: 14px; color: #5b6478; margin-top: 2px; } .fiado-i .info-f .venc { color: #b4232a; font-weight: 700; }
+  .fiado-i .acoes-f { display: flex; gap: 8px; margin-top: 10px; }
+  .fiado-i .acoes-f button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 10px 6px; cursor: pointer; }
+  .fiado-i .f-sim { background: #57ad78; color: #fff; } .fiado-i .f-nao { background: #f2f4f8; color: #4a5468; }
+  .fiado-i .parte { display: flex; gap: 8px; margin-top: 8px; }
+  .fiado-i .parte input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 9px 10px; border: 1px solid #cfd6e4; border-radius: 10px; }
+  .venda-i .desf { font: inherit; font-size: 13px; color: #6b7385; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 2px 0 0; }
+  .venda-i .desf.certeza { color: #b4232a; font-weight: 700; }
+  .cx-conta { background: #fdecec; box-shadow: none; margin: 6px 0 10px; } .cx-conta > strong { color: #b4232a; }
+  .conta-linhas { background: #f7f8fb; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+  .conta-linhas:empty { display: none; }
+  .conta-acoes { box-shadow: none; padding: 0; margin: 0; background: none; }
+  .conta-acoes[hidden], .fiado-i .parte[hidden] { display: none; }
+  /* Perfil */
+  .pf-card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(30, 40, 70, .08); margin-bottom: 14px; }
+  .pf-card h3 { margin: 0 0 6px; font-size: 18px; color: #1e3a5f; }
+  .pf-card p { margin: 0 0 10px; font-size: 15px; color: #4a5468; }
+  .pf-card .pf-info { font-size: 14px; color: #6b7385; margin-bottom: 12px; }
+  .pf-botoes { display: flex; flex-direction: column; gap: 10px; }
+  .pf-botoes button { font: inherit; font-size: 17px; font-weight: 700; border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; }
+  .pf-salvar { background: #3d7fcf; color: #fff; } .pf-restaurar { background: #eef2f9; color: #1e3a5f; }
+  .pf-instalar { background: var(--accent); color: #fff; }
+  .pf-confirma { background: #fff4e5; border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 15px; color: #6b3d00; }
+  .pf-confirma .pf-botoes { flex-direction: row; margin-top: 10px; } .pf-confirma .pf-botoes button { flex: 1; font-size: 16px; padding: 12px 6px; }
   .dica-card { display: flex; align-items: center; gap: 14px; margin-top: 26px; background: #fff; border-radius: 14px;
     padding: 12px 16px; box-shadow: 0 2px 10px rgba(30, 40, 70, .1); }
   .dica-card .lamp { font-size: 30px; flex: none; }
@@ -239,7 +307,16 @@
         <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="42" cy="22" r="14"/><path d="M49 34l5 8-10-6"/><path d="M37.5 18a4.5 4.5 0 1 1 6.5 4c-1.5.9-2 2-2 3.5M42 30v.3"/><path d="M27 30H15a9 9 0 0 0-9 9v3a9 9 0 0 0 9 9h2v7l8-7h5a9 9 0 0 0 9-9v-1"/><path d="M14 40h13M14 46h8"/></svg>
         Tirar Dúvidas
       </button>
+      <button class="bloco b-caixa" data-ir="caixa">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="22" y="7" width="20" height="10" rx="1.5"/><path d="M28 12h8"/><path d="M14 36l4-17h28l4 17"/><path d="M22 24h4M30 24h4M38 24h4M24 30h4M32 30h4M40 30h2"/><rect x="10" y="36" width="44" height="10" rx="1.5"/><rect x="8" y="46" width="48" height="11" rx="1.5"/><path d="M26 51.5h12"/></svg>
+        Caixa
+      </button>
+      <button class="bloco b-colab" data-ir="colaboradores">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="17" r="7"/><path d="M21 56V39a11 11 0 0 1 22 0v17"/><circle cx="14" cy="24" r="5"/><path d="M6 54V42a8 8 0 0 1 12-7"/><circle cx="50" cy="24" r="5"/><path d="M58 54V42a8 8 0 0 0-12-7"/></svg>
+        Colaboradores
+      </button>
     </div>
+    <div id="avisosInicio"></div>
     <div class="dica-card">
       <span class="lamp">💡</span>
       <div><strong>Dicas Rápidas</strong><span id="dicaTexto">Comece criando seu primeiro anúncio!</span></div>
@@ -255,6 +332,71 @@
   <div class="tela-corpo">
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Histórico</h2></div>
     <div id="histLista" class="hist-grade"></div>
+  </div>
+</div>
+<div id="telaCaixa" class="tela hidden">
+  <div class="tela-corpo">
+    <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Caixa</h2></div>
+    <div class="cx-card cx-destaque"><span>Total em mercadoria (preço de venda)</span><strong id="cxMercadoria">…</strong><small id="cxMercadoriaInfo"></small></div>
+    <h3 class="cx-sub">Por tipo de mercadoria</h3>
+    <div class="cx-card" id="cxTipos"></div>
+    <h3 class="cx-sub">Vendas</h3>
+    <div class="cx-duas">
+      <div class="cx-card"><span>Hoje</span><strong id="cxHoje">…</strong><small id="cxHojeInfo"></small></div>
+      <div class="cx-card"><span id="cxMesNome">Este mês</span><strong id="cxMes">…</strong><small id="cxMesInfo"></small></div>
+    </div>
+    <div class="cx-card" id="cxTop"></div>
+    <h3 class="cx-sub">Fiado <button class="cx-mais" id="cxNovoFiado">+ Anotar</button></h3>
+    <div id="cxFiado"></div>
+    <h3 class="cx-sub">Últimas vendas</h3>
+    <div class="cx-card" id="cxVendas"></div>
+  </div>
+</div>
+<div id="telaPerfil" class="tela hidden">
+  <div class="tela-corpo">
+    <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Perfil</h2></div>
+    <div class="pf-card">
+      <h3>💾 Cópia de segurança</h3>
+      <p>Guarda o estoque (com as fotos), as vendas, o fiado e o histórico num arquivo. Mande para você mesma no WhatsApp: se trocar de celular ou apagar o app, é só restaurar.</p>
+      <div class="pf-info" id="pfUltima"></div>
+      <div class="pf-botoes">
+        <button class="pf-salvar" id="pfSalvar">💾 Salvar cópia</button>
+        <button class="pf-restaurar" id="pfRestaurar">📂 Restaurar cópia</button>
+      </div>
+      <input type="file" id="pfArquivo" accept=".json,application/json" hidden>
+      <div class="pf-confirma" id="pfConfirma" hidden></div>
+    </div>
+    <div class="pf-card">
+      <h3>📲 App na tela inicial</h3>
+      <p id="pfInstalarTexto"></p>
+      <div class="pf-botoes"><button class="pf-instalar" id="pfInstalar" hidden>📲 Instalar na tela inicial</button></div>
+    </div>
+  </div>
+</div>
+<div id="contaPopup" class="popup-centro">
+  <div class="hist-folha estq-form" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3 id="contaNome"></h3>
+    <div class="cx-card cx-conta"><span>Saldo a pagar</span><strong id="contaSaldo"></strong></div>
+    <div class="conta-linhas" id="contaLinhas"></div>
+    <div class="fiado-i conta-acoes" id="contaAcoes">
+      <div class="acoes-f"><button class="f-sim" id="contaTudo">✅ Recebi tudo</button><button class="f-nao" id="contaParteBtn">Recebi parte</button></div>
+      <div class="parte" id="contaParte" hidden><input id="contaValor" inputmode="decimal" placeholder="Quanto ela pagou?"><button class="f-sim" id="contaOk" style="flex:none;padding:0 18px">OK</button></div>
+    </div>
+    <button class="estq-salvar" id="contaExtrato">📄 Enviar extrato para a cliente</button>
+  </div>
+</div>
+<div id="fiadoNovo" class="popup-centro">
+  <div class="hist-folha estq-form" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3>Anotar fiado</h3>
+    <label>Nome da cliente<input id="fiadoCliente" type="text" autocomplete="off" placeholder="Ex.: Maria"></label>
+    <div class="estq-duas">
+      <label>Valor (R$)<input id="fiadoValor" inputmode="decimal" autocomplete="off" placeholder="80,00"></label>
+      <label>Paga quando<input id="fiadoVence" type="date"></label>
+    </div>
+    <label>O que levou (opcional)<input id="fiadoLevou" type="text" autocomplete="off" placeholder="Ex.: 2 toalhas"></label>
+    <button class="estq-salvar" id="fiadoSalvar">Anotar fiado</button>
   </div>
 </div>
 <div id="telaEstoque" class="tela hidden">
@@ -273,6 +415,7 @@
       <div class="estq-campo" id="estqCampoPreco" role="button" tabindex="0"><span>Preço</span><strong id="estqPreco"></strong></div>
       <div class="estq-campo" id="estqCampoQtd" role="button" tabindex="0"><span>Quantidade</span><strong id="estqQtd"></strong></div>
     </div>
+    <div class="estq-tipo"><span>Tipo de mercadoria</span><div class="tipos" id="estqTipos"></div></div>
     <p class="estq-dica">Toque no preço ou na quantidade para mudar</p>
     <button class="estq-remover" id="estqRemover">Remover do estoque</button>
   </div>
@@ -293,6 +436,7 @@
     <button class="estq-foto" id="novoFoto">📷 Tirar ou escolher foto</button>
     <input type="file" id="novoFotoArq" accept="image/*" hidden>
     <label>Nome do produto<input id="novoNome" type="text" autocomplete="off" placeholder="Ex.: Jogo de 6 vasilhas"></label>
+    <div class="estq-tipo"><span>Tipo de mercadoria</span><div class="tipos" id="novoTipos"></div></div>
     <div class="estq-duas">
       <label>Preço (R$)<input id="novoPreco" inputmode="decimal" autocomplete="off" placeholder="50,00"></label>
       <label>Quantidade<input id="novoQtd" inputmode="numeric" autocomplete="off" placeholder="20"></label>
@@ -659,15 +803,30 @@
   function lerCartao(texto) {
     const est = texto.match(/^\s*ESTOQUE:\s*(.+)$/im);
     if (est) texto = texto.replace(est[0], "").trimEnd();
-    const ven = texto.match(/^\s*VENDA:\s*(.+)$/im);
-    if (ven) texto = texto.replace(ven[0], "").trimEnd();
+    const vens = [...texto.matchAll(/^\s*VENDA:\s*(.+)$/gim)];
+    vens.forEach(m => { texto = texto.replace(m[0], ""); });
+    if (vens.length) texto = texto.replace(/\n{3,}/g, "\n\n").trimEnd();
     const opc = texto.match(/^\s*OP[CÇ][OÕ]ES:\s*(.+)$/im);
     if (opc) texto = texto.replace(opc[0], "").trimEnd();
     const cat = texto.match(/^\s*CAT[AÁ]LOGO:\s*(.*)$/im);
     if (cat) texto = texto.replace(cat[0], "").trimEnd();
+    const linhaCampos = nome => {
+      const m = texto.match(new RegExp("^\\s*" + nome + ":\\s*(.+)$", "im"));
+      if (!m) return null;
+      texto = texto.replace(m[0], "").trimEnd();
+      const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); });
+      return d;
+    };
+    const fiado = linhaCampos("FIADO"), pago = linhaCampos("PAGO"), extrato = linhaCampos("EXTRATO");
     const r = lerCartao1(texto);
     if (cat) r.catalogo = true;
-    if (ven) { r.venda = {}; ven[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) r.venda[k.trim().toLowerCase()] = v.join("=").trim(); }); }
+    if (fiado) r.fiado = fiado;
+    if (pago) r.pago = pago;
+    if (extrato) r.extrato = extrato;
+    if (vens.length) {
+      r.vendas = vens.map(m => { const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); }); return d; });
+      r.venda = r.vendas[0];
+    }
     if (opc) r.opcoes = opc[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 6);
     if (est) {
       r.estoque = {};
@@ -1449,7 +1608,7 @@
   }
 
   function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima) {
-    const { texto, dados, estoque: est, venda, opcoes, catalogo } = lerCartao(bruto);
+    const { texto, dados, estoque: est, vendas, opcoes, catalogo, fiado, pago, extrato } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1482,13 +1641,32 @@
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     }
-    if (venda) {
+    (vendas || []).forEach((venda, i) => {
       const vaga = document.createElement("div"); el.append(vaga);
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoVenda(venda, textoDela, nova, idMsg); } catch (e) { console.error(e); }
+        try { c = cartaoVenda(venda, textoDela, nova, idMsg, i); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    });
+    if (extrato) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      setTimeout(() => {
+        let c = null;
+        try { c = cartaoExtrato(extrato); } catch (e) { console.error(e); }
+        if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    }
+    if (fiado || pago) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => {
+        const cs = [];
+        try { if (fiado) cs.push(cartaoFiado(fiado, vendas || [], textoDela, nova, idMsg)); } catch (e) { console.error(e); }
+        try { if (pago) cs.push(cartaoPago(pago, textoDela, nova, idMsg)); } catch (e) { console.error(e); }
+        const ok = cs.filter(Boolean);
+        if (ok.length) vaga.replaceWith(...ok); else vaga.remove();
       }, 0);
     }
     if (catalogo) {
@@ -1603,7 +1781,7 @@
       const r = await fetch(IA_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco })) })
+        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), ...(await dadosParaIA().catch(() => ({}))) })
       });
       const dados = await r.json().catch(() => ({}));
       if (r.status === 401) {
@@ -1719,7 +1897,9 @@
       } catch {}
     }
     const apagar = id => pedir("readwrite", st => st.delete(id)).catch(() => {});
-    return { registrar, todos, apagar };
+    const limpar = () => pedir("readwrite", st => st.clear());
+    const colocar = item => pedir("readwrite", st => st.put(item));
+    return { registrar, todos, apagar, limpar, colocar };
   })();
 
   function quandoFoi(ms) {
@@ -1855,11 +2035,32 @@
       todos: () => pedir("readonly", st => st.getAll()).then(l => (l || []).sort((a, b) => (b.criado || 0) - (a.criado || 0))).catch(() => []),
       salvar: item => { item.atualizado = Date.now(); if (!item.criado) item.criado = item.atualizado; return pedir("readwrite", st => st.put(item)).then(id => { item.id = id; return item; }); },
       apagar: id => pedir("readwrite", st => st.delete(id)),
+      limpar: () => pedir("readwrite", st => st.clear()),
+      colocar: item => pedir("readwrite", st => st.put(item)),
     };
   })();
   const nomeComparavel = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const produtoComNome = async nome => (await estoque.todos()).find(p => nomeComparavel(p.nome) === nomeComparavel(nome)) || null;
   const textoQtd = q => q === 1 ? "1 unidade" : q + " unidades";
+  // Tipo de mercadoria: ela escolhe; se não escolheu, o app adivinha pelo nome
+  const TIPOS = ["Cozinha", "Mesa", "Cama", "Banho", "Decoração", "Outros"];
+  const PALAVRAS_TIPO = [
+    ["Mesa", /\b(toalhas? de mesa|guardanapos?|jogo americano|caminhos? de mesa|sousplats?|porta guardanapos?)\b/],
+    ["Cama", /\b(cama|lencol|lencois|fronhas?|edredo(m|ns|n)|colchas?|cobertor(es)?|mantas?|travesseiros?|cobre leito|colchao|colchoes)\b/],
+    ["Banho", /\b(toalhas?|roupao|roupoes|tapetes? de (banheiro|banho)|piso de banheiro|jogo de banheiro|banho|rosto|saboneteira|porta escovas?)\b/],
+    ["Cozinha", /\b(copos?|tacas?|xicaras?|canecas?|pratos?|potes?|vasilhas?|panelas?|talheres?|garfos?|facas?|colher(es)?|travessas?|tigelas?|bowls?|jarras?|garrafas?|panos? de prato|aventa(l|is)|luvas?|pegadores?|formas?|assadeiras?|cozinha|leiteiras?|chaleiras?|marmitas?)\b/],
+    ["Decoração", /\b(cortinas?|almofadas?|tapetes?|quadros?|vasos?|velas?|enfeites?|decoracao|porta retratos?|flores?)\b/],
+  ];
+  const adivinharTipo = nome => { const n = nomeComparavel(nome); for (const [t, re] of PALAVRAS_TIPO) if (re.test(n)) return t; return "Outros"; };
+  const tipoDo = p => TIPOS.includes(p && p.tipo) ? p.tipo : adivinharTipo(p && p.nome);
+  function montarTipos(caixa, atual, escolher) {
+    caixa.textContent = "";
+    TIPOS.forEach(t => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("sel", t === atual);
+      b.onclick = () => { caixa.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); escolher(t); };
+      caixa.append(b);
+    });
+  }
   const lerQtd = v => { const t = String(v ?? "").trim(); return /^\d{1,5}$/.test(t) ? parseInt(t, 10) : null; };
 
   // Popups do estoque: crescem a partir do quadrado tocado; fecham tocando fora, no X ou no "voltar"
@@ -1912,6 +2113,7 @@
       if (p.foto) { const img = document.createElement("img"); const u = URL.createObjectURL(p.foto); urlsEstoque.push(u); img.src = u; img.alt = ""; img.loading = "lazy"; q.append(img); }
       else { const d = document.createElement("div"); d.className = "sem-img"; d.textContent = "📦"; q.append(d); }
       const n = document.createElement("span"); n.textContent = p.nome; q.append(n);
+      if (p.qtd <= 2) { const sq = document.createElement("i"); sq.className = "selo-qtd" + (p.qtd === 0 ? " zero" : ""); sq.textContent = p.qtd === 0 ? "Acabou" : `Restam ${p.qtd}`; q.append(sq); }
       q.onclick = () => abrirProduto(p, q);
       caixa.append(q);
     }
@@ -1931,6 +2133,7 @@
     $("estqImg").classList.toggle("hidden", !p.foto);
     if (p.foto) { urlProduto = URL.createObjectURL(p.foto); $("estqImg").src = urlProduto; }
     $("estqNome").textContent = p.nome;
+    montarTipos($("estqTipos"), tipoDo(p), async t => { p.tipo = t; await estoque.salvar(p); toast("Salvo ✅"); });
     preencherCampos();
     abrirPop($("estqPopup"), el);
   }
@@ -1947,7 +2150,7 @@
       if (salvar && p) {
         const v = campo === "preco" ? numero(inp.value) : lerQtd(inp.value);
         if (v === null) toast(campo === "preco" ? "Esse preço não ficou certo. Tente de novo." : "Escreva só o número de unidades.");
-        else if (v !== p[campo]) { p[campo] = v; await estoque.salvar(p); toast("Salvo ✅"); }
+        else if (v !== p[campo]) { p[campo] = v; await estoque.salvar(p); toast("Salvo ✅"); window.mostrarEstoque(); }
       }
       inp.remove(); st.hidden = false; preencherCampos();
     };
@@ -1964,7 +2167,9 @@
   };
 
   // Adicionar produto: foto, nome, preço e quantidade. O botão mostra o que vai ser salvo, para conferir.
-  let novoFotoBlob = null;
+  let novoFotoBlob = null, novoTipo = "Outros", tipoEscolhido = false;
+  const montarNovoTipo = () => montarTipos($("novoTipos"), novoTipo, t => { novoTipo = t; tipoEscolhido = true; });
+  $("novoNome").addEventListener("input", () => { if (!tipoEscolhido) { novoTipo = adivinharTipo($("novoNome").value); montarNovoTipo(); } });
   function resumoNovo() {
     const preco = numero($("novoPreco").value), qtd = lerQtd($("novoQtd").value);
     $("novoSalvar").textContent = preco && qtd !== null ? `Salvar · ${reais(preco)} · ${textoQtd(qtd)}` : "Salvar no estoque";
@@ -1973,6 +2178,7 @@
     novoFotoBlob = null;
     const bf = $("novoFoto"); bf.classList.remove("com-foto"); bf.style.backgroundImage = ""; bf.textContent = "📷 Tirar ou escolher foto";
     $("novoNome").value = ""; $("novoPreco").value = ""; $("novoQtd").value = ""; resumoNovo();
+    novoTipo = "Outros"; tipoEscolhido = false; montarNovoTipo();
     abrirPop($("estqNovo"), el);
   }
   $("novoFoto").onclick = () => camera.abrir({ foto: usarFotoNova, galeria: () => $("novoFotoArq").click() });
@@ -1997,7 +2203,7 @@
     let item = await produtoComNome(nome);
     if (item && !confirm(`"${item.nome}" já está no estoque com ${textoQtd(item.qtd)}. Atualizar para ${textoQtd(qtd)} e ${reais(preco)}?`)) return;
     item = item || { nome };
-    item.preco = preco; item.qtd = qtd;
+    item.preco = preco; item.qtd = qtd; item.tipo = novoTipo;
     if (novoFotoBlob) item.foto = novoFotoBlob;
     await estoque.salvar(item);
     fecharPop(); window.mostrarEstoque(); toast("Guardado no estoque ✅");
@@ -2361,10 +2567,10 @@
   $("catEnviar").addEventListener("click", () => { if (catAtual) enviarCatalogo(catAtual.arquivo); });
 
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
-  function cartaoVenda(v, textoDela, nova, idMsg) {
+  function cartaoVenda(v, textoDela, nova, idMsg, idx) {
     const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
     if (!nome || !qtd) return null;
-    const chave = "venda|" + (idMsg || nomeComparavel(nome) + "|" + qtd);
+    const chave = "venda|" + (idMsg ? idMsg + (idx ? "|" + idx : "") : nomeComparavel(nome) + "|" + qtd);
     const estado = decisaoEstq.get(chave);
     if (estado === "nao") return null;
     const card = document.createElement("div"); card.className = "estq-card";
@@ -2385,29 +2591,35 @@
       foto(p);
       if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda anotada", `${textoQtd(qtd)} vendida${qtd === 1 ? "" : "s"}`, p.nome); return; }
 
+      const unit = precoDaVenda(v, p, qtd), totalVenda = Math.round(unit * qtd * 100) / 100;
       const baixar = async () => {
         const antes = p.qtd;
         p.qtd = Math.max(0, p.qtd - qtd);
         await estoque.salvar(p);
+        const reg = await loja.vendas.salvar({ produto: p.nome, produtoId: p.id, tipo: tipoDo(p), qtd, preco: unit, total: totalVenda, data: Date.now(), msg: idMsg || null });
         decisaoEstq.set(chave, "sim");
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
-        escrever("✅ Venda anotada", `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""}`, p.nome);
+        escrever("✅ Venda anotada", `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""} · ${reais(totalVenda)}`, p.nome);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
         desf.onclick = async () => {
           desf.disabled = true;
-          try { p.qtd = antes; await estoque.salvar(p); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          try { p.qtd = antes; await estoque.salvar(p); await loja.vendas.apagar(reg.id); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
           decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito");
           escrever("↩️ Desfeito: o estoque ficou como estava", `${antes} ${antes === 1 ? "unidade" : "unidades"}`, p.nome);
         };
         acoes.append(desf); card.append(acoes);
       };
       const qtdDela = (String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd) || qtd === 1;
+      // valor que ela disse (cada um ou total) tem que estar no texto dela
+      const valorDito = numero(v.preco) || numero(v.total);
+      const valorDela = !valorDito || numerosDela(textoDela).some(n => Math.abs(n - valorDito) < 0.011);
       // tudo certo e a resposta acabou de chegar: tira do estoque sem perguntar
-      if (nova && qtdDela && qtd <= p.qtd) { try { await baixar(); toast("Venda anotada ✅"); } catch { toast("Não consegui tirar do estoque. Tenta de novo."); } return; }
+      if (nova && qtdDela && valorDela && qtd <= p.qtd) { try { await baixar(); toast("Venda anotada ✅"); } catch { toast("Não consegui tirar do estoque. Tenta de novo."); } return; }
       // senão, ela confirma com um toque
       card.classList.add("problema");
-      escrever("🧾 Tirar do estoque?", `${textoQtd(qtd)} · tem ${textoQtd(p.qtd)}`, p.nome);
+      escrever("🧾 Tirar do estoque?", `${textoQtd(qtd)} · ${reais(totalVenda)} · tem ${textoQtd(p.qtd)}`, p.nome);
+      if (!valorDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o valor: ${reais(unit)} cada.`; card.append(a); }
       if (qtd > p.qtd) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ No estoque só tem ${textoQtd(p.qtd)}. Vai ficar 0.`; card.append(a); }
       else if (!qtdDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira: ficou ${textoQtd(qtd)}.`; card.append(a); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
@@ -2420,6 +2632,595 @@
     return card;
   }
 
+  // ---------- Vendas e fiado (IndexedDB "loja") ----------
+  const loja = (() => {
+    let banco = null;
+    const abrir = () => banco || (banco = new Promise((ok, erro) => {
+      const r = indexedDB.open("loja", 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains("vendas")) db.createObjectStore("vendas", { keyPath: "id", autoIncrement: true });
+        if (!db.objectStoreNames.contains("fiado")) db.createObjectStore("fiado", { keyPath: "id", autoIncrement: true });
+      };
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    }));
+    const pedir = (loja, modo, fazer) => abrir().then(db => new Promise((ok, erro) => {
+      const t = db.transaction(loja, modo), req = fazer(t.objectStore(loja));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => erro(t.error);
+    }));
+    const tabela = nome => ({
+      todos: () => pedir(nome, "readonly", st => st.getAll()).then(l => l || []).catch(() => []),
+      salvar: item => pedir(nome, "readwrite", st => st.put(item)).then(id => { item.id = id; return item; }),
+      apagar: id => pedir(nome, "readwrite", st => st.delete(id)),
+      limpar: () => pedir(nome, "readwrite", st => st.clear()),
+    });
+    return { vendas: tabela("vendas"), fiado: tabela("fiado") };
+  })();
+  const centavos = v => Math.round(v * 100) / 100;
+  const doisDig = n => String(n).padStart(2, "0");
+  const hojeISO = (d = new Date()) => `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`;
+  const dataCurta = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
+  const faltaDo = f => centavos(Math.max(0, (f.valor || 0) - (f.pago || 0)));
+  // Preço de cada unidade da venda: o que ela disse (cada um ou o total dividido) ou o preço do estoque
+  function precoDaVenda(v, p, qtd) {
+    const cada = numero(v.preco), total = numero(v.total);
+    return cada || (total ? centavos(total / qtd) : null) || numero(p.preco) || 0;
+  }
+
+  // Fiado pelo chat: "FIADO: cliente=...; valor=...; levou=...; vence=AAAA-MM-DD"
+  // - com VENDA na mesma resposta ("a Bruna comprou fiado 2 jogos de copos"): soma as vendas e guarda os produtos
+  // - sem venda e sem produto ("a Bruna está me devendo 300"): dívida anterior
+  function cartaoFiado(f, vendas, textoDela, nova, idMsg) {
+    const dito = String(f.cliente || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!dito) return null;
+    const chave = "fiado|" + (idMsg || nomeComparavel(dito) + "|" + (f.valor || ""));
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    let cliente = dito;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const escrever = (titulo, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = cliente; if (linha) info.querySelector("span").textContent = linha; };
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    if (estado === "sim") { card.classList.add("feito"); escrever("📒 Fiado anotado"); return card; }
+    escrever("📒 Fiado…");
+    (async () => {
+      // cliente que já tem conta: usa o nome como está lá ("Bruna" -> "Bruna Souza")
+      const todosFiados = await loja.fiado.todos();
+      const nomes = [...new Map(todosFiados.map(x => [nomeComparavel(x.cliente), x.cliente])).entries()];
+      const alvo = nomeComparavel(dito);
+      const igual = nomes.find(([n]) => n === alvo), parecidos = nomes.filter(([n]) => n.includes(alvo) || alvo.includes(n));
+      if (igual) cliente = igual[1]; else if (parecidos.length === 1) cliente = parecidos[0][1];
+      // produtos da compra
+      const itens = []; let soma = 0, achouTodos = vendas.length > 0;
+      if (vendas.length) {
+        const lista = await estoque.todos();
+        for (const v of vendas) {
+          const p = acharProduto(lista, v.produto), q = lerQtd(v.quantidade);
+          if (!p || !q) { achouTodos = false; continue; }
+          const preco = precoDaVenda(v, p, q);
+          itens.push({ produto: p.nome, qtd: q, preco, total: centavos(preco * q) }); soma += preco * q;
+        }
+      }
+      let valor = numero(f.valor), daVenda = false;
+      if (!valor && achouTodos) { valor = centavos(soma); daVenda = true; }
+      const vence = /^\d{4}-\d{2}-\d{2}$/.test(f.vence || "") ? f.vence : "";
+      const levou = (itens.length ? itens.map(i => `${i.qtd} ${i.produto}`).join(", ") : String(f.levou || "")).replace(/\s+/g, " ").trim().slice(0, 120);
+      const origem = vendas.length || levou ? "compra" : "anterior";
+      const linha = v => `${reais(v)} · ${levou || "dívida anterior"}${vence ? " · paga dia " + dataCurta(vence) : ""}`;
+      const anotar = async v => {
+        const reg = await loja.fiado.salvar({ cliente, valor: v, pago: 0, pagamentos: [], levou, itens, origem, vence, criado: Date.now(), quitado: false, msg: idMsg || null });
+        decisaoEstq.set(chave, "sim");
+        limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        const deve = centavos((await loja.fiado.todos()).filter(x => !x.quitado && nomeComparavel(x.cliente) === nomeComparavel(cliente)).reduce((s2, x) => s2 + faltaDo(x), 0));
+        escrever("📒 Fiado anotado", linha(v) + (deve > v + 0.009 ? ` · agora deve ${reais(deve)}` : ""));
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
+        desf.onclick = async () => {
+          desf.disabled = true;
+          try { await loja.fiado.apagar(reg.id); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado não foi anotado");
+        };
+        acoes.append(desf); card.append(acoes);
+      };
+      const nomeDela = nomeComparavel(textoDela).includes(nomeComparavel(dito));
+      const valorDela = daVenda || (valor && numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011));
+      if (nova && valor && nomeDela && valorDela) { try { await anotar(valor); toast("Fiado anotado 📒"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+      // algo não bateu ou faltou o valor: ela confirma (e escreve o valor se faltar)
+      card.classList.add("problema");
+      escrever("📒 Anotar fiado?", valor ? linha(valor) : `Quanto ficou${levou ? " (" + levou + ")" : ""}?`);
+      if (valor && !valorDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o valor: ${reais(valor)}.`; card.append(a); }
+      if (!nomeDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o nome: ${cliente}.`; card.append(a); }
+      if (vendas.length && !achouTodos) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = "⚠️ Algum produto não está no estoque: escreva o valor total."; card.append(a); }
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      let campo = null;
+      if (!valor) { campo = document.createElement("input"); campo.inputMode = "decimal"; campo.placeholder = "Valor, ex.: 80"; campo.style.cssText = "flex:1;min-width:0;font:inherit;font-size:17px;padding:9px 10px;border:1px solid #cfd6e4;border-radius:10px"; acoes.append(campo); }
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      sim.onclick = async () => {
+        const v = valor || numero(campo && campo.value);
+        if (!v) { toast("Escreva o valor (ex.: 80 ou 79,90)"); campo && campo.focus(); return; }
+        sim.disabled = true;
+        try { await anotar(v); toast("Fiado anotado 📒"); } catch { sim.disabled = false; toast("Não consegui anotar. Tenta de novo."); }
+      };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+      acoes.append(sim, nao); card.append(acoes);
+    })();
+    return card;
+  }
+
+  // Conta de uma cliente: todos os fiados dela (abertos e pagos) e a linha do tempo de compras e pagamentos
+  const fiadosDe = (lista, cliente) => lista.filter(f => nomeComparavel(f.cliente) === nomeComparavel(cliente));
+  function linhaDoTempo(fiados) {
+    const l = [];
+    fiados.forEach(f => {
+      l.push({ data: f.criado || 0, tipo: "deve", texto: f.levou || (f.origem === "anterior" ? "Valor que já devia" : "Compra fiada"), valor: f.valor, vence: f.vence || "" });
+      (f.pagamentos || []).forEach(pg => l.push({ data: pg.data, tipo: "pagou", texto: "Pagamento", valor: pg.valor }));
+    });
+    return l.sort((a, b) => a.data - b.data);
+  }
+  const dataLonga = t => new Date(t).toLocaleDateString("pt-BR");
+  // Extrato em imagem para mandar à cliente no WhatsApp
+  async function imagemExtrato(cliente, fiados) {
+    const R = await carregarRecursos().catch(() => ({ img: {} }));
+    const linhas = linhaDoTempo(fiados), saldo = centavos(fiados.reduce((s2, f) => s2 + faltaDo(f), 0));
+    const W = 1080, M = 60, TOPO = 360, ALT = 96, LH = 42, LARG = 560;
+    const c = document.createElement("canvas"); c.width = W;
+    let g = c.getContext("2d");
+    // Quebra o texto de cada linha em até 4 linhas, para a cliente ver tudo o que levou
+    g.font = "700 32px system-ui, sans-serif";
+    const quebrar = t => {
+      const out = []; let atual = "";
+      for (const p of String(t).split(/\s+/)) {
+        const tenta = atual ? atual + " " + p : p;
+        if (g.measureText(tenta).width <= LARG || !atual) atual = tenta; else { out.push(atual); atual = p; }
+      }
+      if (atual) out.push(atual);
+      if (out.length > 4) { out.length = 4; out[3] = out[3].replace(/\s*\S*$/, "") + "…"; }
+      return out;
+    };
+    const partes = linhas.map(l => quebrar(l.texto));
+    const alturas = partes.map(p => ALT + (p.length - 1) * LH);
+    const meio = alturas.reduce((a, b) => a + b, 0) || ALT;
+    const H = TOPO + meio + 330;
+    c.height = H; g = c.getContext("2d");
+    g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
+    const logo = R.img && R.img.logo;
+    if (logo) { const lh = 160, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "80px Anton, Impact, sans-serif"; g.fillText("EXTRATO", W - M, 130);
+    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("emitido em " + dataLonga(Date.now()), W - M, 180);
+    g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 46px system-ui, sans-serif";
+    const cortar = (t, w) => { let x = t; while (x.length > 1 && g.measureText(x).width > w) x = x.slice(0, -1); return x === t ? t : x.trimEnd() + "…"; };
+    g.fillText(cortar(cliente, W - 2 * M), M, 272);
+    g.fillStyle = "#c2410c"; g.fillRect(M, 306, W - 2 * M, 5);
+    let topoLinha = TOPO;
+    linhas.forEach((l, i) => {
+      const y = topoLinha + 52;
+      if (i % 2 === 0) { g.fillStyle = "#f3ebe1"; g.fillRect(M - 16, topoLinha - 6, W - 2 * M + 32, alturas[i]); }
+      topoLinha += alturas[i];
+      g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 28px system-ui, sans-serif"; g.fillText(dataLonga(l.data).slice(0, 5), M, y);
+      g.fillStyle = "#3b2418"; g.font = "700 32px system-ui, sans-serif"; partes[i].forEach((t, k) => g.fillText(t, M + 120, y + k * LH));
+      g.textAlign = "right"; g.font = "800 34px system-ui, sans-serif";
+      g.fillStyle = l.tipo === "pagou" ? "#2e8b57" : "#3b2418";
+      g.fillText((l.tipo === "pagou" ? "− " : "") + reais(l.valor), W - M, y);
+    });
+    const yb = TOPO + meio + 40;
+    g.fillStyle = saldo > 0.009 ? "#fdecec" : "#eaf6ee"; caixaArredondada(g, M - 16, yb, W - 2 * M + 32, 170, 26); g.fill();
+    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(saldo > 0.009 ? "Saldo a pagar" : "Situação", M + 14, yb + 70);
+    g.textAlign = "right"; g.fillStyle = saldo > 0.009 ? "#b4232a" : "#2e8b57"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
+    g.fillText(saldo > 0.009 ? reais(saldo) : "Tudo pago ✓", W - M - 14, yb + 112);
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText(`${LOJA} · obrigada pela preferência!`, W / 2, H - 50);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    return { arquivo: new File([blob], `Extrato ${cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), saldo };
+  }
+  async function enviarExtrato(cliente, arquivo) {
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      try { await navigator.share({ files: [arquivo], text: `Extrato de ${cliente} · ${LOJA}` }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name; document.body.append(a); a.click(); a.remove();
+    toast("Extrato salvo. Anexe a imagem no WhatsApp da cliente.");
+  }
+  // Pelo chat: "EXTRATO: cliente=..." -> imagem pronta para enviar
+  function cartaoExtrato(e) {
+    const dito = String(e.cliente || "").trim();
+    if (!dito) return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); info.textContent = "📄 Montando o extrato…"; card.append(info);
+    (async () => {
+      const todos = await loja.fiado.todos();
+      let deles = fiadosDe(todos, dito);
+      if (!deles.length) {
+        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(nomeComparavel(dito)) || nomeComparavel(dito).includes(n)))];
+        if (nomes.length === 1) deles = todos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
+      }
+      if (!deles.length) { card.classList.add("problema"); info.textContent = `⚠️ Não achei conta de ${dito}. Confira o nome no Caixa.`; return; }
+      const nome = deles[0].cliente, r = await imagemExtrato(nome, deles);
+      card.classList.add("feito");
+      info.innerHTML = "📄 <b></b><br><span></span>";
+      info.querySelector("b").textContent = `Extrato de ${nome}`;
+      info.querySelector("span").textContent = r.saldo > 0.009 ? `Saldo a pagar: ${reais(r.saldo)}` : "Tudo pago";
+      const tira = document.createElement("div"); tira.className = "cat-paginas";
+      const im = document.createElement("img"); im.src = r.url; im.alt = "Extrato"; im.onclick = () => verImagem(im); tira.append(im);
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "Enviar no WhatsApp";
+      bw.onclick = () => enviarExtrato(nome, r.arquivo);
+      acoes.append(bw); card.append(tira, acoes);
+    })();
+    return card;
+  }
+
+  // Fiados em aberto de uma cliente (nome igual, ou um só nome parecido), do mais antigo para o mais novo
+  function abertosDe(lista, cliente) {
+    const alvo = nomeComparavel(cliente), abertos = lista.filter(f => !f.quitado);
+    let deles = abertos.filter(f => nomeComparavel(f.cliente) === alvo);
+    if (!deles.length) {
+      const nomes = [...new Set(abertos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(alvo) || alvo.includes(n)))];
+      if (nomes.length === 1) deles = abertos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
+    }
+    return deles.sort((a, b) => (a.criado || 0) - (b.criado || 0));
+  }
+  // Recebe um valor (abate dos fiados mais antigos primeiro); devolve como era antes, para o Desfazer
+  async function receber(fiados, valor) {
+    const antes = fiados.map(f => ({ f, pago: f.pago || 0, quitado: !!f.quitado, quitadoEm: f.quitadoEm, pagamentos: (f.pagamentos || []).slice() }));
+    let resto = valor;
+    for (const f of fiados) {
+      if (resto <= 0.009) break;
+      const usa = centavos(Math.min(faltaDo(f), resto));
+      if (usa <= 0) continue;
+      f.pago = centavos((f.pago || 0) + usa); resto = centavos(resto - usa);
+      f.pagamentos = [...(f.pagamentos || []), { valor: usa, data: Date.now() }];
+      if (faltaDo(f) < 0.009) { f.quitado = true; f.quitadoEm = Date.now(); }
+      await loja.fiado.salvar(f);
+    }
+    return async () => { for (const a of antes) { Object.assign(a.f, { pago: a.pago, quitado: a.quitado, quitadoEm: a.quitadoEm, pagamentos: a.pagamentos }); await loja.fiado.salvar(a.f); } };
+  }
+
+  // Pagamento pelo chat: "PAGO: cliente=...; valor=..." (sem valor: pagou tudo o que devia)
+  function cartaoPago(pg, textoDela, nova, idMsg) {
+    const cliente = String(pg.cliente || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!cliente) return null;
+    const chave = "pago|" + (idMsg || nomeComparavel(cliente) + "|" + (pg.valor || ""));
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const escrever = (titulo, linha, nome) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = nome || cliente; if (linha) info.querySelector("span").textContent = linha; };
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    if (estado === "sim") { card.classList.add("feito"); escrever("✅ Pagamento recebido"); return card; }
+    escrever("💰 Pagamento…");
+    (async () => {
+      const deles = abertosDe(await loja.fiado.todos(), cliente);
+      if (!deles.length) { card.classList.add("problema"); escrever("⚠️ Não achei fiado em aberto", "Confira o nome no Caixa."); return; }
+      const nome = deles[0].cliente, deve = centavos(deles.reduce((s, f) => s + faltaDo(f), 0));
+      const valor = numero(pg.valor) || deve;
+      const fazer = async () => {
+        const desfazer = await receber(deles, Math.min(valor, deve));
+        decisaoEstq.set(chave, "sim");
+        const sobra = centavos(deles.reduce((s, f) => s + faltaDo(f), 0));
+        limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        escrever("✅ Pagamento recebido", `${reais(Math.min(valor, deve))} · ${sobra > 0.009 ? "ainda deve " + reais(sobra) : "pagou tudo"}`, nome);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
+        desf.onclick = async () => {
+          desf.disabled = true;
+          try { await desfazer(); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado ficou como estava", `deve ${reais(deve)}`, nome);
+        };
+        acoes.append(desf); card.append(acoes);
+      };
+      const valorDela = !numero(pg.valor) || numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011);
+      if (nova && valorDela && valor <= deve + 0.009) { try { await fazer(); toast("Pagamento anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+      card.classList.add("problema");
+      escrever("💰 Anotar pagamento?", `${reais(valor)} · deve ${reais(deve)}`, nome);
+      const a = document.createElement("div"); a.className = "alerta-e";
+      a.textContent = valor > deve + 0.009 ? `⚠️ Ela só deve ${reais(deve)}. Vou anotar ${reais(deve)}.` : `⚠️ Confira o valor: ${reais(valor)}.`;
+      card.append(a);
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar pagamento";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      sim.onclick = async () => { sim.disabled = true; try { await fazer(); toast("Pagamento anotado ✅"); } catch { sim.disabled = false; toast("Não consegui. Tenta de novo."); } };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+      acoes.append(sim, nao); card.append(acoes);
+    })();
+    return card;
+  }
+
+  // Contas do caixa (as mesmas na tela e no que vai para o Sonnet)
+  function contasDoCaixa(prods, vendas, fiados) {
+    const agora = new Date();
+    const iniHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime();
+    const iniMes = new Date(agora.getFullYear(), agora.getMonth(), 1).getTime();
+    const iniPassado = new Date(agora.getFullYear(), agora.getMonth() - 1, 1).getTime();
+    const soma = l => centavos(l.reduce((s, v) => s + (v.total || 0), 0));
+    let mercadoria = 0, unidades = 0; const porTipo = {};
+    for (const p of prods) {
+      const q = Math.max(0, p.qtd || 0), v = q * (numero(p.preco) || 0), t = tipoDo(p);
+      mercadoria += v; unidades += q;
+      porTipo[t] = porTipo[t] || { valor: 0, unidades: 0, produtos: 0 };
+      porTipo[t].valor += v; porTipo[t].unidades += q; porTipo[t].produtos++;
+    }
+    Object.values(porTipo).forEach(t => { t.valor = centavos(t.valor); });
+    const doMes = vendas.filter(v => v.data >= iniMes), deHoje = vendas.filter(v => v.data >= iniHoje), passado = vendas.filter(v => v.data >= iniPassado && v.data < iniMes);
+    const top = {};
+    doMes.forEach(v => { const t = top[v.produto] = top[v.produto] || { nome: v.produto, qtd: 0, total: 0 }; t.qtd += v.qtd; t.total = centavos(t.total + v.total); });
+    const abertos = fiados.filter(f => !f.quitado);
+    const recebidoMes = centavos(fiados.reduce((s, f) => s + (f.pagamentos || []).filter(p => p.data >= iniMes).reduce((a, p) => a + p.valor, 0), 0));
+    return {
+      mercadoria: centavos(mercadoria), unidades, produtos: prods.length, porTipo,
+      hoje: { total: soma(deHoje), vendas: deHoje.length },
+      mes: { total: soma(doMes), vendas: doMes.length, itens: doMes.reduce((s, v) => s + v.qtd, 0), top: Object.values(top).sort((a, b) => b.qtd - a.qtd || b.total - a.total).slice(0, 5) },
+      mesPassado: { total: soma(passado), vendas: passado.length },
+      aReceber: centavos(abertos.reduce((s, f) => s + faltaDo(f), 0)), abertos, recebidoMes,
+    };
+  }
+  async function dadosParaIA() {
+    const [prods, vendas, fiados] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos()]);
+    const c = contasDoCaixa(prods, vendas, fiados);
+    return {
+      caixa: { mercadoria: c.mercadoria, unidades: c.unidades, porTipo: c.porTipo, hoje: c.hoje, mes: c.mes, mesPassado: c.mesPassado, aReceber: c.aReceber, recebidoMes: c.recebidoMes },
+      fiado: clientesEmAberto(fiados).slice(0, 60).map(cl => ({ cliente: cl.nome, falta: cl.falta, vence: cl.vence || "", levou: cl.fiados.filter(f => !f.quitado).map(f => f.levou || "dívida anterior").join("; ").slice(0, 120) })),
+    };
+  }
+
+  // ---------- Tela Caixa ----------
+  let ultimoRecebido = null; // {texto, desfazer} para o "Desfazer" no topo do fiado
+  const linhaCx = (nome, sub, valor) => {
+    const d = document.createElement("div"); d.className = "cx-linha";
+    const e = document.createElement("div"); e.className = "nome"; e.textContent = nome;
+    if (sub) { const s2 = document.createElement("small"); s2.textContent = sub; e.append(s2); }
+    const b = document.createElement("b"); b.textContent = valor;
+    d.append(e, b); return d;
+  };
+  window.mostrarCaixa = async () => {
+    const [prods, vendas, fiados] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos()]);
+    const c = contasDoCaixa(prods, vendas, fiados);
+    $("cxMercadoria").textContent = reais(c.mercadoria);
+    $("cxMercadoriaInfo").textContent = c.produtos ? `${c.unidades} ${c.unidades === 1 ? "unidade" : "unidades"} em ${c.produtos} ${c.produtos === 1 ? "produto" : "produtos"}` : "Nenhum produto no estoque ainda";
+    // por tipo
+    const tipos = $("cxTipos"); tipos.textContent = "";
+    const ordem = Object.entries(c.porTipo).sort((a, b) => b[1].valor - a[1].valor);
+    if (!ordem.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.textContent = "Cadastre produtos no Estoque para ver aqui."; tipos.append(v); }
+    ordem.forEach(([t, d]) => {
+      const pct = c.mercadoria ? Math.round(d.valor / c.mercadoria * 100) : 0;
+      const l = linhaCx(t, `${d.unidades} ${d.unidades === 1 ? "unidade" : "unidades"} · ${pct}%`, reais(d.valor));
+      const barra = document.createElement("div"); barra.className = "cx-barra"; barra.innerHTML = `<i style="width:${pct}%"></i>`;
+      l.firstChild.append(barra); tipos.append(l);
+    });
+    // vendas
+    const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+    $("cxMesNome").textContent = mes.charAt(0).toUpperCase() + mes.slice(1);
+    $("cxHoje").textContent = reais(c.hoje.total);
+    $("cxHojeInfo").textContent = `${c.hoje.vendas} ${c.hoje.vendas === 1 ? "venda" : "vendas"}`;
+    $("cxMes").textContent = reais(c.mes.total);
+    $("cxMesInfo").textContent = `${c.mes.vendas} ${c.mes.vendas === 1 ? "venda" : "vendas"}` + (c.mesPassado.vendas ? ` · mês passado ${reais(c.mesPassado.total)}` : "");
+    const top = $("cxTop"); top.textContent = "";
+    const tt = document.createElement("span"); tt.textContent = "Mais vendidos do mês"; top.append(tt);
+    if (!c.mes.top.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.style.marginTop = "6px"; v.textContent = "Nenhuma venda neste mês ainda. Conte no chat: “vendi 2 jogos de copos”."; top.append(v); }
+    c.mes.top.forEach((t, i) => top.append(linhaCx(`${i + 1}. ${t.nome}`, `${t.qtd} ${t.qtd === 1 ? "unidade" : "unidades"}`, reais(t.total))));
+    if (c.mes.top.length) top.firstChild.nextSibling.style.marginTop = "6px";
+    mostrarFiado(c, fiados);
+    // últimas vendas (desfazer devolve ao estoque; precisa tocar duas vezes)
+    const lv = $("cxVendas"); lv.textContent = "";
+    const ult = vendas.sort((a, b) => b.data - a.data).slice(0, 15);
+    if (!ult.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.textContent = "As vendas que você contar no chat aparecem aqui."; lv.append(v); }
+    ult.forEach(v => {
+      const d = new Date(v.data);
+      const l = linhaCx(v.produto, `${textoQtd(v.qtd)} · ${dataCurta(hojeISO(d))} ${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`, reais(v.total));
+      l.classList.add("venda-i");
+      const b = document.createElement("button"); b.className = "desf"; b.textContent = "Desfazer venda";
+      let certeza = 0;
+      b.onclick = async () => {
+        if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = "Toque de novo para desfazer"; setTimeout(() => { if (b.isConnected && Date.now() - certeza >= 3000) { b.classList.remove("certeza"); b.textContent = "Desfazer venda"; } }, 3100); return; }
+        b.disabled = true;
+        try {
+          const p = (await estoque.todos()).find(x => x.id === v.produtoId) || await produtoComNome(v.produto);
+          if (p) { p.qtd = (p.qtd || 0) + v.qtd; await estoque.salvar(p); }
+          await loja.vendas.apagar(v.id);
+          toast(p ? "Venda desfeita: voltou para o estoque" : "Venda desfeita");
+        } catch { toast("Não consegui desfazer. Tenta de novo."); }
+        window.mostrarCaixa();
+      };
+      l.firstChild.append(b); lv.append(l);
+    });
+  };
+  function clientesEmAberto(fiados) {
+    const mapa = new Map();
+    fiados.forEach(f => {
+      const k = nomeComparavel(f.cliente);
+      const c = mapa.get(k) || { nome: f.cliente, fiados: [], falta: 0, vence: "" };
+      c.fiados.push(f); c.nome = f.cliente;
+      if (!f.quitado) { c.falta = centavos(c.falta + faltaDo(f)); if (f.vence && (!c.vence || f.vence < c.vence)) c.vence = f.vence; }
+      mapa.set(k, c);
+    });
+    return [...mapa.values()].filter(c => c.falta > 0.009);
+  }
+  function mostrarFiado(c, fiados) {
+    const caixa = $("cxFiado"); caixa.textContent = "";
+    if (ultimoRecebido) {
+      const r = ultimoRecebido, d = document.createElement("div"); d.className = "cx-card"; d.style.background = "#eef8f1";
+      d.textContent = r.texto + " ";
+      const b = document.createElement("button"); b.style.cssText = "font:inherit;background:none;border:0;color:#1e3a5f;text-decoration:underline;cursor:pointer;font-weight:700";
+      b.textContent = "↩️ Desfazer";
+      b.onclick = async () => { ultimoRecebido = null; try { await r.desfazer(); toast("Desfeito"); } catch { toast("Não consegui desfazer."); } window.mostrarCaixa(); };
+      d.append(b); caixa.append(d);
+    }
+    const clientes = clientesEmAberto(fiados);
+    const resumo = document.createElement("div"); resumo.className = "cx-card";
+    resumo.innerHTML = clientes.length ? "<span>A receber</span><strong></strong><small></small>" : '<div class="cx-vazio">Ninguém está devendo. Para anotar, toque em “+ Anotar” ou conte no chat: “a Bruna está me devendo 300” ou “a Maria comprou fiado 2 toalhas”.</div>';
+    if (clientes.length) { resumo.querySelector("strong").textContent = reais(c.aReceber); resumo.querySelector("small").textContent = `${clientes.length} ${clientes.length === 1 ? "cliente" : "clientes"}` + (c.recebidoMes ? ` · recebido no mês ${reais(c.recebidoMes)}` : ""); }
+    caixa.append(resumo);
+    const hoje = hojeISO();
+    clientes.sort((a, b) => (a.vence || "9999").localeCompare(b.vence || "9999") || b.falta - a.falta).forEach(cl => {
+      const d = document.createElement("button"); d.className = "fiado-i" + (cl.vence && cl.vence < hoje ? " vencido" : "");
+      d.style.cssText = "display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer";
+      d.innerHTML = '<div class="topo-f"><strong></strong><b></b></div><div class="info-f"></div>';
+      d.querySelector("strong").textContent = cl.nome; d.querySelector("b").textContent = reais(cl.falta);
+      const inf = d.querySelector(".info-f");
+      const abertos = cl.fiados.filter(f => !f.quitado);
+      inf.textContent = `${abertos.length} ${abertos.length === 1 ? "conta" : "contas"} em aberto · toque para ver`;
+      if (cl.vence) { const v = document.createElement("span"); v.className = cl.vence <= hoje ? "venc" : ""; v.textContent = " · " + (cl.vence < hoje ? `venceu dia ${dataCurta(cl.vence)}` : cl.vence === hoje ? "vence hoje" : `paga dia ${dataCurta(cl.vence)}`); inf.append(v); }
+      d.onclick = () => abrirConta(cl.nome, d);
+      caixa.append(d);
+    });
+  }
+  // Popup da conta: saldo, linha do tempo (compras e pagamentos), receber e enviar extrato
+  let contaAberta = null;
+  async function abrirConta(nome, origem) {
+    contaAberta = nome;
+    await preencherConta();
+    if (origem) abrirPop($("contaPopup"), origem);
+  }
+  async function preencherConta() {
+    const nome = contaAberta; if (!nome) return;
+    const deles = fiadosDe(await loja.fiado.todos(), nome);
+    const saldo = centavos(deles.reduce((s2, f) => s2 + faltaDo(f), 0));
+    $("contaNome").textContent = nome;
+    $("contaSaldo").textContent = saldo > 0.009 ? reais(saldo) : "Tudo pago ✅";
+    const caixa = $("contaLinhas"); caixa.textContent = "";
+    linhaDoTempo(deles).forEach(l => {
+      const d = document.createElement("div"); d.className = "cx-linha";
+      const e = document.createElement("div"); e.className = "nome"; e.textContent = l.texto;
+      const sm = document.createElement("small"); sm.textContent = dataLonga(l.data) + (l.vence ? ` · paga dia ${dataCurta(l.vence)}` : ""); e.append(sm);
+      const b = document.createElement("b"); b.textContent = (l.tipo === "pagou" ? "− " : "") + reais(l.valor); if (l.tipo === "pagou") b.style.color = "#2e8b57";
+      d.append(e, b); caixa.append(d);
+    });
+    $("contaAcoes").hidden = saldo <= 0.009; $("contaParte").hidden = true;
+  }
+  async function receberDaConta(valor) {
+    const deles = abertosDe(await loja.fiado.todos(), contaAberta);
+    if (!deles.length) return;
+    const deve = centavos(deles.reduce((s2, f) => s2 + faltaDo(f), 0)), v = Math.min(valor, deve);
+    const desfazer = await receber(deles, v);
+    const sobra = centavos(deve - v);
+    ultimoRecebido = { texto: `✅ Recebido de ${deles[0].cliente}: ${reais(v)}${sobra > 0.009 ? ` (ainda deve ${reais(sobra)})` : " (pagou tudo)"}.`, desfazer };
+    toast("Pagamento anotado ✅"); await preencherConta(); window.mostrarCaixa();
+  }
+  $("contaTudo").onclick = async () => { const deles = abertosDe(await loja.fiado.todos(), contaAberta); receberDaConta(deles.reduce((s2, f) => s2 + faltaDo(f), 0)); };
+  $("contaParteBtn").onclick = () => { $("contaParte").hidden = false; $("contaValor").value = ""; $("contaValor").focus(); };
+  $("contaOk").onclick = () => { const v = numero($("contaValor").value); if (!v) { toast("Escreva o valor (ex.: 100)"); return; } receberDaConta(v); };
+  $("contaExtrato").onclick = async () => {
+    const b = $("contaExtrato"); b.disabled = true;
+    try { const deles = fiadosDe(await loja.fiado.todos(), contaAberta); const r = await imagemExtrato(deles[0].cliente, deles); await enviarExtrato(deles[0].cliente, r.arquivo); }
+    catch (e) { console.error(e); toast("Não consegui montar o extrato."); }
+    finally { b.disabled = false; }
+  };
+  $("cxNovoFiado").onclick = e => {
+    ["fiadoCliente", "fiadoValor", "fiadoVence", "fiadoLevou"].forEach(id => { $(id).value = ""; });
+    abrirPop($("fiadoNovo"), e.currentTarget);
+  };
+  $("fiadoSalvar").onclick = async () => {
+    const cliente = $("fiadoCliente").value.replace(/\s+/g, " ").trim().slice(0, 40), valor = numero($("fiadoValor").value);
+    if (!cliente) { toast("Escreva o nome da cliente"); $("fiadoCliente").focus(); return; }
+    if (!valor) { toast("Escreva o valor (ex.: 80 ou 79,90)"); $("fiadoValor").focus(); return; }
+    const existente = (await loja.fiado.todos()).find(f => nomeComparavel(f.cliente) === nomeComparavel(cliente));
+    const levou = $("fiadoLevou").value.trim().slice(0, 120);
+    await loja.fiado.salvar({ cliente: existente ? existente.cliente : cliente, valor, pago: 0, pagamentos: [], levou, itens: [], origem: levou ? "compra" : "anterior", vence: $("fiadoVence").value || "", criado: Date.now(), quitado: false });
+    fecharPop(); toast("Fiado anotado 📒"); window.mostrarCaixa();
+  };
+
+  // ---------- Avisos da tela inicial ----------
+  let eventoInstalar = null;
+  const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  async function instalarApp() {
+    if (!eventoInstalar) { location.hash = "#perfil"; return; }
+    const ev = eventoInstalar; eventoInstalar = null;
+    ev.prompt(); await ev.userChoice.catch(() => null);
+    window.atualizarAvisos(); if (location.hash === "#perfil") window.mostrarPerfil();
+  }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); eventoInstalar = e; if (!location.hash) window.atualizarAvisos(); if (location.hash === "#perfil") window.mostrarPerfil(); });
+  addEventListener("appinstalled", () => { eventoInstalar = null; toast("App instalado ✅"); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); });
+  window.atualizarAvisos = async () => {
+    const caixa = $("avisosInicio");
+    const [prods, fiados] = await Promise.all([estoque.todos(), loja.fiado.todos()]);
+    const avisos = [], hoje = hojeISO();
+    const baixos = prods.filter(p => (p.qtd || 0) <= 2).sort((a, b) => a.qtd - b.qtd);
+    if (baixos.length) avisos.push({ cls: baixos.some(p => !p.qtd) ? "perigo" : "alerta", ic: "📦", t: "Estoque acabando",
+      s: baixos.slice(0, 3).map(p => `${p.nome} (${p.qtd ? p.qtd : "acabou"})`).join(", ") + (baixos.length > 3 ? ` e mais ${baixos.length - 3}` : ""), ir: "estoque" });
+    const vencidos = fiados.filter(f => !f.quitado && f.vence && f.vence <= hoje);
+    if (vencidos.length) avisos.push({ cls: "perigo", ic: "💰", t: vencidos.length === 1 ? "Fiado para receber" : `${vencidos.length} fiados para receber`,
+      s: vencidos.slice(0, 3).map(f => `${f.cliente} ${reais(faltaDo(f))} (${f.vence < hoje ? "venceu dia " + dataCurta(f.vence) : "vence hoje"})`).join(", "), ir: "caixa" });
+    const ult = Number(guardar.ler("ultimaCopia") || 0), dias = ult ? Math.floor((Date.now() - ult) / 864e5) : null;
+    if (prods.length && (!ult || dias >= 7)) avisos.push({ cls: "", ic: "💾", t: ult ? `Faz ${dias} dias que você não salva uma cópia` : "Salve uma cópia dos seus dados", s: "Guarde o estoque e as vendas no seu WhatsApp para não perder nada.", ir: "perfil" });
+    if (eventoInstalar && !instalado()) avisos.push({ cls: "", ic: "📲", t: "Instale o app na tela inicial", s: "Fica com ícone próprio e abre mais rápido.", acao: instalarApp });
+    caixa.textContent = "";
+    avisos.forEach(a => {
+      const b = document.createElement("button"); b.className = "aviso-i " + a.cls;
+      if (a.ir) b.dataset.ir = a.ir; else b.onclick = a.acao;
+      b.innerHTML = '<span class="ic"></span><div><strong></strong><span></span></div>';
+      b.querySelector(".ic").textContent = a.ic; b.querySelector("strong").textContent = a.t; b.querySelector("div span").textContent = a.s;
+      caixa.append(b);
+    });
+  };
+
+  // ---------- Perfil: cópia de segurança e instalar ----------
+  const paraTexto = b => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => erro(r.error); r.readAsDataURL(b); });
+  const deTexto = async u => (typeof u === "string" && u.startsWith("data:")) ? await (await fetch(u)).blob() : null;
+  window.mostrarPerfil = async () => {
+    const ult = Number(guardar.ler("ultimaCopia") || 0);
+    let t = ult ? `Última cópia: ${new Date(ult).toLocaleDateString("pt-BR")}` : "Você ainda não salvou nenhuma cópia.";
+    try { if (navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()) t += " · Dados protegidos neste celular ✅"; } catch {}
+    $("pfUltima").textContent = t;
+    const it = $("pfInstalarTexto"), bi = $("pfInstalar");
+    bi.hidden = true;
+    if (instalado()) it.textContent = "✅ O app já está instalado neste celular.";
+    else if (eventoInstalar) { it.textContent = "Coloque o app na tela inicial: fica com ícone próprio, abre mais rápido e funciona sem internet (menos a conversa com a IA)."; bi.hidden = false; }
+    else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) it.textContent = "No iPhone: toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”.";
+    else it.textContent = "No Chrome: toque nos três pontinhos (⋮), no canto de cima, e depois em “Instalar app” ou “Adicionar à tela inicial”.";
+  };
+  $("pfInstalar").onclick = instalarApp;
+  $("pfSalvar").onclick = async () => {
+    const b = $("pfSalvar"); b.disabled = true; b.textContent = "💾 Preparando a cópia…";
+    try {
+      const [prods, vendas, fiados, hist] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos()]);
+      const copia = {
+        app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
+        estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
+        vendas, fiado: fiados,
+        historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
+      };
+      const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
+      let ok = false;
+      if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+        try { await navigator.share({ files: [arq], text: "Cópia de segurança do app de vendas" }); ok = true; }
+        catch (e) { if (e.name === "AbortError") { toast("Cópia cancelada"); return; } }
+      }
+      if (!ok) {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(arq); a.download = arq.name; document.body.append(a); a.click(); a.remove();
+        toast("Cópia salva no celular. Mande o arquivo para você no WhatsApp.");
+      } else toast("Cópia salva ✅");
+      guardar.salvar("ultimaCopia", String(Date.now()));
+    } catch (e) { console.error(e); toast("Não consegui fazer a cópia. Tenta de novo."); }
+    finally { b.disabled = false; b.textContent = "💾 Salvar cópia"; window.mostrarPerfil(); }
+  };
+  $("pfRestaurar").onclick = () => $("pfArquivo").click();
+  $("pfArquivo").addEventListener("change", async e => {
+    const arq = e.target.files[0]; e.target.value = "";
+    if (!arq) return;
+    const conf = $("pfConfirma");
+    let copia;
+    try { copia = JSON.parse(await arq.text()); } catch { copia = null; }
+    if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) { toast("Esse arquivo não é uma cópia do app."); return; }
+    const n = (l, um, varios) => `${(l || []).length} ${(l || []).length === 1 ? um : varios}`;
+    conf.hidden = false;
+    conf.innerHTML = "<div></div><div class='pf-botoes'><button class='pf-salvar'>Restaurar</button><button class='pf-restaurar'>Cancelar</button></div>";
+    conf.firstChild.textContent = `Cópia de ${new Date(copia.criado).toLocaleDateString("pt-BR")}: ${n(copia.estoque, "produto", "produtos")}, ${n(copia.vendas, "venda", "vendas")}, ${n(copia.fiado, "fiado", "fiados")} e ${n(copia.historico, "anúncio", "anúncios")}. Restaurar troca tudo o que está no app agora por essa cópia.`;
+    const [sim, nao] = conf.querySelectorAll("button");
+    nao.onclick = () => { conf.hidden = true; };
+    sim.onclick = async () => {
+      sim.disabled = nao.disabled = true; sim.textContent = "Restaurando…";
+      try {
+        // primeiro converte tudo; só depois apaga o que está no app
+        const prods = await Promise.all(copia.estoque.map(async p => { const x = { ...p }; const f = await deTexto(p.foto); if (f) x.foto = f; else delete x.foto; return x; }));
+        const hist = await Promise.all((copia.historico || []).map(async a => { const x = { ...a }; const i = await deTexto(a.imagem), o = await deTexto(a.original); if (i) x.imagem = i; else delete x.imagem; if (o) x.original = o; else delete x.original; return x; }));
+        await estoque.limpar(); for (const p of prods) await estoque.colocar(p);
+        await loja.vendas.limpar(); for (const v of copia.vendas || []) await loja.vendas.salvar(v);
+        await loja.fiado.limpar(); for (const f of copia.fiado || []) await loja.fiado.salvar(f);
+        await historico.limpar(); for (const a of hist) await historico.colocar(a);
+        conf.hidden = true; toast("Cópia restaurada ✅");
+      } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
+    };
+  });
+
   let tTimer;
   function toast(msg) {
     const el = $("toast"); el.textContent = msg; el.classList.add("on");
@@ -2431,7 +3232,7 @@
   // Usa o #endereço para o botão "voltar" do celular funcionar
   (() => {
     const $ = id => document.getElementById(id);
-    const outras = { loja: ["Minha loja", "🏪"], perfil: ["Perfil", "👤"] };
+    const outras = { loja: ["Minha loja", "🏪"], colaboradores: ["Colaboradores", "👥"] };
     const dicas = [
       "Comece criando seu primeiro anúncio!",
       "Fotografe o produto inteiro, com um espaço em volta.",
@@ -2439,6 +3240,8 @@
       "Diga o preço de antes e o de agora: “de 69,90 por 49,90”.",
       "Produto do estoque? Diga: “promoção do jogo de copos 15% mais barato”.",
       "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
+      "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”.",
+      "No Caixa você vê quanto tem em mercadoria e quanto vendeu no mês.",
     ];
     $("dicaTexto").textContent = dicas[Math.floor(Math.random() * dicas.length)];
     let telaAntes = null;
@@ -2449,6 +3252,11 @@
       $("emBreve").classList.toggle("hidden", !o);
       $("telaHistorico").classList.toggle("hidden", tela !== "historico");
       $("telaEstoque").classList.toggle("hidden", tela !== "estoque");
+      $("telaCaixa").classList.toggle("hidden", tela !== "caixa");
+      $("telaPerfil").classList.toggle("hidden", tela !== "perfil");
+      if (tela === "caixa" && window.mostrarCaixa) window.mostrarCaixa();
+      if (tela === "perfil" && window.mostrarPerfil) window.mostrarPerfil();
+      if (tela === "" && window.atualizarAvisos) window.atualizarAvisos();
       if (tela === "estoque" && mudou && window.mostrarEstoque) window.mostrarEstoque();
       if (tela === "historico" && window.mostrarHistorico) window.mostrarHistorico();
       if (o) { $("emBreveTitulo").textContent = o[0]; $("emBreveIcone").textContent = o[1]; }
@@ -2469,9 +3277,13 @@
     addEventListener("popstate", mostrar);
     addEventListener("hashchange", mostrar);
     if (["popup", "popup2", "ver"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
-    if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+    if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque", "#caixa", "#perfil"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     mostrar();
   })();
+
+  // App instalável e sem internet; pede ao navegador para não apagar os dados sozinho
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 </script>
 </body>
 </html>
