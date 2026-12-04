@@ -377,7 +377,7 @@
   <div class="hist-folha estq-form" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
     <h3 id="contaNome"></h3>
-    <div class="cx-card cx-conta"><span>Saldo a pagar</span><strong id="contaSaldo"></strong></div>
+    <div class="cx-card cx-conta"><span>Total em aberto</span><strong id="contaSaldo"></strong></div>
     <div class="conta-linhas" id="contaLinhas"></div>
     <div class="fiado-i conta-acoes" id="contaAcoes">
       <div class="acoes-f"><button class="f-sim" id="contaTudo">✅ Recebi tudo</button><button class="f-nao" id="contaParteBtn">Recebi parte</button></div>
@@ -2750,11 +2750,16 @@
 
   // Conta de uma cliente: todos os fiados dela (abertos e pagos) e a linha do tempo de compras e pagamentos
   const fiadosDe = (lista, cliente) => lista.filter(f => nomeComparavel(f.cliente) === nomeComparavel(cliente));
+  // "Jogo de copos" -> "Jogos de copos" (só a primeira palavra vai para o plural)
+  function plural(nome) {
+    return String(nome).replace(/^(\S+)/, w => /ão$/i.test(w) ? w.replace(/ão$/i, "ões") : /[aeiouáéíóúâêô]$/i.test(w) ? w + "s" : /m$/i.test(w) ? w.slice(0, -1) + "ns" : /[rz]$/i.test(w) ? w + "es" : /l$/i.test(w) ? w.slice(0, -1) + "is" : w);
+  }
   function linhaDoTempo(fiados) {
     const l = [];
     fiados.forEach(f => {
-      l.push({ data: f.criado || 0, tipo: "deve", texto: f.levou || (f.origem === "anterior" ? "Valor que já devia" : "Compra fiada"), valor: f.valor, vence: f.vence || "" });
-      (f.pagamentos || []).forEach(pg => l.push({ data: pg.data, tipo: "pagou", texto: "Pagamento", valor: pg.valor }));
+      const itens = (f.itens || []).filter(i => i && i.produto).map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(" + ");
+      l.push({ data: f.criado || 0, tipo: "deve", texto: itens || f.levou || (f.origem === "anterior" ? "Saldo anterior" : "Compra"), valor: f.valor, vence: f.vence || "" });
+      (f.pagamentos || []).forEach(pg => l.push({ data: pg.data, tipo: "pagou", texto: "Pagamento recebido", valor: pg.valor }));
     });
     return l.sort((a, b) => a.data - b.data);
   }
@@ -2786,11 +2791,11 @@
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
     if (logo) { const lh = 160, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
-    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "80px Anton, Impact, sans-serif"; g.fillText("EXTRATO", W - M, 130);
-    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("emitido em " + dataLonga(Date.now()), W - M, 180);
+    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "72px Anton, Impact, sans-serif"; g.fillText("EXTRATO DE CONTA", W - M, 126);
+    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("Atualizado em " + dataLonga(Date.now()), W - M, 180);
     g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 46px system-ui, sans-serif";
     const cortar = (t, w) => { let x = t; while (x.length > 1 && g.measureText(x).width > w) x = x.slice(0, -1); return x === t ? t : x.trimEnd() + "…"; };
-    g.fillText(cortar(cliente, W - 2 * M), M, 272);
+    g.fillText(cortar("Cliente: " + cliente, W - 2 * M), M, 272);
     g.fillStyle = "#c2410c"; g.fillRect(M, 306, W - 2 * M, 5);
     let topoLinha = TOPO;
     linhas.forEach((l, i) => {
@@ -2805,10 +2810,10 @@
     });
     const yb = TOPO + meio + 40;
     g.fillStyle = saldo > 0.009 ? "#fdecec" : "#eaf6ee"; caixaArredondada(g, M - 16, yb, W - 2 * M + 32, 170, 26); g.fill();
-    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(saldo > 0.009 ? "Saldo a pagar" : "Situação", M + 14, yb + 70);
+    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(saldo > 0.009 ? "Total em aberto" : "Situação", M + 14, yb + 70);
     g.textAlign = "right"; g.fillStyle = saldo > 0.009 ? "#b4232a" : "#2e8b57"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
     g.fillText(saldo > 0.009 ? reais(saldo) : "Tudo pago ✓", W - M - 14, yb + 112);
-    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText(`${LOJA} · obrigada pela preferência!`, W / 2, H - 50);
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Agradecemos pela confiança e preferência!", W / 2, H - 50);
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Extrato ${cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), saldo };
   }
@@ -2838,7 +2843,7 @@
       card.classList.add("feito");
       info.innerHTML = "📄 <b></b><br><span></span>";
       info.querySelector("b").textContent = `Extrato de ${nome}`;
-      info.querySelector("span").textContent = r.saldo > 0.009 ? `Saldo a pagar: ${reais(r.saldo)}` : "Tudo pago";
+      info.querySelector("span").textContent = r.saldo > 0.009 ? `Total em aberto: ${reais(r.saldo)}` : "Tudo pago";
       const tira = document.createElement("div"); tira.className = "cat-paginas";
       const im = document.createElement("img"); im.src = r.url; im.alt = "Extrato"; im.onclick = () => verImagem(im); tira.append(im);
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
