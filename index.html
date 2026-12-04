@@ -187,6 +187,13 @@
   .aviso-estq { font-size: 14px; color: #7a5a00; background: #fff6d9; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
   .cat-paginas { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; padding-bottom: 4px; }
   .cat-paginas img { height: 150px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.15); cursor: zoom-in; flex: none; }
+  .estq-card .cat-paginas img { width: auto !important; height: 150px; max-height: none !important; object-fit: contain; }
+  .gerar-catalogo { display: block; width: 100%; margin: 8px 0 6px; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: var(--accent);
+    border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; box-shadow: 0 2px 10px rgba(194, 65, 12, .25); -webkit-tap-highlight-color: transparent; }
+  .gerar-catalogo:active { transform: scale(.98); }
+  .cat-paginas.grande { margin: 4px 0 14px; min-height: 120px; scroll-snap-type: x mandatory; flex: 1 1 auto; }
+  .hist-folha .cat-paginas.grande img { width: auto; height: min(50vh, 420px); max-height: none; flex: none; object-fit: contain; background: none; scroll-snap-align: center; }
+  #catEnviar:disabled { opacity: .45; }
   .opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
   .opcoes button { font: inherit; font-size: 16px; font-weight: 700; color: var(--accent); background: #fff; border: 2px solid var(--accent);
     border-radius: 999px; padding: 9px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -253,6 +260,7 @@
 <div id="telaEstoque" class="tela hidden">
   <div class="tela-corpo">
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Estoque</h2></div>
+    <button class="gerar-catalogo" id="estqCatalogo">📖 Gerar catálogo</button>
     <div id="estqLista" class="hist-grade"></div>
   </div>
 </div>
@@ -267,6 +275,15 @@
     </div>
     <p class="estq-dica">Toque no preço ou na quantidade para mudar</p>
     <button class="estq-remover" id="estqRemover">Remover do estoque</button>
+  </div>
+</div>
+<div id="catPopup" class="popup-centro">
+  <div class="hist-folha cat-folha" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3>Catálogo</h3>
+    <div class="hist-quando" id="catInfo"></div>
+    <div class="cat-paginas grande" id="catPaginas"></div>
+    <div class="hist-botoes"><button class="h-enviar" id="catEnviar">Enviar no WhatsApp</button></div>
   </div>
 </div>
 <div id="estqNovo" class="popup-centro">
@@ -2315,6 +2332,25 @@
     }
     return card;
   }
+
+  // Botão "Gerar catálogo" da tela do estoque: popup com as páginas e o botão de enviar no WhatsApp
+  let catAtual = null;
+  $("estqCatalogo").addEventListener("click", async e => {
+    const pop = $("catPopup"), info = $("catInfo"), tira = $("catPaginas"), env = $("catEnviar");
+    if (catAtual) catAtual.miniaturas.forEach(u => URL.revokeObjectURL(u));
+    catAtual = null; tira.textContent = ""; env.disabled = true; env.hidden = false;
+    info.textContent = "📖 Montando o catálogo…";
+    abrirPop(pop, e.currentTarget);
+    try {
+      const r = await gerarCatalogo();
+      if (r.vazio) { info.textContent = "O estoque está vazio. Adicione os produtos primeiro."; env.hidden = true; return; }
+      catAtual = r;
+      info.textContent = `${r.qtd} ${r.qtd === 1 ? "produto" : "produtos"} · ${r.paginas} ${r.paginas === 1 ? "página" : "páginas"} · sem as quantidades`;
+      r.miniaturas.forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = `Página ${i + 1}`; im.onclick = () => verImagem(im); tira.append(im); });
+      env.disabled = false;
+    } catch (err) { console.error(err); info.textContent = "Não consegui montar o catálogo. Feche e tente de novo."; env.hidden = true; }
+  });
+  $("catEnviar").addEventListener("click", () => { if (catAtual) enviarCatalogo(catAtual.arquivo); });
 
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
   function cartaoVenda(v, textoDela, nova, idMsg) {
