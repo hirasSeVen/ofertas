@@ -2966,7 +2966,22 @@
       v.preco = centavos(v.total / (v.qtd || 1));
       await loja.vendas.salvar(v);
     }
+    document.dispatchEvent(new CustomEvent("vendas-ajustadas", { detail: idMsg }));
   }
+  // Mantém o valor mostrado num cartão de venda igual ao que está gravado (muda quando o fiado tem desconto)
+  function acompanharVendas(card, ids, mostrar) {
+    let ativo = true;
+    const ler = async () => {
+      const t = centavos((await loja.vendas.todos()).filter(v => ids.includes(v.id)).reduce((s2, v) => s2 + (numero(v.total) || 0), 0));
+      if (ativo) mostrar(t);
+    };
+    const ouvir = () => { if (!card.isConnected) { parar(); return; } ler().catch(() => {}); };
+    const parar = () => { ativo = false; document.removeEventListener("vendas-ajustadas", ouvir); };
+    document.addEventListener("vendas-ajustadas", ouvir);
+    ler().catch(() => {});
+    return parar;
+  }
+  const valorComAjuste = (t, cheio) => reais(t) + (t < cheio - 0.009 ? " com desconto" : t > cheio + 0.009 ? " com acréscimo" : "");
   function registrarVenda(p, qtd, dados) {
     return emFila(async () => {
       const atual = (await produtoAtual(p.id)) || p, antes = atual.qtd || 0;
@@ -2982,7 +2997,7 @@
         const agora = (await produtoAtual(p.id)) || p;
         agora.qtd = (agora.qtd || 0) + (antes - atual.qtd); await estoque.salvar(agora); Object.assign(p, agora);
       });
-      return { antes, depois: atual.qtd, desfazer };
+      return { antes, depois: atual.qtd, desfazer, id: reg.id };
     });
   }
 
@@ -3016,13 +3031,15 @@
         const r = await registrarVenda(p, qtd, { preco: unit, total: totalVenda, msg: idMsg || null }), antes = r.antes;
         decisaoEstq.set(chave, "sim");
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
-        escrever("✅ Venda anotada", `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""} · ${reais(totalVenda)}`, p.nome);
+        const linhaQtd = `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""}`;
+        escrever("✅ Venda anotada", `${linhaQtd} · ${reais(totalVenda)}`, p.nome);
+        const parar = acompanharVendas(card, [r.id], t => escrever("✅ Venda anotada", `${linhaQtd} · ${valorComAjuste(t, totalVenda)}`, p.nome));
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
         desf.onclick = async () => {
           desf.disabled = true;
           try { await r.desfazer(); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
-          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito");
+          parar(); decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito");
           escrever("↩️ Desfeito: o estoque ficou como estava", `${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}`, p.nome);
         };
         acoes.append(desf); card.append(acoes);
@@ -3687,7 +3704,7 @@
     }
     if (msg) await ajustarVendasDoFiado(msg).catch(() => {});
     const desfazer = voltar;
-    return { total, desfazer, linhas: res.itens.map(i => `${i.p.nome}: ${i.p.qtd}`) };
+    return { total, desfazer, ids: regs.map(r => r.id), linhas: res.itens.map(i => `${i.p.nome}: ${i.p.qtd}`) };
   }
   // Pelo chat: "VENDA: kit=...; quantidade=..."
   function cartaoVendaKit(v, textoDela, nova, idMsg, idx) {
@@ -3711,10 +3728,12 @@
       const fazer = async () => {
         const r = await venderKit(k, qtd, total, idMsg);
         decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
-        escrever("✅ Venda de kit anotada", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""} · ${reais(r.total)} · ficou ${r.linhas.join(", ")}`);
+        const linhaKit = t => `${qtd} kit${qtd > 1 ? "s" : ""} · ${valorComAjuste(t, r.total)} · ficou ${r.linhas.join(", ")}`;
+        escrever("✅ Venda de kit anotada", k.nome, linhaKit(r.total));
+        const parar = acompanharVendas(card, r.ids, t => escrever("✅ Venda de kit anotada", k.nome, linhaKit(t)));
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
-        d.onclick = async () => { d.disabled = true; try { await r.desfazer(); } catch { d.disabled = false; toast("Não consegui desfazer."); return; } decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o estoque ficou como estava", k.nome); };
+        d.onclick = async () => { d.disabled = true; try { await r.desfazer(); } catch { d.disabled = false; toast("Não consegui desfazer."); return; } parar(); decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o estoque ficou como estava", k.nome); };
         acoes.append(d); card.append(acoes);
       };
       const qtdDela = qtd === 1 || (String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd);
