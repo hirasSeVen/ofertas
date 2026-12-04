@@ -1,0 +1,3 @@
+isnet-q8.onnx: IS-Net general-use (X. Qin et al., ECCV 2022, github.com/xuebinqin/DIS), Apache-2.0.
+Quantizado uint8, de huggingface.co/SacredNoir/isnet-general-use-onnx (sha256 feed6f32...e43a).
+onnxruntime-web 1.31.1: MIT (Microsoft).

@@ -45,6 +45,7 @@
   .pronto .alternar { display: block; width: 100%; background: none; border: 0; color: var(--muted);
     font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 0 0; cursor: pointer; }
   .b-copiar { background: #fff; color: var(--ink); border: 1px solid var(--line) !important; }
+  .aviso-fundo { margin-top: 6px; font-size: 14px; color: #7a5a3a; text-align: center; }
   .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
@@ -151,7 +152,7 @@
       // apaga as fotos que já saíram da conversa
       limpar: manter => pedir("readwrite", st => {
         const r = st.getAllKeys();
-        r.onsuccess = () => r.result.forEach(k => { if (!manter.includes(k)) st.delete(k); });
+        r.onsuccess = () => r.result.forEach(k => { if (!manter.includes(String(k).replace(/_m$/, ""))) st.delete(k); });
         return r;
       }).catch(() => {}),
     };
@@ -486,17 +487,162 @@
     }
   }
 
-  async function gerarCartao(foto, dados, modelo) {
+  // ---------- fundo novo: recorta o produto (IA no próprio celular) e põe num fundo de estúdio ----------
+  // Modelo IS-Net (Apache-2.0) rodando com onnxruntime-web (MIT). Tudo local, nada sai do aparelho.
+  const FUNDOS = {
+    madeira: { arquivo: "fundos/madeira.jpg", mesa: true },
+    bancada: { arquivo: "fundos/bancada_branca.jpg", mesa: true },
+    creme: { arquivo: "fundos/estudio_creme.jpg" },
+    rosa: { arquivo: "fundos/estudio_rosa.jpg" },
+    cinza: { arquivo: "fundos/estudio_cinza.jpg" },
+  };
+  const ORDEM_FUNDOS = ["madeira", "creme", "bancada", "rosa", "cinza", "original"];
+  function normalizarFundo(f) {
+    f = String(f || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+    if (/madeira|mesa/.test(f)) return "madeira";
+    if (/bancada|branc|marmore/.test(f)) return "bancada";
+    if (/creme|bege/.test(f)) return "creme";
+    if (/rosa/.test(f)) return "rosa";
+    if (/cinza/.test(f)) return "cinza";
+    if (/original|nenhum|manter|sem/.test(f)) return "original";
+    return null;
+  }
+
+  let sessaoIA = null;
+  function carregarIA() {
+    if (!sessaoIA) {
+      sessaoIA = new Promise((ok, erro) => {
+        if (window.ort) return ok();
+        const s = document.createElement("script"); s.src = "ia/ort.wasm.min.js";
+        s.onload = ok; s.onerror = erro; document.head.append(s);
+      }).then(() => {
+        ort.env.wasm.wasmPaths = new URL("ia/", location.href).href;
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        ort.env.wasm.proxy = true; // roda em segundo plano, sem travar a tela
+        return ort.InferenceSession.create("ia/isnet-q8.onnx", { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      });
+      sessaoIA.catch(() => { sessaoIA = null; });
+    }
+    return sessaoIA;
+  }
+
+  // Devolve um canvas só com o produto (fundo transparente), já cortado no tamanho dele; ou null se não deu certo
+  const cacheRecorte = new Map();
+  function recortar(foto) {
+    const chave = foto.id || foto.url;
+    if (!cacheRecorte.has(chave)) {
+      const p = (async () => {
+        const img = await carregarImg(foto.url);
+        // trabalha com no máximo 1600px
+        const e = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * e), h = Math.round(img.naturalHeight * e);
+        let mascara = foto.id ? await fotosGuardadas.ler(foto.id + "_m") : null;
+        let mimg = mascara ? await carregarImg(URL.createObjectURL(mascara)).catch(() => null) : null;
+        if (!mimg) {
+          const sess = await carregarIA();
+          const N = 1024, c = document.createElement("canvas"); c.width = N; c.height = N;
+          const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
+          const d = g.getImageData(0, 0, N, N).data, t = new Float32Array(3 * N * N);
+          for (let i = 0, k = 0; i < N * N; i++, k += 4) {
+            t[i] = (d[k] - 128) / 256; t[i + N * N] = (d[k + 1] - 128) / 256; t[i + 2 * N * N] = (d[k + 2] - 128) / 256;
+          }
+          const res = await sess.run({ [sess.inputNames[0]]: new ort.Tensor("float32", t, [1, 3, N, N]) });
+          const o = res[sess.outputNames[0]].data;
+          let mn = Infinity, mx = -Infinity;
+          for (let i = 0; i < N * N; i++) { if (o[i] < mn) mn = o[i]; if (o[i] > mx) mx = o[i]; }
+          const md = g.createImageData(N, N);
+          for (let i = 0; i < N * N; i++) {
+            let a = (o[i] - mn) / (mx - mn || 1);
+            a = Math.min(1, Math.max(0, (a - 0.12) / 0.76)); // borda mais firme, sem halo
+            md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = Math.round(a * 255);
+          }
+          g.putImageData(md, 0, 0);
+          mascara = await new Promise(r => c.toBlob(r, "image/png"));
+          if (foto.id) fotosGuardadas.salvar(foto.id + "_m", mascara);
+          mimg = c;
+        }
+        // aplica a máscara na foto
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(mimg, 0, 0, w, h);
+        g.globalCompositeOperation = "source-in";
+        g.drawImage(img, 0, 0, w, h);
+        g.globalCompositeOperation = "source-over";
+        // caixa do produto e conferência se o recorte faz sentido
+        const d = g.getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0, algum = 0, meio = 0;
+        const linhas = new Uint32Array(h), colunas = new Uint32Array(w);
+        for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+          const a = d[(y * w + x) * 4 + 3];
+          if (a > 40) { algum++; if (a < 215) meio++; }
+          if (a > 128) { area++; linhas[y]++; colunas[x]++; }
+        }
+        // caixa do produto ignorando pontinhos soltos (linhas/colunas com quase nada)
+        const corte = v => Math.max(2, Math.max(...v) * 0.03);
+        const cl = corte(linhas), cc = corte(colunas);
+        for (let y = 0; y < h; y++) if (linhas[y] >= cl) { if (y0 === h) y0 = y; y1 = y; }
+        for (let x = 0; x < w; x++) if (colunas[x] >= cc) { if (x0 === w) x0 = x; x1 = x; }
+        const frac = area / ((w / 2) * (h / 2));
+        if (x1 < 0 || frac < 0.04 || frac > 0.93) return null; // não achou um produto claro
+        if (meio / algum > 0.18) return null; // recorte "borrado": a IA não teve certeza do que é o produto
+        // produto cortado pela foto (encosta em 2 ou mais lados, fora o de baixo): fica estranho num fundo novo
+        const encosta = (x, y) => d[(y * w + x) * 4 + 3] > 128;
+        const lado = f => { let n = 0, t = 0; f((x, y) => { t++; if (encosta(x, y)) n++; }); return n / t; };
+        const topo = lado(cb => { for (let x = 0; x < w; x += 4) cb(x, 1); });
+        const esq = lado(cb => { for (let y = 0; y < h; y += 4) cb(1, y); });
+        const dir = lado(cb => { for (let y = 0; y < h; y += 4) cb(w - 2, y); });
+        if ([topo, esq, dir].filter(v => v > 0.3).length >= 2) return null;
+        x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
+        const out = document.createElement("canvas"); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+        out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+        return out;
+      })();
+      p.catch(() => cacheRecorte.delete(chave));
+      cacheRecorte.set(chave, p);
+    }
+    return cacheRecorte.get(chave);
+  }
+
+  // Desenha o fundo e o produto recortado, com sombra, num cartão W x H
+  async function montarNoFundo(g, W, H, produto, fundo) {
+    const F = FUNDOS[fundo], bg = await carregarImg(F.arquivo);
+    const e = Math.max(W / bg.width, H / bg.height), bw = bg.width * e, bh = bg.height * e;
+    const oy = (H - bh) * 0.55;
+    g.drawImage(bg, (W - bw) / 2, oy, bw, bh);
+    // tamanho: cabe numa caixa central, deixando espaço para logo e selos
+    const k = Math.min(W * 0.68 / produto.width, H * 0.50 / produto.height);
+    const pw = produto.width * k, ph = produto.height * k;
+    const base = F.mesa ? oy + bh * 0.60 + H * 0.14 : H * 0.75; // apoiado na mesa / no chão do estúdio
+    const x = (W - pw) / 2, y = base - ph;
+    // sombra de contato (elipse desfocada) + sombra suave do próprio produto
+    g.save();
+    g.filter = `blur(${Math.round(W * 0.018)}px)`;
+    g.fillStyle = "rgba(40,28,18,0.45)";
+    g.beginPath(); g.ellipse(W / 2, base - ph * 0.01, pw * 0.46, Math.max(10, pw * 0.045), 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.save();
+    g.shadowColor = "rgba(30,20,10,0.28)"; g.shadowBlur = W * 0.035; g.shadowOffsetY = W * 0.012;
+    g.filter = "brightness(1.05) contrast(1.05) saturate(1.08)";
+    g.drawImage(produto, x, y, pw, ph);
+    g.restore();
+  }
+
+  // produto = canvas recortado (ou null para usar a foto original)
+  async function gerarCartao(foto, dados, modelo, fundo, produto) {
     const [img, R] = await Promise.all([carregarImg(foto.url), carregarRecursos()]);
     const iw = img.naturalWidth, ih = img.naturalHeight;
-    // O cartão tem o formato da própria foto (limitado entre 16:9 deitado e 9:16 em pé)
-    const W = 1080, H = Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
+    const comFundo = produto && FUNDOS[fundo];
+    // Com fundo novo: formato 4:5 (bom no WhatsApp e no feed). Sem: o formato da própria foto (entre 16:9 e 9:16)
+    const W = 1080, H = comFundo ? 1350 : Math.round(W * Math.min(16 / 9, Math.max(9 / 16, ih / iw)));
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
-    const e = Math.max(W / iw, H / ih);
-    g.filter = "brightness(1.06) contrast(1.06) saturate(1.1)";
-    g.drawImage(img, (W - iw * e) / 2, (H - ih * e) / 2, iw * e, ih * e);
-    g.filter = "none";
+    if (comFundo) await montarNoFundo(g, W, H, produto, fundo);
+    else {
+      const e = Math.max(W / iw, H / ih);
+      g.filter = "brightness(1.06) contrast(1.06) saturate(1.1)";
+      g.drawImage(img, (W - iw * e) / 2, (H - ih * e) / 2, iw * e, ih * e);
+      g.filter = "none";
+    }
     const cobre = mapaDaFoto(g, W, H);
 
     // tamanho das peças proporcional ao lado menor da foto
@@ -509,6 +655,8 @@
       { nome: "preco", w: preco.w * kp, h: preco.h * kp, pedido: normalizarPos(dados.preco), preferir: "baixo", opcoes: ["baixo", "baixo-esquerda", "baixo-direita", "cima", "cima-esquerda", "cima-direita", "meio-esquerda", "meio-direita"] },
       { nome: "selo", w: selo.w * ks, h: selo.h * ks, pedido: normalizarPos(dados.selo), opcoes: ["cima-direita", "cima-esquerda", "baixo-direita", "baixo-esquerda", "meio-direita", "meio-esquerda"] },
     ];
+    // com fundo novo o produto mudou de lugar: os lugares sugeridos para a foto original não valem
+    if (comFundo) pecas.forEach(p => { p.pedido = null; });
     posicionar(pecas, W, H, cobre);
     const [pl, pp, ps] = pecas;
 
@@ -553,13 +701,37 @@
       const chaveResp = (foto.id || foto.url) + "|" + t.slice(0, 80);
       if (!modeloDaResposta.has(chaveResp)) modeloDaResposta.set(chaveResp, proximoModeloInicial(modelosPara(dados).length));
 
-      const mostrar = () => {
+      // fundo: o que o Sonnet sugeriu (ou madeira); guardado por resposta
+      const chaveFundo = chaveResp + "|fundo";
+      if (!modeloDaResposta.has(chaveFundo)) modeloDaResposta.set(chaveFundo, normalizarFundo(dados.fundo) || "madeira");
+      const aviso = document.createElement("div"); aviso.className = "aviso-fundo"; aviso.hidden = true;
+      aviso.textContent = "✨ Arrumando o fundo…";
+      box.append(aviso);
+      let vez = 0;
+      const mostrar = async () => {
+        const minha = ++vez;
         const lista = modelosPara(dados);
         const modelo = lista[modeloDaResposta.get(chaveResp) % lista.length];
-        const chave = foto.url + "|" + JSON.stringify(dados) + "|" + modelo;
-        if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados, modelo));
-        cacheCartao.get(chave).then(r => { cartao = r; if (usarCartao) img.src = r.url; })
-          .catch(() => { cacheCartao.delete(chave); toast("Não consegui montar a imagem. Toque em Outro modelo."); });
+        const fundo = modeloDaResposta.get(chaveFundo);
+        const gerar = (f, prod) => {
+          const chave = foto.url + "|" + JSON.stringify(dados) + "|" + modelo + "|" + (prod ? f : "original");
+          if (!cacheCartao.has(chave)) cacheCartao.set(chave, gerarCartao(foto, dados, modelo, f, prod));
+          return cacheCartao.get(chave).catch(e => { cacheCartao.delete(chave); throw e; });
+        };
+        const exibir = r => { if (minha === vez) { cartao = r; img.src = r.url; } };
+        try {
+          if (fundo === "original" || !FUNDOS[fundo]) { exibir(await gerar("original", null)); return; }
+          // mostra logo a versão com a foto original e troca quando o recorte ficar pronto
+          let pronto = false;
+          const rec = recortar(foto).then(p => { pronto = true; return p; }, () => { pronto = true; return null; });
+          await new Promise(r => setTimeout(r, 30));
+          if (!pronto) { exibir(await gerar("original", null)); aviso.hidden = minha !== vez; }
+          const prod = await rec;
+          if (minha !== vez) return;
+          aviso.hidden = true;
+          if (!prod) { exibir(await gerar("original", null)); toast("Nessa foto não deu para trocar o fundo. Dica: fotografe o produto inteiro, com um espaço em volta."); return; }
+          exibir(await gerar(fundo, prod));
+        } catch { aviso.hidden = true; toast("Não consegui montar a imagem. Toque em Outro modelo."); }
       };
       mostrar();
 
@@ -569,7 +741,13 @@
         modeloDaResposta.set(chaveResp, (modeloDaResposta.get(chaveResp) + 1) % modelosPara(dados).length);
         mostrar();
       };
-      linha.append(bm);
+      const bf = document.createElement("button"); bf.className = "b-copiar"; bf.textContent = "🖼️ Outro fundo";
+      bf.onclick = () => {
+        const i = ORDEM_FUNDOS.indexOf(modeloDaResposta.get(chaveFundo));
+        modeloDaResposta.set(chaveFundo, ORDEM_FUNDOS[(i + 1) % ORDEM_FUNDOS.length]);
+        mostrar();
+      };
+      linha.append(bm, bf);
       box.append(linha);
     }
 
