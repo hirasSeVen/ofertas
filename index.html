@@ -181,6 +181,11 @@
   .estq-card .acoes-e button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 8px; cursor: pointer; }
   .estq-card .e-sim { background: #3d7fcf; color: #fff; } .estq-card .e-nao { background: #fff; color: #4a5468; border: 1px solid #cfd6e4 !important; }
   .estq-card.feito { border-color: #57ad78; background: #eef8f1; }
+  .estq-card.problema { border-color: #e0a100; background: #fff8e6; }
+  .opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
+  .opcoes button { font: inherit; font-size: 16px; font-weight: 700; color: var(--accent); background: #fff; border: 2px solid var(--accent);
+    border-radius: 999px; padding: 9px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .opcoes button:active { background: var(--accent); color: #fff; }
   #histPopup, .popup-centro { position: fixed; inset: 0; z-index: 45; background: rgba(15, 20, 35, .5); display: flex; align-items: center; justify-content: center;
     padding: 18px; opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .25s, visibility 0s .36s; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
   #histPopup.aberto, .popup-centro.aberto { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .25s; }
@@ -356,13 +361,13 @@
   let conversa = [];
   let respostaNova = null; // texto da resposta que acabou de chegar
   try {
-    conversa = JSON.parse(guardar.ler("conversa2") || "[]").map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId }));
+    conversa = JSON.parse(guardar.ler("conversa2") || "[]").map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId, id: m.id }));
   } catch { conversa = []; }
   function salvarConversa() {
     // O texto fica no localStorage; as fotos ficam no IndexedDB (cabem mais), ligadas pelo fotoId.
     const ultimas = conversa.slice(-30);
     guardar.salvar("conversa2", JSON.stringify(ultimas.map(m => ({
-      role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto), fotoId: m.foto ? m.foto.id : m.fotoId
+      role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto), fotoId: m.foto ? m.foto.id : m.fotoId, id: m.id
     }))));
     fotosGuardadas.limpar(ultimas.map(m => m.foto ? m.foto.id : m.fotoId).filter(Boolean));
   }
@@ -628,7 +633,13 @@
   function lerCartao(texto) {
     const est = texto.match(/^\s*ESTOQUE:\s*(.+)$/im);
     if (est) texto = texto.replace(est[0], "").trimEnd();
+    const ven = texto.match(/^\s*VENDA:\s*(.+)$/im);
+    if (ven) texto = texto.replace(ven[0], "").trimEnd();
+    const opc = texto.match(/^\s*OP[CÇ][OÕ]ES:\s*(.+)$/im);
+    if (opc) texto = texto.replace(opc[0], "").trimEnd();
     const r = lerCartao1(texto);
+    if (ven) { r.venda = {}; ven[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) r.venda[k.trim().toLowerCase()] = v.join("=").trim(); }); }
+    if (opc) r.opcoes = opc[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 6);
     if (est) {
       r.estoque = {};
       est[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) r.estoque[k.trim().toLowerCase()] = v.join("=").trim(); });
@@ -1383,8 +1394,8 @@
     return box;
   }
 
-  function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido) {
-    const { texto, dados, estoque: est } = lerCartao(bruto);
+  function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima) {
+    const { texto, dados, estoque: est, venda, opcoes } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1399,9 +1410,28 @@
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoEstoque(est, f, textoDela, nova); } catch (e) { console.error(e); }
+        try { c = cartaoEstoque(est, f, textoDela, nova, idMsg); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
+    }
+    if (venda) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => {
+        let c = null;
+        try { c = cartaoVenda(venda, textoDela, nova, idMsg); } catch (e) { console.error(e); }
+        if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    }
+    // perguntas com opções: botões para ela só tocar (só na última mensagem)
+    if (opcoes && opcoes.length && ultima) {
+      const caixa = document.createElement("div"); caixa.className = "opcoes";
+      opcoes.forEach(o => {
+        const b = document.createElement("button"); b.textContent = o;
+        b.onclick = () => { if (ocupado) return; $("texto").value = o; enviar(); };
+        caixa.append(b);
+      });
+      el.append(caixa);
     }
   }
 
@@ -1417,7 +1447,7 @@
     let fotoAntes = null; // cada resposta usa a foto enviada antes dela
     let fotoDoPedido = null; // foto mandada desde a última resposta (para o estoque)
     const dela = []; // o que ela escreveu (para conferir os preços)
-    conversa.forEach(m => {
+    conversa.forEach((m, idx) => {
       const d = document.createElement("div");
       d.className = "msg " + (m.role === "user" ? "eu" : "ia");
       if (m.role === "user") {
@@ -1426,7 +1456,7 @@
         else if (m.temFoto) { const s = document.createElement("div"); s.className = "semfoto"; s.textContent = "📷 foto"; d.append(s); }
         if (m.texto) { d.append(document.createTextNode(m.texto)); dela.push(m.texto); }
       } else {
-        desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "), fotoDoPedido);
+        desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "), fotoDoPedido, m.id, idx === conversa.length - 1);
         fotoDoPedido = null;
         if (/TEXTO PRONTO/i.test(m.texto || "")) dela.length = 0; // o próximo pedido começa do zero
       }
@@ -1495,7 +1525,7 @@
       const r = await fetch(IA_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI() })
+        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco })) })
       });
       const dados = await r.json().catch(() => ({}));
       if (r.status === 401) {
@@ -1506,7 +1536,7 @@
         return;
       }
       if (!r.ok) throw new Error(dados.erro || "Algo deu errado. Tenta de novo.");
-      conversa.push({ role: "assistant", texto: dados.resposta });
+      conversa.push({ role: "assistant", texto: dados.resposta, id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) });
       salvarConversa();
       respostaNova = dados.resposta;
       desenhar();
@@ -1900,10 +1930,10 @@
     get(k) { return this.tudo[k]; },
     set(k, v) { this.tudo[k] = v; const c = Object.keys(this.tudo); if (c.length > 400) c.slice(0, c.length - 400).forEach(x => delete this.tudo[x]); guardar.salvar("estq_decisoes", JSON.stringify(this.tudo)); },
   };
-  function cartaoEstoque(e, foto, textoDela, nova) {
+  function cartaoEstoque(e, foto, textoDela, nova, idMsg) {
     const nome = (e.produto || "").trim(), preco = numero(e.preco), qtd = lerQtd(e.quantidade);
     if (!nome || !preco || qtd === null) return null;
-    const chave = "estq|" + nomeComparavel(nome) + "|" + preco + "|" + qtd + "|" + (foto && foto.id || "");
+    const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + qtd + "|" + (foto && foto.id || ""));
     const estado = decisaoEstq.get(chave);
     if (estado === "nao") return null;
     const card = document.createElement("div"); card.className = "estq-card";
@@ -1950,18 +1980,19 @@
 
     if (estado === "sim") { mostrarGuardado(null, false); return card; }
 
-    // confere com o que ela escreveu: preço entre os números dela e a quantidade escrita por ela
-    const alertas = [];
-    if (!numerosDela(textoDela).some(n => Math.abs(n - preco) < 0.011)) alertas.push(`Confira o preço: ficou ${reais(preco)}.`);
-    if (!(String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd)) alertas.push(`Confira a quantidade: ficou ${textoQtd(qtd)}.`);
-
-    // tudo batendo e a resposta acabou de chegar: guarda sem perguntar (com Desfazer)
-    if (nova && !alertas.length) {
-      escrever("📦 Guardando no estoque…");
-      guardarAgora().then(res => { mostrarGuardado(res, true); toast("Guardado no estoque ✅"); }, () => { pedirConfirmacao([]); toast("Não consegui guardar sozinho. Toque em Guardar."); });
-      return card;
-    }
-    pedirConfirmacao(alertas);
+    // confere com o que ela escreveu: preço entre os números dela (ou o mesmo que já está no estoque) e a quantidade escrita por ela
+    escrever("📦 Estoque…");
+    produtoComNome(nome).then(existente => {
+      const alertas = [];
+      const precoDela = numerosDela(textoDela).some(n => Math.abs(n - preco) < 0.011);
+      if (!precoDela && !(existente && Math.abs(existente.preco - preco) < 0.011)) alertas.push(`Confira o preço: ficou ${reais(preco)}.`);
+      if (!(String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd)) alertas.push(`Confira a quantidade: ficou ${textoQtd(qtd)}.`);
+      // tudo batendo e a resposta acabou de chegar: guarda sem perguntar (com Desfazer)
+      if (nova && !alertas.length) {
+        escrever("📦 Guardando no estoque…");
+        guardarAgora().then(res => { mostrarGuardado(res, true); toast("Guardado no estoque ✅"); }, () => { pedirConfirmacao([]); toast("Não consegui guardar sozinho. Toque em Guardar."); });
+      } else pedirConfirmacao(alertas);
+    });
     return card;
 
     // algo não bateu (ou é uma resposta antiga): ela confirma com um toque
@@ -1988,6 +2019,69 @@
       };
       nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
     }
+  }
+
+  // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
+  function cartaoVenda(v, textoDela, nova, idMsg) {
+    const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
+    if (!nome || !qtd) return null;
+    const chave = "venda|" + (idMsg || nomeComparavel(nome) + "|" + qtd);
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    const card = document.createElement("div"); card.className = "estq-card";
+    const topo = document.createElement("div"); topo.className = "topo-e";
+    const info = document.createElement("div"); topo.append(info); card.append(topo);
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    const escrever = (titulo, linha, nomeProd) => {
+      info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : "");
+      info.querySelector("b").textContent = nomeProd || nome;
+      if (linha) info.querySelector("span").textContent = linha;
+    };
+    const foto = p => { if (p && p.foto && !topo.querySelector("img")) { const im = document.createElement("img"); im.src = URL.createObjectURL(p.foto); im.alt = ""; topo.prepend(im); } };
+    escrever("🧾 Venda…");
+
+    (async () => {
+      const lista = await estoque.todos();
+      const alvo = nomeComparavel(nome);
+      let p = lista.find(x => nomeComparavel(x.nome) === alvo);
+      if (!p) { const parecidos = lista.filter(x => nomeComparavel(x.nome).includes(alvo) || alvo.includes(nomeComparavel(x.nome))); if (parecidos.length === 1) p = parecidos[0]; }
+      if (!p) { card.classList.add("problema"); escrever("⚠️ Não achei no estoque", "Confira o nome na tela do Estoque."); return; }
+      foto(p);
+      if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda anotada", `${textoQtd(qtd)} vendida${qtd === 1 ? "" : "s"}`, p.nome); return; }
+
+      const baixar = async () => {
+        const antes = p.qtd;
+        p.qtd = Math.max(0, p.qtd - qtd);
+        await estoque.salvar(p);
+        decisaoEstq.set(chave, "sim");
+        limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        escrever("✅ Venda anotada", `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""}`, p.nome);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
+        desf.onclick = async () => {
+          desf.disabled = true;
+          try { p.qtd = antes; await estoque.salvar(p); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito");
+          escrever("↩️ Desfeito: o estoque ficou como estava", `${antes} ${antes === 1 ? "unidade" : "unidades"}`, p.nome);
+        };
+        acoes.append(desf); card.append(acoes);
+      };
+      const qtdDela = (String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd) || qtd === 1;
+      // tudo certo e a resposta acabou de chegar: tira do estoque sem perguntar
+      if (nova && qtdDela && qtd <= p.qtd) { try { await baixar(); toast("Venda anotada ✅"); } catch { toast("Não consegui tirar do estoque. Tenta de novo."); } return; }
+      // senão, ela confirma com um toque
+      card.classList.add("problema");
+      escrever("🧾 Tirar do estoque?", `${textoQtd(qtd)} · tem ${textoQtd(p.qtd)}`, p.nome);
+      if (qtd > p.qtd) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ No estoque só tem ${textoQtd(p.qtd)}. Vai ficar 0.`; card.append(a); }
+      else if (!qtdDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira: ficou ${textoQtd(qtd)}.`; card.append(a); }
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Tirar do estoque";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      sim.onclick = async () => { sim.disabled = true; try { await baixar(); toast("Venda anotada ✅"); } catch { sim.disabled = false; toast("Não consegui. Tenta de novo."); } };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+      acoes.append(sim, nao); card.append(acoes);
+    })();
+    return card;
   }
 
   let tTimer;
