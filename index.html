@@ -54,11 +54,52 @@
   details summary { cursor: pointer; font-weight: 700; }
   details textarea { margin-top: 8px; }
   .hidden { display: none !important; }
+  .abas { display: flex; gap: 8px; margin: 0 0 14px; position: sticky; top: 0; background: var(--bg);
+    padding: 8px 0; z-index: 5; }
+  .abas button { padding: 12px 10px; background: #f1ece4; color: var(--muted); }
+  .abas button.on { background: var(--ink); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { width: auto; padding: 9px 12px; font-weight: 600; font-size: 15px;
+    background: #fff; border: 1px solid var(--line); color: var(--ink); border-radius: 999px; }
+  #conversa { display: flex; flex-direction: column; gap: 10px; }
+  .msg { padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; max-width: 92%; }
+  .msg.eu { align-self: flex-end; background: #fde7d9; }
+  .msg.ia { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
+  .msg.pensando { color: var(--muted); font-style: italic; }
+  .pronto { margin-top: 8px; padding: 10px; border: 2px dashed var(--wa); border-radius: 10px; background: #f3faf6; }
+  .pronto .row { margin-top: 8px; }
+  .pronto button { padding: 10px; font-size: 15px; }
+  #pergunta { min-height: 70px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🛍️ Postar oferta</h1>
+  <div class="abas">
+    <button id="tabOferta" class="on">📣 Postar oferta</button>
+    <button id="tabDuvidas">💬 Tirar dúvidas</button>
+  </div>
+
+  <div id="abaDuvidas" class="hidden">
+    <section>
+      <label class="step" for="pergunta">💬 Pergunte o que quiser sobre suas vendas</label>
+      <div class="chips" id="sugestoes">
+        <button>🖤 Ideias para a Black Friday</button>
+        <button>🎄 Promoção de Natal</button>
+        <button>🎁 Como montar um combo</button>
+        <button>📣 Texto para chamar clientes</button>
+      </div>
+    </section>
+    <section id="caixaConversa" class="hidden">
+      <div id="conversa"></div>
+    </section>
+    <section>
+      <textarea id="pergunta" rows="3" placeholder="ex: quero fazer uma promoção de Natal com as panelas, o que você sugere?"></textarea>
+      <div class="row"><button class="btn-main" id="enviarPergunta">Perguntar</button></div>
+      <div class="row"><button class="btn-soft hidden" id="novaConversa">🧹 Começar conversa nova</button></div>
+    </section>
+  </div>
+
+  <div id="abaOferta">
 
   <section>
     <label class="step"><span>1</span>Foto do produto</label>
@@ -84,6 +125,7 @@
       <button class="btn-soft" id="outroEstilo">🔄 Outro estilo</button>
       <button class="btn-soft" id="copiar">📋 Copiar texto</button>
     </div>
+    <div class="row"><button class="btn-soft" id="melhorarIA">✨ Melhorar com IA</button></div>
     <div class="row"><button class="btn-wa" id="compartilhar">Enviar no WhatsApp</button></div>
   </section>
 
@@ -94,6 +136,7 @@
       <p class="hint">Isso vai no fim de toda oferta. Fica salvo neste celular.</p>
     </details>
   </section>
+  </div>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -286,6 +329,144 @@
     if (fotoFile) toast("Não deu para mandar a foto junto daqui. O texto já está copiado: anexe a foto no WhatsApp e cole.");
     location.href = "https://wa.me/?text=" + encodeURIComponent(text);
   });
+
+  // ---------- abas ----------
+  function abrirAba(qual) {
+    $("abaOferta").classList.toggle("hidden", qual !== "oferta");
+    $("abaDuvidas").classList.toggle("hidden", qual !== "duvidas");
+    $("tabOferta").classList.toggle("on", qual === "oferta");
+    $("tabDuvidas").classList.toggle("on", qual === "duvidas");
+    window.scrollTo(0, 0);
+  }
+  $("tabOferta").addEventListener("click", () => abrirAba("oferta"));
+  $("tabDuvidas").addEventListener("click", () => abrirAba("duvidas"));
+
+  // ---------- IA (via Worker na Cloudflare) ----------
+  const IA_URL = "https://ofertas-ia.epicaway.workers.dev/chat";
+
+  function pedirPin(forcar) {
+    let pin = guardar.ler("pin");
+    if (!pin || forcar) {
+      pin = (prompt(forcar ? "PIN incorreto. Digite o PIN de novo:" : "Digite o PIN do assistente (só na primeira vez):") || "").trim();
+      if (!pin) return null;
+      guardar.salvar("pin", pin);
+    }
+    return pin;
+  }
+
+  async function chamarIA(modo, mensagens, tentouPin) {
+    const pin = pedirPin(tentouPin);
+    if (!pin) throw new Error("Sem PIN, não dá para usar o assistente.");
+    let r;
+    try {
+      r = await fetch(IA_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin, modo, mensagens })
+      });
+    } catch { throw new Error("Sem internet ou o assistente está fora do ar. Tenta de novo."); }
+    const dados = await r.json().catch(() => ({}));
+    if (r.status === 401 && !tentouPin) return chamarIA(modo, mensagens, true);
+    if (!r.ok) throw new Error(dados.erro || "Algo deu errado. Tenta de novo.");
+    return dados.resposta;
+  }
+
+  // Separa os blocos "--- TEXTO PRONTO ---" para ganharem botão de copiar/enviar
+  function renderResposta(el, texto) {
+    const partes = texto.split(/---\s*TEXTO PRONTO\s*---|---\s*FIM\s*---/i);
+    el.textContent = "";
+    partes.forEach((p, i) => {
+      const t = p.replace(/^\n+|\n+$/g, "");
+      if (!t) return;
+      if (i % 2 === 1) {
+        const box = document.createElement("div");
+        box.className = "pronto";
+        box.textContent = t;
+        const row = document.createElement("div"); row.className = "row";
+        const bc = document.createElement("button"); bc.className = "btn-soft"; bc.textContent = "📋 Copiar";
+        bc.onclick = async () => { await copiarValor(t); toast("Texto copiado ✅"); };
+        const bw = document.createElement("button"); bw.className = "btn-wa"; bw.textContent = "WhatsApp";
+        bw.onclick = () => { location.href = "https://wa.me/?text=" + encodeURIComponent(t); };
+        row.append(bc, bw); box.append(row); el.append(box);
+      } else {
+        el.append(document.createTextNode(t + "\n"));
+      }
+    });
+  }
+
+  let historico = [];
+  try { historico = JSON.parse(guardar.ler("conversa") || "[]"); } catch { historico = []; }
+
+  function desenharConversa() {
+    const c = $("conversa"); c.textContent = "";
+    historico.forEach(m => {
+      const d = document.createElement("div");
+      d.className = "msg " + (m.role === "user" ? "eu" : "ia");
+      if (m.role === "user") d.textContent = m.content; else renderResposta(d, m.content);
+      c.append(d);
+    });
+    $("caixaConversa").classList.toggle("hidden", !historico.length);
+    $("novaConversa").classList.toggle("hidden", !historico.length);
+  }
+  desenharConversa();
+
+  let ocupado = false;
+  async function perguntar(texto) {
+    texto = (texto || "").trim();
+    if (!texto || ocupado) return;
+    ocupado = true;
+    $("enviarPergunta").disabled = true;
+    historico.push({ role: "user", content: texto });
+    desenharConversa();
+    $("pergunta").value = "";
+    const pensando = document.createElement("div");
+    pensando.className = "msg ia pensando"; pensando.textContent = "Pensando... ✍️";
+    $("conversa").append(pensando);
+    pensando.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      const resp = await chamarIA("chat", historico.slice(-12));
+      historico.push({ role: "assistant", content: resp });
+      guardar.salvar("conversa", JSON.stringify(historico.slice(-30)));
+    } catch (e) {
+      historico.pop();
+      $("pergunta").value = texto;
+      toast(e.message);
+    }
+    desenharConversa();
+    const ult = $("conversa").lastElementChild;
+    if (ult) ult.scrollIntoView({ behavior: "smooth", block: "start" });
+    ocupado = false;
+    $("enviarPergunta").disabled = false;
+  }
+  $("enviarPergunta").addEventListener("click", () => perguntar($("pergunta").value));
+  $("sugestoes").addEventListener("click", e => {
+    if (e.target.tagName === "BUTTON") perguntar(e.target.textContent.replace(/^\S+\s/, ""));
+  });
+  $("novaConversa").addEventListener("click", () => {
+    historico = []; guardar.salvar("conversa", "[]"); desenharConversa();
+  });
+
+  // Botão "Melhorar com IA" na oferta
+  $("melhorarIA").addEventListener("click", async () => {
+    const b = $("melhorarIA");
+    if (b.disabled) return;
+    b.disabled = true; const rotulo = b.textContent; b.textContent = "Melhorando... ✍️";
+    try {
+      const pedido = `Texto que ela escreveu: ${$("entrada").value.trim()}\n\nRodapé (manter igual no final):\n${rodapeEl.value.trim()}`;
+      const resp = await chamarIA("oferta", [{ role: "user", content: pedido }]);
+      $("saida").value = resp;
+      toast("Pronto! Confira o texto ✨");
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.textContent = rotulo;
+  });
+
+  async function copiarValor(v) {
+    try { await navigator.clipboard.writeText(v); }
+    catch {
+      const t = document.createElement("textarea"); t.value = v; document.body.append(t);
+      t.select(); document.execCommand("copy"); t.remove();
+    }
+  }
 
   let tTimer;
   function toast(msg) {
