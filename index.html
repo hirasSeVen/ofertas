@@ -588,7 +588,7 @@
   // Números que ela escreveu (ex.: "de 69,90 por 50", "15 reais", "R$ 1.200")
   function numerosDela(texto) {
     // ignora quantidades e medidas ("5 potes", "6 copos", "500 ml", "2 lugares")
-    const t = String(texto || "").toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:x\b|potes?|pe[çc]as?|pcs?|copos?|ta[çc]as?|x[íi]caras?|pratos?|unidades?|und?|itens?|jogos?|lugares?|toalhas?|len[çc]o[íi]s|fronhas?|cm|mm|ml|l\b|litros?|metros?|m\b|kg|g\b|gramas?|anos?|meses?)/g, " ");
+    const t = String(texto || "").toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:x\b|vezes|parcelas?|potes?|pe[çc]as?|pcs?|copos?|ta[çc]as?|x[íi]caras?|pratos?|unidades?|und?|itens?|jogos?|lugares?|toalhas?|len[çc]o[íi]s|fronhas?|cm|mm|ml|l\b|litros?|metros?|m\b|kg|g\b|gramas?|anos?|meses?)/g, " ");
     return (t.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) || []).map(numero).filter(Boolean);
   }
   // Regra do preço atrativo (a mesma que o Sonnet segue): inteiro terminado em 0 ou 5 perde 10 centavos
@@ -612,9 +612,43 @@
       if (de && !nums.some(n => Math.abs(n - de) < 0.011)) return `O preço antigo ficou ${r(de)}. Está certo?`;
       if (de && de > por && 1 - por / de > 0.55) return `De ${r(de)} por ${r(por)} dá ${Math.round((1 - por / de) * 100)}% de desconto. É isso mesmo?`;
     }
+    const pc = parcelamento(dados);
+    if (dados.parcelas && !pc) return "O parcelamento não ficou claro. Confira o preço.";
+    if (pc) {
+      const nums = numerosDela(textoDela);
+      const resumo = `${pc.n}x de ${r(pc.parcela)} (total ${r(pc.total)})`;
+      const valorDela = numero(dados.parcelado) || numero(dados.parcela);
+      if (valorDela && !nums.some(n => Math.abs(n - valorDela) < 0.011)) return `O parcelado ficou ${resumo}. Está certo?`;
+      const vezes = [...String(textoDela || "").matchAll(/(\d{1,2})\s*(?:x\b|vezes|parcelas?)/gi)].map(m => +m[1]);
+      if (!vezes.includes(pc.n)) return `O parcelado ficou ${resumo}. Está certo?`;
+      if (por && pc.total < por - 0.009) return `O parcelado (${r(pc.total)}) ficou mais barato que à vista (${r(por)}). Está certo?`;
+      if (por && pc.total > por * 1.6) return `À vista ${r(por)} e parcelado ${r(pc.total)}: a diferença ficou grande. Está certo?`;
+    }
     return dados.conferir || null;
   }
   const reais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  // À vista e parcelado ("49 à vista ou 70 em 3x"). O Sonnet só copia o que ela disse:
+  // parcelado = total, parcela = valor de cada vez. A conta da parcela é sempre feita aqui.
+  function parcelamento(dados) {
+    if (!dados) return null;
+    const n = parseInt(dados.parcelas, 10);
+    if (!(n >= 2 && n <= 24)) return null;
+    const por = numero(dados.por);
+    let total = numero(dados.parcelado), parcela = numero(dados.parcela);
+    if (total) parcela = Math.round(total / n * 100) / 100;
+    else if (parcela) total = Math.round(parcela * n * 100) / 100;
+    else return null;
+    return { n, total, parcela, por, diferente: !!por && total - por > 0.009 };
+  }
+  const textoParcelado = p => `*${p.n}x de ${reais(p.parcela)}*` + (p.diferente ? ` (total ${reais(p.total)})` : "");
+  // Troca o [PARCELADO] do texto pela conta certa. Se o Sonnet escreveu "3x de R$ ..." por conta própria, corrige o valor.
+  function aplicarParcelado(t, dados) {
+    const p = parcelamento(dados);
+    if (!p) return t;
+    if (/\[PARCELADO\]/i.test(t)) return t.replace(/\[PARCELADO\]/gi, textoParcelado(p));
+    return t.replace(/\*?(\d{1,2})\s*x\s*(?:de\s*)?\*?\s*R\$\s*[\d.,]+\*?(?:\s*\(total[^)]*\))?/gi, (m, n) => +n === p.n ? textoParcelado(p) : m);
+  }
 
   function caixaArredondada(g, x, y, w, h, r) {
     g.beginPath();
@@ -740,6 +774,24 @@
 
   // Peça do preço (a que leva os números) para cada modelo
   function pecaPreco(modelo, dados, R) {
+    const p = parcelamento(dados);
+    const base = pecaPreco0(modelo, p && p.diferente ? { ...dados, avista: true } : dados, R);
+    if (!p) return base;
+    const PW = Math.max(base.w * 0.95, 640), PH = 150, y = base.h + 16, W = Math.max(base.w, PW), x = (W - PW) / 2;
+    const [rs, inteiro, cent] = partesPreco(p.parcela), amarelo = "#ffd60a";
+    return { w: W, h: y + PH, desenhar(g) {
+      g.save(); g.translate((W - base.w) / 2, 0); base.desenhar(g); g.restore();
+      g.save();
+      caixaArredondada(g, x, y, PW, PH, PH / 2);
+      g.fillStyle = "#1b1410"; g.fill();
+      g.lineWidth = 6; g.strokeStyle = amarelo; g.stroke();
+      g.restore();
+      linhaForte(g, [{ t: `OU ${p.n}X DE`, px: 72, cor: "#ffffff", anton: true }, { t: rs, px: 60, cor: amarelo }, { t: inteiro + cent, px: 96, cor: amarelo }],
+        W / 2, y + PH * 0.76, PW * 0.88);
+    } };
+  }
+  function pecaPreco0(modelo, dados, R) {
+    const apenas = dados.avista ? "À VISTA" : "POR APENAS";
     const de = numero(dados.de), por = numero(dados.por);
     const temDesconto = de && por && de > por;
     if (modelo === "etiqueta") {
@@ -751,7 +803,7 @@
           linhaForte(g, pedacosPrecoAntigo(de, 58), cx, H * 0.43, larg * 0.8);
           linhaForte(g, pedacosPrecoNovo(por, 112, "POR"), cx, H * 0.83, larg);
         } else {
-          linhaForte(g, [{ t: "POR APENAS", px: 78, cor: "#ffffff", anton: true }], cx, H * 0.38, larg * 0.8);
+          linhaForte(g, [{ t: apenas, px: 78, cor: "#ffffff", anton: true }], cx, H * 0.38, larg * 0.8);
           linhaForte(g, pedacosPrecoNovo(por, 175), cx, H * 0.82, larg);
         }
       } };
@@ -781,7 +833,7 @@
         linhaForte(g, [{ t: "POR APENAS:", px: 64, cor: escuro, semContorno: true }], cx, H * 0.5, L * 0.6);
         base = H * 0.79;
       } else {
-        linhaForte(g, [{ t: "POR APENAS:", px: 70, cor: escuro, semContorno: true }], cx, H * 0.4, L * 0.62);
+        linhaForte(g, [{ t: apenas + ":", px: 70, cor: escuro, semContorno: true }], cx, H * 0.4, L * 0.62);
         base = H * 0.75;
       }
       linhaForte(g, preco, cx, base, L * 0.72);
@@ -1151,11 +1203,13 @@
   };
 
   function blocoPronto(t, dados, fotoDaResposta, textoDela) {
+    t = aplicarParcelado(t, dados);
     const box = document.createElement("div");
     box.className = "pronto";
     // balão de conferência de preço: bloqueia o envio até ela tocar em "Está certo"
     const chaveOk = "ok|" + t.slice(0, 120);
-    const motivo = modeloDaResposta.has(chaveOk) ? null : conferirPreco(dados, textoDela);
+    const motivo = /\[PARCELADO\]/i.test(t) ? "O valor parcelado não ficou claro. Toque em Corrigir e diga o preço de novo."
+      : modeloDaResposta.has(chaveOk) ? null : conferirPreco(dados, textoDela);
     const travar = on => { box.classList.toggle("travado", on); box.querySelectorAll(".b-wa, .b-stories").forEach(b => { b.disabled = on; }); };
     if (motivo) {
       const balao = document.createElement("div"); balao.className = "balao-conferir";
