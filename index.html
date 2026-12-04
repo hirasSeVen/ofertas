@@ -227,6 +227,11 @@
   .estq-campo strong.zero { color: #c0262d; }
   .estq-campo strong[hidden] { display: none; }
   .estq-campo input { width: 100%; font: inherit; font-size: 22px; font-weight: 700; color: #1e3a5f; border: 2px solid #3d7fcf; border-radius: 8px; padding: 1px 6px; background: #fff; }
+  .estq-foto-btn { display: block; margin: 8px auto 0; font: inherit; font-size: 14px; font-weight: 700; color: #3d7fcf; background: #eef4fc; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; flex: none; }
+  #estqNome { cursor: pointer; } #estqNome::after { content: " ✏️"; font-size: .8em; }
+  .estq-nome-inp { display: block; width: 100%; margin: 14px 0 2px; font: inherit; font-size: 18px; font-weight: 700; color: #1e3a5f; padding: 8px 10px; border: 2px solid #3d7fcf; border-radius: 10px; box-sizing: border-box; }
+  .aviso-i .x { flex: none; margin-left: auto; align-self: flex-start; font-style: normal; font-size: 13px; font-weight: 700; color: #6b7385; padding: 4px 8px; border-radius: 999px; background: rgba(0,0,0,.06); }
+  .aviso-i.repostar { background: #f3ecfa; } .aviso-i.repostar strong { color: #6a2f91; }
   .estq-dica { text-align: center; font-size: 13px; color: #7a8295; margin: 6px 0 0; flex: none; }
   .estq-remover { align-self: center; background: none; border: 0; color: #b4232a; font: inherit; font-size: 14px; text-decoration: underline; margin-top: 10px; cursor: pointer; flex: none; }
   .estq-form { overflow-y: auto; }
@@ -421,13 +426,15 @@
   <div class="hist-folha" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
     <img id="estqImg" alt="Produto">
-    <h3 id="estqNome"></h3>
+    <button class="estq-foto-btn" id="estqTrocarFoto" type="button">📷 Trocar foto</button>
+    <input type="file" id="estqFotoArq" accept="image/*" hidden>
+    <h3 id="estqNome" role="button" tabindex="0"></h3>
     <div class="estq-campos">
       <div class="estq-campo" id="estqCampoPreco" role="button" tabindex="0"><span>Preço</span><strong id="estqPreco"></strong></div>
       <div class="estq-campo" id="estqCampoQtd" role="button" tabindex="0"><span>Quantidade</span><strong id="estqQtd"></strong></div>
     </div>
     <div class="estq-tipo"><span>Tipo de mercadoria</span><div class="tipos" id="estqTipos"></div></div>
-    <p class="estq-dica">Toque no preço ou na quantidade para mudar</p>
+    <p class="estq-dica">Toque no nome, no preço ou na quantidade para mudar</p>
     <button class="estq-remover" id="estqRemover">Remover do estoque</button>
   </div>
 </div>
@@ -2183,6 +2190,7 @@
     $("estqImg").classList.toggle("hidden", !p.foto);
     if (p.foto) { urlProduto = URL.createObjectURL(p.foto); $("estqImg").src = urlProduto; }
     $("estqNome").textContent = p.nome;
+    $("estqTrocarFoto").textContent = p.foto ? "📷 Trocar foto" : "📷 Colocar foto";
     montarTipos($("estqTipos"), tipoDo(p), async t => { p.tipo = t; await estoque.salvar(p); toast("Salvo ✅"); });
     preencherCampos();
     abrirPop($("estqPopup"), el);
@@ -2207,6 +2215,45 @@
     inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } else if (e.key === "Escape") { e.preventDefault(); terminar(false); } });
     inp.addEventListener("blur", () => terminar(true));
   }
+  // Nome: vira uma caixa de texto; não deixa repetir o nome de outro produto
+  function editarNome() {
+    const h = $("estqNome"), p = produtoAberto;
+    if (!p || h.hidden) return;
+    const inp = document.createElement("input"); inp.className = "estq-nome-inp"; inp.value = p.nome; inp.maxLength = 80;
+    h.hidden = true; h.after(inp); inp.focus(); inp.select();
+    let feito = false;
+    const terminar = async salvar => {
+      if (feito) return; feito = true;
+      const novo = inp.value.trim().replace(/\s+/g, " ");
+      if (salvar && novo && novo !== p.nome) {
+        const outro = await produtoComNome(novo);
+        if (outro && outro.id !== p.id) toast(`Já existe "${outro.nome}" no estoque. Escolha outro nome.`);
+        else {
+          const antes = p.nome; p.nome = novo; await estoque.salvar(p);
+          toast(`Nome mudado ✅ (era "${antes}")`); window.mostrarEstoque();
+        }
+      } else if (salvar && !novo) toast("O nome não pode ficar vazio.");
+      inp.remove(); h.hidden = false; h.textContent = p.nome;
+    };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } else if (e.key === "Escape") { e.preventDefault(); terminar(false); } });
+    inp.addEventListener("blur", () => terminar(true));
+  }
+  $("estqNome").addEventListener("click", editarNome);
+  $("estqNome").addEventListener("keydown", e => { if (e.key === "Enter") editarNome(); });
+  // Foto: a mesma câmera do "Adicionar produto" (ou a galeria)
+  async function trocarFotoProduto(arq) {
+    const p = produtoAberto; if (!p) return;
+    try {
+      const f = await prepararFoto(arq);
+      p.foto = f.guardar; await estoque.salvar(p);
+      if (urlProduto) URL.revokeObjectURL(urlProduto);
+      urlProduto = URL.createObjectURL(p.foto); $("estqImg").src = urlProduto; $("estqImg").classList.remove("hidden");
+      $("estqTrocarFoto").textContent = "📷 Trocar foto";
+      toast("Foto trocada ✅"); window.mostrarEstoque();
+    } catch { toast("Não consegui abrir essa foto. Tenta outra."); }
+  }
+  $("estqTrocarFoto").onclick = () => camera.abrir({ foto: trocarFotoProduto, galeria: () => $("estqFotoArq").click() });
+  $("estqFotoArq").addEventListener("change", e => { const arq = e.target.files[0]; e.target.value = ""; if (arq) trocarFotoProduto(arq); });
   $("estqCampoPreco").addEventListener("click", () => editarCampo($("estqCampoPreco"), "preco"));
   $("estqCampoQtd").addEventListener("click", () => editarCampo($("estqCampoQtd"), "qtd"));
   $("estqRemover").onclick = async () => {
@@ -3343,6 +3390,38 @@
   }
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); eventoInstalar = e; if (!location.hash) window.atualizarAvisos(); if (location.hash === "#perfil") window.mostrarPerfil(); });
   addEventListener("appinstalled", () => { eventoInstalar = null; toast("App instalado ✅"); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); });
+  // Anúncio enviado há 5 dias ou mais de um produto que ainda tem no estoque (o mais recente de cada produto)
+  const DIAS_REPOSTAR = 5;
+  const dispensas = () => { try { return JSON.parse(guardar.ler("repostar_dispensa") || "{}"); } catch { return {}; } };
+  function dispensarRepostar(a) {
+    const d = dispensas(); d[a.id + "|" + a.data] = Date.now();
+    const ks = Object.keys(d); if (ks.length > 200) ks.slice(0, ks.length - 200).forEach(k => delete d[k]);
+    guardar.salvar("repostar_dispensa", JSON.stringify(d));
+  }
+  async function paraRepostar(prods) {
+    const comUnidade = prods.filter(p => p.nome && (p.qtd || 0) > 0).map(p => ({ p, n: nomeComparavel(p.nome) })).sort((x, y) => y.n.length - x.n.length);
+    if (!comUnidade.length) return null;
+    const hist = await historico.todos(); // do mais novo para o mais antigo
+    const visto = new Set(), d = dispensas(), candidatos = [];
+    for (const a of hist) {
+      const t = " " + nomeComparavel(a.texto) + " ";
+      const achou = comUnidade.find(x => x.n && t.includes(" " + x.n + " "));
+      if (!achou || visto.has(achou.p.id)) continue;
+      visto.add(achou.p.id); // só conta o anúncio mais recente desse produto
+      const dias = Math.floor((Date.now() - a.data) / 864e5);
+      if (dias >= DIAS_REPOSTAR && !d[a.id + "|" + a.data]) candidatos.push({ a, p: achou.p, dias });
+    }
+    // primeiro o que tem mais unidades paradas; empate: o anúncio mais antigo
+    candidatos.sort((x, y) => (y.p.qtd - x.p.qtd) || (y.dias - x.dias));
+    return candidatos[0] || null;
+  }
+  // Abre o Histórico já com o anúncio aberto, pronto para enviar de novo
+  async function abrirAnuncioDoHistorico(a) {
+    history.pushState("app", "", "#historico");
+    dispatchEvent(new PopStateEvent("popstate", { state: "app" }));
+    for (let i = 0; i < 20 && !$("histLista").querySelector(".hist-q"); i++) await new Promise(r => setTimeout(r, 50));
+    abrirPopup(a, null);
+  }
   window.atualizarAvisos = async () => {
     const caixa = $("avisosInicio");
     const [prods, fiados] = await Promise.all([estoque.todos(), loja.fiado.todos()]);
@@ -3356,12 +3435,21 @@
     const ult = Number(guardar.ler("ultimaCopia") || 0), dias = ult ? Math.floor((Date.now() - ult) / 864e5) : null;
     if (prods.length && (!ult || dias >= 7)) avisos.push({ cls: "", ic: "💾", t: ult ? `Faz ${dias} dias que você não salva uma cópia` : "Salve uma cópia dos seus dados", s: "Guarde o estoque e as vendas no seu WhatsApp para não perder nada.", ir: "perfil" });
     if (eventoInstalar && !instalado()) avisos.push({ cls: "", ic: "📲", t: "Instale o app na tela inicial", s: "Fica com ícone próprio e abre mais rápido.", acao: instalarApp });
+    const rep = await paraRepostar(prods).catch(() => null);
+    if (rep) avisos.push({ cls: "repostar", ic: "📣", t: "Que tal postar de novo?",
+      s: `${rep.p.nome}: você anunciou há ${rep.dias} dias e ainda tem ${textoQtd(rep.p.qtd)}.`,
+      acao: () => abrirAnuncioDoHistorico(rep.a), fechar: () => { dispensarRepostar(rep.a); window.atualizarAvisos(); } });
     caixa.textContent = "";
     avisos.forEach(a => {
       const b = document.createElement("button"); b.className = "aviso-i " + a.cls;
       if (a.ir) b.dataset.ir = a.ir; else b.onclick = a.acao;
       b.innerHTML = '<span class="ic"></span><div><strong></strong><span></span></div>';
       b.querySelector(".ic").textContent = a.ic; b.querySelector("strong").textContent = a.t; b.querySelector("div span").textContent = a.s;
+      if (a.fechar) {
+        const x = document.createElement("i"); x.className = "x"; x.textContent = "Agora não"; x.setAttribute("role", "button");
+        x.onclick = e => { e.stopPropagation(); e.preventDefault(); a.fechar(); };
+        b.append(x);
+      }
       caixa.append(b);
     });
   };
