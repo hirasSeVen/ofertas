@@ -1926,8 +1926,11 @@
     $("conversa").append(pensando);
     rolarFim();
 
+    // tempo limite: se o Worker ou a IA travarem, a tela não fica em "Pensando…" para sempre
+    const parar = new AbortController(), relogio = setTimeout(() => parar.abort(), 90000);
     try {
       const r = await fetch(IA_URL, {
+        signal: parar.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), kits: kits.todos().slice(0, 30).map(k => ({ nome: k.nome, preco: k.preco, itens: k.itens.map(i => `${i.qtd} ${i.produto}`).join(" + ") })), ...(await dadosParaIA().catch(() => ({}))) })
@@ -1950,8 +1953,9 @@
       if (ult) ult.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) {
       desfazer(msg);
-      toast(e.message === "Failed to fetch" ? "Sem internet. Tenta de novo." : e.message);
+      toast(e.name === "AbortError" ? "A resposta demorou demais. Tenta de novo." : e.message === "Failed to fetch" ? "Sem internet. Tenta de novo." : e.message);
     } finally {
+      clearTimeout(relogio);
       ocupado = false; $("enviar").disabled = false;
     }
   }
@@ -2796,23 +2800,24 @@
   async function imagemNovidades(lista) {
     const R = await carregarRecursos().catch(() => ({ img: {} }));
     const itens = lista.slice(0, 6), n = itens.length;
-    const W = 1080, H = 1350, M = 48, GAP = 30, TOPO = 300, BASE = 110;
-    const cols = n === 1 ? 1 : 2, linhas = Math.ceil(n / cols);
+    // quadrada: o WhatsApp corta na conversa a imagem mais alta que um quadrado
+    const W = 1080, H = 1080, M = 44, GAP = 26, TOPO = 232, BASE = 84;
+    const cols = n <= 2 ? n : n <= 4 ? 2 : 3, linhas = Math.ceil(n / cols);
     const cw = (W - 2 * M - GAP * (cols - 1)) / cols, ch = (H - TOPO - BASE - GAP * (linhas - 1)) / linhas;
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
-    if (logo) { const lh = 150, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
-    g.textAlign = "right"; g.fillStyle = "#7b3fa0"; g.font = "92px Anton, Impact, sans-serif"; g.fillText("CHEGOU", W - M, 120);
-    g.fillStyle = "#3b2418"; g.fillText("NOVIDADE!", W - M, 220);
-    g.fillStyle = "#c2410c"; g.fillRect(M, TOPO - 40, W - 2 * M, 5);
+    if (logo) { const lh = 132, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 34, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#7b3fa0"; g.font = "80px Anton, Impact, sans-serif"; g.fillText("CHEGOU", W - M, 104);
+    g.fillStyle = "#3b2418"; g.fillText("NOVIDADE!", W - M, 190);
+    g.fillStyle = "#c2410c"; g.fillRect(M, TOPO - 26, W - 2 * M, 5);
     for (let i = 0; i < n; i++) {
       const p = itens[i];
-      // a última fica centralizada quando sobra sozinha na linha
-      const sozinha = cols === 2 && i === n - 1 && n % 2 === 1;
-      const x = sozinha ? (W - cw) / 2 : M + (i % cols) * (cw + GAP), y = TOPO + Math.floor(i / cols) * (ch + GAP);
-      const texto = n <= 2 ? 132 : 120, fh = ch - texto;
+      // a última linha incompleta fica centralizada
+      const linha = Math.floor(i / cols), naLinha = Math.min(cols, n - linha * cols), sobra = (cols - naLinha) * (cw + GAP) / 2;
+      const x = M + sobra + (i % cols) * (cw + GAP), y = TOPO + linha * (ch + GAP);
+      const texto = cols === 3 ? 104 : n <= 2 ? 132 : 116, fh = ch - texto;
       g.save(); g.shadowColor = "rgba(60,30,10,.12)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
       g.fillStyle = "#fff"; caixaArredondada(g, x, y, cw, ch, 26); g.fill(); g.restore();
       g.save(); caixaArredondada(g, x, y, cw, ch, 26); g.clip(); g.beginPath(); g.rect(x, y, cw, fh); g.clip();
@@ -2825,7 +2830,7 @@
         if (im.close) im.close();
       }
       g.restore();
-      const tam = n <= 2 ? 36 : 30;
+      const tam = cols === 3 ? 26 : n <= 2 ? 36 : 30;
       g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = `700 ${tam}px system-ui, sans-serif`;
       let nome = p.nome; while (nome.length > 1 && g.measureText(nome).width > cw - 40) nome = nome.slice(0, -1);
       if (nome !== p.nome) nome = nome.trimEnd() + "…";
@@ -2835,7 +2840,7 @@
       g.fillText(preco ? reais(preco) : "Consulte", x + 20, y + ch - 22);
     }
     g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 32px system-ui, sans-serif";
-    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 50);
+    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 32);
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     const legenda = `✨ *Chegou novidade na ${LOJA}!*\n\n` + itens.map(p => `• ${p.nome}${numero(p.preco) ? ` por *${reais(numero(p.preco))}*` : ""}`).join("\n") + "\n\nPeça pelo WhatsApp!";
     return { arquivo: new File([blob], "Novidades.jpg", { type: "image/jpeg" }), url: URL.createObjectURL(blob), legenda, qtd: n, total: lista.length };
@@ -2931,6 +2936,29 @@
   $("catEnviar").addEventListener("click", () => { if (catAtual) enviarCatalogo(catAtual.arquivo); });
 
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
+  // Gravações de estoque e vendas uma de cada vez: duas vendas do mesmo produto não se sobrescrevem
+  let filaGravar = Promise.resolve();
+  function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); return r; }
+  const produtoAtual = async id => (await estoque.todos()).find(x => x.id === id);
+  // Venda de um produto: baixa o estoque e registra a venda; se o registro falhar, devolve o estoque
+  function registrarVenda(p, qtd, dados) {
+    return emFila(async () => {
+      const atual = (await produtoAtual(p.id)) || p, antes = atual.qtd || 0;
+      atual.qtd = Math.max(0, antes - qtd);
+      await estoque.salvar(atual);
+      let reg;
+      try { reg = await loja.vendas.salvar({ produto: atual.nome, produtoId: atual.id, tipo: tipoDo(atual), qtd, ...dados, data: Date.now() }); }
+      catch (e) { atual.qtd = antes; await estoque.salvar(atual).catch(() => {}); throw e; }
+      Object.assign(p, atual);
+      const desfazer = () => emFila(async () => {
+        await loja.vendas.apagar(reg.id);
+        const agora = (await produtoAtual(p.id)) || p;
+        agora.qtd = (agora.qtd || 0) + (antes - atual.qtd); await estoque.salvar(agora); Object.assign(p, agora);
+      });
+      return { antes, depois: atual.qtd, desfazer };
+    });
+  }
+
   function cartaoVenda(v, textoDela, nova, idMsg, idx) {
     if (v.kit) return cartaoVendaKit(v, textoDela, nova, idMsg, idx);
     const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
@@ -2958,10 +2986,7 @@
 
       const unit = precoDaVenda(v, p, qtd), totalVenda = Math.round(unit * qtd * 100) / 100;
       const baixar = async () => {
-        const antes = p.qtd;
-        p.qtd = Math.max(0, p.qtd - qtd);
-        await estoque.salvar(p);
-        const reg = await loja.vendas.salvar({ produto: p.nome, produtoId: p.id, tipo: tipoDo(p), qtd, preco: unit, total: totalVenda, data: Date.now(), msg: idMsg || null });
+        const r = await registrarVenda(p, qtd, { preco: unit, total: totalVenda, msg: idMsg || null }), antes = r.antes;
         decisaoEstq.set(chave, "sim");
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
         escrever("✅ Venda anotada", `${antes} → ${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}${p.qtd === 0 ? " (acabou)" : ""} · ${reais(totalVenda)}`, p.nome);
@@ -2969,9 +2994,9 @@
         const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
         desf.onclick = async () => {
           desf.disabled = true;
-          try { p.qtd = antes; await estoque.salvar(p); await loja.vendas.apagar(reg.id); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          try { await r.desfazer(); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
           decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito");
-          escrever("↩️ Desfeito: o estoque ficou como estava", `${antes} ${antes === 1 ? "unidade" : "unidades"}`, p.nome);
+          escrever("↩️ Desfeito: o estoque ficou como estava", `${p.qtd} ${p.qtd === 1 ? "unidade" : "unidades"}`, p.nome);
         };
         acoes.append(desf); card.append(acoes);
       };
@@ -3285,12 +3310,15 @@
         };
         acoes.append(desf); card.append(acoes);
       };
-      const valorDela = !numero(pg.valor) || numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011);
+      // sem valor na linha, só anota sozinho se ela mesma disse que pagou tudo; senão confirma (o Sonnet pode ter esquecido o valor)
+      const disseTudo = /\b(tudo|tudinho|toda|total|quit\w*|o que devia|o que deve|zerou)\b/i.test(String(textoDela || ""));
+      const valorDela = numero(pg.valor) ? numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011) : disseTudo;
       if (nova && valorDela && valor <= deve + 0.009) { try { await fazer(); toast("Pagamento anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
       card.classList.add("problema");
       escrever("💰 Anotar pagamento?", `${reais(valor)} · deve ${reais(deve)}`, nome);
       const a = document.createElement("div"); a.className = "alerta-e";
-      a.textContent = valor > deve + 0.009 ? `⚠️ Ela só deve ${reais(deve)}. Vou anotar ${reais(deve)}.` : `⚠️ Confira o valor: ${reais(valor)}.`;
+      a.textContent = valor > deve + 0.009 ? `⚠️ Ela só deve ${reais(deve)}. Vou anotar ${reais(deve)}.`
+        : !numero(pg.valor) ? `⚠️ Ela pagou tudo (${reais(deve)})? Se foi só uma parte, toque em Agora não e diga o valor aqui no chat.` : `⚠️ Confira o valor: ${reais(valor)}.`;
       card.append(a);
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar pagamento";
@@ -3432,27 +3460,28 @@
   }
   async function imagemKit(k, res) {
     const R = await carregarRecursos().catch(() => ({ img: {} }));
-    const W = 1080, H = 1350, M = 48;
+    // quadrada: o WhatsApp corta na conversa a imagem mais alta que um quadrado
+    const W = 1080, H = 1080, M = 44, YP = H - 214;
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
-    if (logo) { const lh = 150, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
-    g.textAlign = "right"; g.fillStyle = "#1f7a5a"; g.font = "130px Anton, Impact, sans-serif"; g.fillText("KIT", W - M, 170);
-    g.textAlign = "center"; g.fillStyle = "#3b2418"; g.font = "800 54px system-ui, sans-serif";
+    if (logo) { const lh = 122, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 30, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#1f7a5a"; g.font = "112px Anton, Impact, sans-serif"; g.fillText("KIT", W - M, 142);
+    g.textAlign = "center"; g.fillStyle = "#3b2418"; g.font = "800 48px system-ui, sans-serif";
     const tit = quebrarLinhas(g, k.nome, W - 2 * M, 2) || [k.nome.slice(0, 30) + "…"];
-    tit.forEach((t, i) => g.fillText(t, W / 2, 275 + i * 62));
+    tit.forEach((t, i) => g.fillText(t, W / 2, 222 + i * 54));
+    // fotos numa linha só, centralizadas no espaço entre o título e o preço
     const itens = res.itens.slice(0, 4), n = itens.length;
-    const grade = n === 4, cols = grade ? 2 : n, GAP = 70;
-    const lado = grade ? 300 : n === 3 ? 270 : n === 2 ? 430 : 520;
-    // fotos centralizadas no espaço entre o título e o preço
-    const topoLivre = 275 + tit.length * 62 - 20, fimLivre = H - 250 - 20;
-    const alturaBloco = grade ? 2 * lado + 110 + 80 : lado + 80;
+    const cols = n, GAP = n === 4 ? 48 : 70;
+    const topoLivre = 222 + tit.length * 54 - 14, fimLivre = YP - 16;
+    const lado = Math.min(n === 4 ? 210 : n === 3 ? 270 : n === 2 ? 400 : 480, fimLivre - topoLivre - 84);
+    const alturaBloco = lado + 84;
     const yFotos = topoLivre + Math.max(0, (fimLivre - topoLivre - alturaBloco) / 2);
     const largura = cols * lado + (cols - 1) * GAP, x0 = (W - largura) / 2;
     for (let i = 0; i < n; i++) {
-      const it = itens[i], col = grade ? i % 2 : i, lin = grade ? Math.floor(i / 2) : 0;
-      const x = x0 + col * (lado + GAP), y = yFotos + lin * (lado + 110);
+      const it = itens[i], col = i;
+      const x = x0 + col * (lado + GAP), y = yFotos;
       g.save(); g.shadowColor = "rgba(60,30,10,.14)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
       g.fillStyle = "#fff"; caixaArredondada(g, x, y, lado, lado, 30); g.fill(); g.restore();
       g.save(); caixaArredondada(g, x, y, lado, lado, 30); g.clip(); g.fillStyle = "#efe7de"; g.fillRect(x, y, lado, lado);
@@ -3461,50 +3490,60 @@
       if (im) { const e = Math.max(lado / im.width, lado / im.height), w = im.width * e, h = im.height * e; g.drawImage(im, x + (lado - w) / 2, y + (lado - h) / 2, w, h); if (im.close) im.close(); }
       g.restore();
       if (it.qtd > 1) {
-        g.fillStyle = "#1f7a5a"; g.beginPath(); g.arc(x + lado - 34, y + 34, 34, 0, Math.PI * 2); g.fill();
-        g.fillStyle = "#fff"; g.font = "800 34px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(it.qtd + "x", x + lado - 34, y + 46);
+        g.fillStyle = "#1f7a5a"; g.beginPath(); g.arc(x + lado - 32, y + 32, 32, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#fff"; g.font = "800 32px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(it.qtd + "x", x + lado - 32, y + 43);
       }
-      g.fillStyle = "#3b2418"; g.textAlign = "center"; g.font = `700 ${n >= 3 ? 26 : 30}px system-ui, sans-serif`;
-      const nl = quebrarLinhas(g, it.produto, lado + GAP - 20, 2) || [it.produto.slice(0, 22) + "…"];
-      nl.forEach((t, k2) => g.fillText(t, x + lado / 2, y + lado + 40 + k2 * 34));
+      g.fillStyle = "#3b2418"; g.textAlign = "center"; g.font = `700 ${n >= 3 ? 24 : 30}px system-ui, sans-serif`;
+      const nl = quebrarLinhas(g, it.produto, lado + GAP - 16, 2) || [it.produto.slice(0, 22) + "…"];
+      nl.forEach((t, k2) => g.fillText(t, x + lado / 2, y + lado + 38 + k2 * 32));
       // "+" entre as fotos
-      const proxNaLinha = grade ? col === 0 : i < n - 1;
-      if (proxNaLinha) { g.fillStyle = "#c2410c"; g.font = "800 70px system-ui, sans-serif"; g.fillText("+", x + lado + GAP / 2, y + lado / 2 + 24); }
+      if (i < n - 1) { g.fillStyle = "#c2410c"; g.font = `800 ${n === 4 ? 56 : 70}px system-ui, sans-serif`; g.fillText("+", x + lado + GAP / 2, y + lado / 2 + 22); }
     }
     // preço
-    const yp = H - 250, soma = res.soma, preco = k.preco;
-    g.fillStyle = "#fff"; caixaArredondada(g, M, yp, W - 2 * M, 170, 30); g.fill();
+    const yp = YP, soma = res.soma, preco = k.preco;
+    g.fillStyle = "#fff"; caixaArredondada(g, M, yp, W - 2 * M, 150, 30); g.fill();
     if (soma > preco + 0.009) {
       g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 38px system-ui, sans-serif";
-      const de = "De " + reais(soma); g.fillText(de, M + 40, yp + 70);
-      const wde = g.measureText(de).width; g.fillStyle = "#b4232a"; g.fillRect(M + 40 + g.measureText("De ").width - 4, yp + 56, wde - g.measureText("De ").width + 8, 4);
-      g.fillStyle = "#2e7d4f"; g.font = "700 30px system-ui, sans-serif"; g.fillText("Economize " + reais(centavos(soma - preco)), M + 40, yp + 128);
-    } else { g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 40px system-ui, sans-serif"; g.fillText("Kit por", M + 40, yp + 100); }
-    g.textAlign = "right"; g.fillStyle = "#c2410c"; g.font = 'italic 900 92px MontBlack, "Arial Black", sans-serif';
-    g.fillText(reais(preco), W - M - 40, yp + 120);
-    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 32px system-ui, sans-serif";
-    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 40);
+      const de = "De " + reais(soma); g.fillText(de, M + 40, yp + 62);
+      const wde = g.measureText(de).width; g.fillStyle = "#b4232a"; g.fillRect(M + 40 + g.measureText("De ").width - 4, yp + 48, wde - g.measureText("De ").width + 8, 4);
+      g.fillStyle = "#2e7d4f"; g.font = "700 30px system-ui, sans-serif"; g.fillText("Economize " + reais(centavos(soma - preco)), M + 40, yp + 116);
+    } else { g.textAlign = "left"; g.fillStyle = "#8a6a55"; g.font = "600 40px system-ui, sans-serif"; g.fillText("Kit por", M + 40, yp + 90); }
+    g.textAlign = "right"; g.fillStyle = "#c2410c"; g.font = 'italic 900 88px MontBlack, "Arial Black", sans-serif';
+    g.fillText(reais(preco), W - M - 40, yp + 108);
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif";
+    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 24);
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `${k.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), texto: textoDoKit(k, soma), guardar: blob };
   }
   // Vende n kits: tira cada produto e guarda uma venda por produto, dividindo o valor do kit pelo preço de cada um
-  async function venderKit(k, n, totalDito, msg) {
+  function venderKit(k, n, totalDito, msg) { return emFila(() => venderKit0(k, n, totalDito, msg)); }
+  async function venderKit0(k, n, totalDito, msg) {
     const prods = await estoque.todos(), res = resolverKit(k, prods);
     if (res.faltando.length) throw new Error("falta " + res.faltando.join(", "));
     const total = centavos(totalDito || k.preco * n), base = res.itens.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0) || res.itens.length;
-    const antes = res.itens.map(i => ({ p: i.p, qtd: i.p.qtd })), regs = [];
-    let usado = 0;
-    for (let x = 0; x < res.itens.length; x++) {
-      const i = res.itens[x], q = i.qtd * n;
-      const parte = x === res.itens.length - 1 ? centavos(total - usado) : centavos(total * ((numero(i.p.preco) || 1) * i.qtd) / base);
-      usado = centavos(usado + parte);
-      i.p.qtd = Math.max(0, (i.p.qtd || 0) - q); await estoque.salvar(i.p);
-      regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome }));
-    }
-    const desfazer = async () => {
-      for (const a of antes) { a.p.qtd = a.qtd; await estoque.salvar(a.p); }
+    const tirado = [], regs = []; // o que já foi feito, para desfazer
+    const voltar = () => emFila(async () => {
       for (const r of regs) await loja.vendas.apagar(r.id);
-    };
+      for (const t of tirado) { const a = (await produtoAtual(t.p.id)) || t.p; a.qtd = (a.qtd || 0) + t.q; await estoque.salvar(a); t.p.qtd = a.qtd; }
+    });
+    let usado = 0;
+    try {
+      for (let x = 0; x < res.itens.length; x++) {
+        const i = res.itens[x], q = i.qtd * n;
+        const parte = x === res.itens.length - 1 ? centavos(total - usado) : centavos(total * ((numero(i.p.preco) || 1) * i.qtd) / base);
+        usado = centavos(usado + parte);
+        const antes = i.p.qtd || 0;
+        i.p.qtd = Math.max(0, antes - q); await estoque.salvar(i.p);
+        tirado.push({ p: i.p, q: antes - i.p.qtd });
+        regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome }));
+      }
+    } catch (e) {
+      // falhou no meio: devolve o que já tinha saído do estoque e apaga as vendas já gravadas
+      for (const r of regs) await loja.vendas.apagar(r.id).catch(() => {});
+      for (const t of tirado) { t.p.qtd = (t.p.qtd || 0) + t.q; await estoque.salvar(t.p).catch(() => {}); }
+      throw e;
+    }
+    const desfazer = voltar;
     return { total, desfazer, linhas: res.itens.map(i => `${i.p.nome}: ${i.p.qtd}`) };
   }
   // Pelo chat: "VENDA: kit=...; quantidade=..."
