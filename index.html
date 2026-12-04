@@ -467,17 +467,20 @@
   // ---------- câmera inteligente: orienta e tira a foto sozinha quando o produto está bem enquadrado ----------
   const camera = (() => {
     let stream = null, rodando = false, ultimoCinza = null, picoNitidez = 0;
+    let destino = null; // {foto(arquivo), galeria()} quando a foto não é para o chat
     const video = $("camVideo"), dica = $("camDica"), caixa = $("camera");
     const N = 512; // tamanho da análise (menor que isso a IA não enxerga bem); a foto final sai na resolução da câmera
 
     function mostrarDica(t, estado) { dica.textContent = t; caixa.dataset.estado = estado || ""; }
 
-    async function abrir() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("foto").click(); return; }
+    const galeria = () => destino ? destino.galeria() : $("foto").click();
+    async function abrir(para) {
+      destino = para && para.foto ? para : null;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { galeria(); return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-      } catch { $("foto").click(); return; } // sem permissão: usa a câmera/galeria normal do celular
+      } catch { galeria(); return; } // sem permissão: usa a câmera/galeria normal do celular
       video.srcObject = stream;
       caixa.classList.remove("hidden");
       await video.play().catch(() => {});
@@ -503,6 +506,7 @@
       caixa.classList.add("flash");
       const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
       fechar(); caixa.classList.remove("flash");
+      if (destino) { destino.foto(new File([blob], "foto.jpg", { type: "image/jpeg" })); toast("📸 Foto tirada!"); return; }
       try { fotoAtual = await prepararFoto(new File([blob], "foto.jpg", { type: "image/jpeg" })); }
       catch { toast("Não consegui usar essa foto. Tenta de novo."); return; }
       $("fotoMini").src = fotoAtual.url;
@@ -633,10 +637,10 @@
       }
     }
 
-    $("abrirCamera").addEventListener("click", abrir);
+    $("abrirCamera").addEventListener("click", () => abrir());
     $("camFechar").addEventListener("click", fechar);
     $("camTirar").addEventListener("click", tirar);
-    $("camGaleria").addEventListener("click", () => { fechar(); $("foto").click(); });
+    $("camGaleria").addEventListener("click", () => { fechar(); galeria(); });
     return { abrir, fechar };
   })();
 
@@ -1971,16 +1975,18 @@
     $("novoNome").value = ""; $("novoPreco").value = ""; $("novoQtd").value = ""; resumoNovo();
     abrirPop($("estqNovo"), el);
   }
-  $("novoFoto").onclick = () => $("novoFotoArq").click();
-  $("novoFotoArq").addEventListener("change", async e => {
+  $("novoFoto").onclick = () => camera.abrir({ foto: usarFotoNova, galeria: () => $("novoFotoArq").click() });
+  $("novoFotoArq").addEventListener("change", e => {
     const arq = e.target.files[0]; e.target.value = "";
-    if (!arq) return;
+    if (arq) usarFotoNova(arq);
+  });
+  async function usarFotoNova(arq) {
     try {
       const f = await prepararFoto(arq);
       novoFotoBlob = f.guardar;
       const bf = $("novoFoto"); bf.style.backgroundImage = `url("${f.url}")`; bf.classList.add("com-foto"); bf.textContent = "Trocar foto";
     } catch { toast("Não consegui abrir essa foto. Tenta outra."); }
-  });
+  }
   ["novoPreco", "novoQtd"].forEach(id => $(id).addEventListener("input", resumoNovo));
   $("novoSalvar").onclick = async () => {
     const nome = $("novoNome").value.trim().replace(/\s+/g, " ");
