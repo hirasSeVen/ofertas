@@ -70,6 +70,9 @@
   .pronto .row { margin-top: 8px; }
   .pronto button { padding: 10px; font-size: 15px; }
   #pergunta { min-height: 70px; }
+  #pinCampo { width: 100%; font: inherit; font-size: 22px; letter-spacing: 6px; text-align: center;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  #pinBox { border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -80,6 +83,12 @@
   </div>
 
   <div id="abaDuvidas" class="hidden">
+    <section id="pinBox" class="hidden">
+      <label class="step" for="pinCampo">🔒 Digite o PIN do assistente</label>
+      <input id="pinCampo" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <p class="hint" id="pinAviso">Só precisa fazer isso uma vez neste celular.</p>
+      <div class="row"><button class="btn-main" id="pinSalvar">Salvar PIN</button></div>
+    </section>
     <section>
       <label class="step" for="pergunta">💬 Pergunte o que quiser sobre suas vendas</label>
       <div class="chips" id="sugestoes">
@@ -344,19 +353,26 @@
   // ---------- IA (via Worker na Cloudflare) ----------
   const IA_URL = "https://ofertas-ia.epicaway.workers.dev/chat";
 
-  function pedirPin(forcar) {
-    let pin = guardar.ler("pin");
-    if (!pin || forcar) {
-      pin = (prompt(forcar ? "PIN incorreto. Digite o PIN de novo:" : "Digite o PIN do assistente (só na primeira vez):") || "").trim();
-      if (!pin) return null;
-      guardar.salvar("pin", pin);
-    }
-    return pin;
+  function mostrarPin(aviso) {
+    abrirAba("duvidas");
+    $("pinBox").classList.remove("hidden");
+    $("pinAviso").textContent = aviso || "Só precisa fazer isso uma vez neste celular.";
+    $("pinCampo").value = "";
+    $("pinCampo").focus();
   }
+  $("pinSalvar").addEventListener("click", () => {
+    const v = $("pinCampo").value.trim();
+    if (!v) { $("pinCampo").focus(); return; }
+    guardar.salvar("pin", v);
+    $("pinBox").classList.add("hidden");
+    toast("PIN salvo ✅ Agora é só perguntar");
+    if (pendente) { const p = pendente; pendente = null; p(); }
+  });
+  let pendente = null; // ação que esperava o PIN
 
-  async function chamarIA(modo, mensagens, tentouPin) {
-    const pin = pedirPin(tentouPin);
-    if (!pin) throw new Error("Sem PIN, não dá para usar o assistente.");
+  async function chamarIA(modo, mensagens) {
+    const pin = guardar.ler("pin");
+    if (!pin) { mostrarPin(); throw new Error("Digite o PIN primeiro 🔒"); }
     let r;
     try {
       r = await fetch(IA_URL, {
@@ -366,7 +382,11 @@
       });
     } catch { throw new Error("Sem internet ou o assistente está fora do ar. Tenta de novo."); }
     const dados = await r.json().catch(() => ({}));
-    if (r.status === 401 && !tentouPin) return chamarIA(modo, mensagens, true);
+    if (r.status === 401) {
+      guardar.salvar("pin", "");
+      mostrarPin("PIN incorreto. Digite de novo.");
+      throw new Error("PIN incorreto 🔒");
+    }
     if (!r.ok) throw new Error(dados.erro || "Algo deu errado. Tenta de novo.");
     return dados.resposta;
   }
@@ -430,6 +450,7 @@
     } catch (e) {
       historico.pop();
       $("pergunta").value = texto;
+      if (!guardar.ler("pin")) pendente = () => perguntar(texto);
       toast(e.message);
     }
     desenharConversa();
@@ -456,7 +477,10 @@
       const resp = await chamarIA("oferta", [{ role: "user", content: pedido }]);
       $("saida").value = resp;
       toast("Pronto! Confira o texto ✨");
-    } catch (e) { toast(e.message); }
+    } catch (e) {
+      if (!guardar.ler("pin")) pendente = () => { abrirAba("oferta"); $("melhorarIA").click(); };
+      toast(e.message);
+    }
     b.disabled = false; b.textContent = rotulo;
   });
 
