@@ -253,6 +253,14 @@
     const t = String(texto || "").toLowerCase().replace(/\d+(?:[.,]\d+)?\s*(?:x\b|potes?|pe[çc]as?|pcs?|copos?|ta[çc]as?|x[íi]caras?|pratos?|unidades?|und?|itens?|jogos?|lugares?|toalhas?|len[çc]o[íi]s|fronhas?|cm|mm|ml|l\b|litros?|metros?|m\b|kg|g\b|gramas?|anos?|meses?)/g, " ");
     return (t.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) || []).map(numero).filter(Boolean);
   }
+  // Regra do preço atrativo (a mesma que o Sonnet segue): inteiro terminado em 0 ou 5 perde 10 centavos
+  // (50 -> 49,90; 1000 -> 999,90); terminado em 9, com centavos ou outro valor fica igual (999 fica 999)
+  function precoAtrativo(n) {
+    const centavos = Math.round(n * 100);
+    if (centavos % 100 !== 0) return n;
+    const inteiro = centavos / 100;
+    return inteiro % 5 === 0 && inteiro >= 5 ? (centavos - 10) / 100 : n;
+  }
   // Devolve o motivo para pedir confirmação, ou null se está tudo certo
   function conferirPreco(dados, textoDela) {
     if (!dados) return null;
@@ -261,7 +269,7 @@
     if (por) {
       const nums = numerosDela(textoDela);
       // o preço novo pode ser o dela ou até R$ 1 a menos (ex.: 50 -> 49,90), nunca mais que 10%
-      const bate = nums.some(n => n - por >= -0.005 && n - por <= Math.min(1, n * 0.1) + 0.005);
+      const bate = nums.some(n => Math.abs(por - n) < 0.005 || Math.abs(por - precoAtrativo(n)) < 0.005);
       if (!bate) return `O preço ficou ${r(por)}. Está certo?`;
       if (de && !nums.some(n => Math.abs(n - de) < 0.011)) return `O preço antigo ficou ${r(de)}. Está certo?`;
       if (de && de > por && 1 - por / de > 0.55) return `De ${r(de)} por ${r(por)} dá ${Math.round((1 - por / de) * 100)}% de desconto. É isso mesmo?`;
