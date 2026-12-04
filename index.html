@@ -2941,6 +2941,32 @@
   function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); return r; }
   const produtoAtual = async id => (await estoque.todos()).find(x => x.id === id);
   // Venda de um produto: baixa o estoque e registra a venda; se o registro falhar, devolve o estoque
+  // Venda fiada com valor diferente da soma ("fiz por 180"): as vendas da mesma mensagem ficam com o
+  // valor combinado, dividido na proporção do preço cheio de cada uma. O preço cheio fica guardado
+  // (totalCheio) para voltar se o fiado for desfeito. Roda dentro da fila de gravação.
+  async function ajustarVendasDoFiado(idMsg) {
+    if (!idMsg) return;
+    const [fiados, vendas] = await Promise.all([loja.fiado.todos(), loja.vendas.todos()]);
+    const f = fiados.find(x => x.msg === idMsg && x.origem === "compra");
+    const deles = vendas.filter(v => v.msg === idMsg);
+    if (!deles.length) return;
+    const cheio = v => numero(v.totalCheio) || numero(v.total) || 0;
+    const fator = f && f.cheio && Math.abs(f.valor - f.cheio) > 0.009 ? f.valor / f.cheio : 1;
+    const somaCheia = centavos(deles.reduce((s2, v) => s2 + cheio(v), 0));
+    const novos = deles.map(v => centavos(cheio(v) * fator));
+    // todas as vendas da compra já gravadas: acerta os centavos para fechar no valor combinado
+    if (fator !== 1 && Math.abs(somaCheia - f.cheio) < 0.011) {
+      const dif = centavos(f.valor - novos.reduce((a, b) => a + b, 0));
+      if (Math.abs(dif) > 0.0001) { const i = novos.indexOf(Math.max(...novos)); novos[i] = centavos(novos[i] + dif); }
+    }
+    for (let i = 0; i < deles.length; i++) {
+      const v = deles[i], total = novos[i];
+      if (fator === 1) { if (v.totalCheio == null) continue; v.total = v.totalCheio; delete v.totalCheio; }
+      else { if (v.totalCheio == null) v.totalCheio = v.total; v.total = total; }
+      v.preco = centavos(v.total / (v.qtd || 1));
+      await loja.vendas.salvar(v);
+    }
+  }
   function registrarVenda(p, qtd, dados) {
     return emFila(async () => {
       const atual = (await produtoAtual(p.id)) || p, antes = atual.qtd || 0;
@@ -2950,6 +2976,7 @@
       try { reg = await loja.vendas.salvar({ produto: atual.nome, produtoId: atual.id, tipo: tipoDo(atual), qtd, ...dados, data: Date.now() }); }
       catch (e) { atual.qtd = antes; await estoque.salvar(atual).catch(() => {}); throw e; }
       Object.assign(p, atual);
+      if (dados.msg) await ajustarVendasDoFiado(dados.msg).catch(() => {});
       const desfazer = () => emFila(async () => {
         await loja.vendas.apagar(reg.id);
         const agora = (await produtoAtual(p.id)) || p;
@@ -3121,16 +3148,20 @@
       const origem = vendas.length || levou ? "compra" : "anterior";
       const linha = v => `${reais(v)} · ${levou || "dívida anterior"}${vence ? " · paga dia " + dataCurta(vence) : ""}`;
       const anotar = async v => {
-        const reg = await loja.fiado.salvar({ cliente, valor: v, pago: 0, pagamentos: [], levou, itens, origem, vence, criado: Date.now(), quitado: false, msg: idMsg || null });
+        const reg = await loja.fiado.salvar({ cliente, valor: v, pago: 0, pagamentos: [], levou, itens, origem, vence, criado: Date.now(), quitado: false, msg: idMsg || null, ...(achouTodos && itens.length ? { cheio: centavos(soma) } : {}) });
+        if (idMsg) emFila(() => ajustarVendasDoFiado(idMsg)).catch(() => {});
         decisaoEstq.set(chave, "sim");
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
         const deve = centavos((await loja.fiado.todos()).filter(x => !x.quitado && nomeComparavel(x.cliente) === nomeComparavel(cliente)).reduce((s2, x) => s2 + faltaDo(x), 0));
-        escrever("📒 Fiado anotado", linha(v) + (deve > v + 0.009 ? ` · agora deve ${reais(deve)}` : ""));
+        const dif = achouTodos && itens.length ? centavos(v - soma) : 0;
+        const ajuste = Math.abs(dif) < 0.01 ? "" : dif < 0 ? ` · desconto de ${reais(-dif)} já tirado das vendas` : ` · acréscimo de ${reais(dif)} já somado às vendas`;
+        escrever("📒 Fiado anotado", linha(v) + ajuste + (deve > v + 0.009 ? ` · agora deve ${reais(deve)}` : ""));
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
         desf.onclick = async () => {
           desf.disabled = true;
           try { await loja.fiado.apagar(reg.id); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+          if (idMsg) emFila(() => ajustarVendasDoFiado(idMsg)).catch(() => {});
           decisaoEstq.set(chave, "nao"); limpar(); card.querySelectorAll(".notinha").forEach(x => x.remove()); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado não foi anotado");
         };
         acoes.append(desf); card.append(acoes);
@@ -3654,6 +3685,7 @@
       for (const t of tirado) { t.p.qtd = (t.p.qtd || 0) + t.q; await estoque.salvar(t.p).catch(() => {}); }
       throw e;
     }
+    if (msg) await ajustarVendasDoFiado(msg).catch(() => {});
     const desfazer = voltar;
     return { total, desfazer, linhas: res.itens.map(i => `${i.p.nome}: ${i.p.qtd}`) };
   }
