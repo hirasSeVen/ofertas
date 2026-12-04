@@ -1584,7 +1584,7 @@
     if (ocupado) return;
     const texto = $("texto").value.trim();
     if (!texto && !fotoAtual) { $("texto").focus(); return; }
-    if (!fotoAtual && PEDIDO_CATALOGO.test(texto)) { catalogoPeloApp(texto); return; }
+    if (!fotoAtual && PEDIDO_CATALOGO.test(texto) && !DUVIDA.test(texto)) { catalogoPeloApp(texto); return; }
     if (!guardar.ler("pin")) { pendente = enviar; mostrarPin(); return; }
 
     ocupado = true; $("enviar").disabled = true;
@@ -2179,6 +2179,8 @@
 
   // ---------- Catálogo: todo o estoque (foto, nome e preço; sem quantidade) num PDF para mandar no WhatsApp ----------
   const PEDIDO_CATALOGO = /\b(gera|gerar|gere|faz|fa[cç]a|fazer|monta|montar|monte|cria|criar|crie|manda|mandar|mande|envia|enviar|envie|quero|preciso|atualiza|atualizar|cad[eê])(?![a-zà-ú])[^.?!\n]*\bcat[aá]logo|^\s*(?:o\s+|meu\s+)?cat[aá]logo\s*[!.?]*\s*$/i;
+  // pergunta sobre o catálogo ("como faço pra mandar o catálogo?") vai para o Sonnet explicar, não gera
+  const DUVIDA = /(?<![a-zà-ú])(como|onde|aonde|por ?que|porque|d[aá] (?:pra|para)|consigo|posso|tem como|o que|qual|quais|quando|mud[aoe]r?|alter[aoe]r?|troc[aoe]r?|tir[aoe]r?|coloc[aoe]r?|pôr|aparece|apare[cç]a|funciona)(?![a-zà-ú])/i;
   function catalogoPeloApp(texto) {
     const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const resposta = "Aqui está o seu catálogo, com a foto, o nome e o preço de cada produto do estoque (sem as quantidades).\nCATALOGO: sim";
