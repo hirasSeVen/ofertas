@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Postar Oferta</title>
+<meta name="theme-color" content="#c2410c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ofertas">
+<style>
+  :root {
+    --bg: #faf7f2;
+    --card: #ffffff;
+    --ink: #1f1a14;
+    --muted: #6b6257;
+    --line: #e7e0d6;
+    --accent: #c2410c;
+    --accent-ink: #ffffff;
+    --wa: #128c4b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 22px; margin: 4px 0 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px; margin-bottom: 14px; }
+  label.step { display: block; font-weight: 700; margin-bottom: 8px; }
+  label.step span { display: inline-block; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--ink); color: #fff; text-align: center; line-height: 26px; font-size: 14px; margin-right: 6px; }
+  textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 10px; resize: vertical; background: #fff; color: var(--ink); }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 14px 16px;
+    width: 100%; cursor: pointer; }
+  button:active { transform: translateY(1px); }
+  .btn-main { background: var(--accent); color: var(--accent-ink); }
+  .btn-wa { background: var(--wa); color: #fff; font-size: 19px; padding: 16px; }
+  .btn-soft { background: #f1ece4; color: var(--ink); }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .photo { display: block; border: 2px dashed var(--line); border-radius: 12px; min-height: 150px;
+    text-align: center; color: var(--muted); cursor: pointer; overflow: hidden; position: relative; }
+  .photo .ph { padding: 46px 10px; }
+  .photo img { display: block; width: 100%; max-height: 360px; object-fit: contain; background: #f3efe8; }
+  .photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  #saida { min-height: 230px; font-size: 16px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink);
+    color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 15px; opacity: 0; pointer-events: none;
+    transition: opacity .2s; max-width: 90vw; text-align: center; }
+  .toast.on { opacity: 1; }
+  details summary { cursor: pointer; font-weight: 700; }
+  details textarea { margin-top: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🛍️ Postar oferta</h1>
+
+  <section>
+    <label class="step"><span>1</span>Foto do produto</label>
+    <label class="photo" id="fotoBox">
+      <div class="ph" id="fotoPh">📷 Toque para escolher a foto</div>
+      <img id="fotoPrev" class="hidden" alt="Foto escolhida">
+      <input type="file" id="foto" accept="image/*">
+    </label>
+  </section>
+
+  <section>
+    <label class="step" for="entrada"><span>2</span>Escreva do seu jeito</label>
+    <textarea id="entrada" rows="3" placeholder="ex: jogo de 6 xicaras de 120 reais por 50 reais"></textarea>
+    <p class="hint">Fale o produto, o preço antigo e o preço novo. Pode escrever simples.</p>
+    <div class="row"><button class="btn-main" id="gerar">✨ Gerar oferta</button></div>
+  </section>
+
+  <section id="resultado" class="hidden">
+    <label class="step" for="saida"><span>3</span>Confira e poste</label>
+    <textarea id="saida" rows="10"></textarea>
+    <p class="hint">Pode mexer no texto se quiser.</p>
+    <div class="row">
+      <button class="btn-soft" id="outroEstilo">🔄 Outro estilo</button>
+      <button class="btn-soft" id="copiar">📋 Copiar texto</button>
+    </div>
+    <div class="row"><button class="btn-wa" id="compartilhar">Enviar no WhatsApp</button></div>
+  </section>
+
+  <section>
+    <details>
+      <summary>⚙️ Final da mensagem (sempre igual)</summary>
+      <textarea id="rodape" rows="3"></textarea>
+      <p class="hint">Isso vai no fim de toda oferta. Fica salvo neste celular.</p>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const RODAPE_PADRAO = "📲 Chame no privado e garanta o seu!\n⚡ Estoque limitado!";
+  const rodapeEl = $("rodape");
+  const guardar = {
+    ler(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    salvar(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  rodapeEl.value = guardar.ler("rodape") ?? RODAPE_PADRAO;
+  rodapeEl.addEventListener("input", () => { guardar.salvar("rodape", rodapeEl.value); if (ultimo) montar(); });
+
+  // ---------- foto ----------
+  let fotoFile = null;
+  $("foto").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    fotoFile = f;
+    const img = $("fotoPrev");
+    img.src = URL.createObjectURL(f);
+    img.classList.remove("hidden");
+    $("fotoPh").classList.add("hidden");
+  });
+
+  // ---------- correções de escrita ----------
+  const CORRECOES = {
+    "chicara": "xícara", "chicaras": "xícaras", "xicara": "xícara", "xicaras": "xícaras",
+    "chícara": "xícara", "chícaras": "xícaras", "xícra": "xícara", "xicra": "xícara",
+    "pires": "pires", "panela": "panela", "conjuto": "conjunto", "cojunto": "conjunto",
+    "concha": "concha", "garrafa": "garrafa", "termica": "térmica", "termico": "térmico",
+    "ceramica": "cerâmica", "porcelana": "porcelana", "vidru": "vidro", "inox": "inox",
+    "antiaderente": "antiaderente", "anti-aderente": "antiaderente", "tabua": "tábua",
+    "faquero": "faqueiro", "faqueiro": "faqueiro", "talher": "talher", "talheres": "talheres",
+    "tapete": "tapete", "toalha": "toalha", "lencol": "lençol", "lencois": "lençóis",
+    "edredom": "edredom", "edredon": "edredom", "colcha": "colcha", "travesseiro": "travesseiro",
+    "cortina": "cortina", "almofada": "almofada", "relogio": "relógio", "oculos": "óculos",
+    "perfume": "perfume", "kit": "kit", "pecas": "peças", "peca": "peça", "unidade": "unidade",
+    "tamanho": "tamanho", "unico": "único", "promocao": "promoção", "oferta": "oferta",
+    "jogo": "jogo", "jogos": "jogos", "pote": "pote", "potes": "potes", "hermetico": "hermético",
+    "hermeticos": "herméticos", "plastico": "plástico", "eletrico": "elétrico", "eletrica": "elétrica",
+    "agua": "água", "cafe": "café", "cha": "chá", "acucar": "açúcar", "acucareiro": "açucareiro",
+    "bandeija": "bandeja", "bandeja": "bandeja", "frigideira": "frigideira", "frijideira": "frigideira",
+    "caçarola": "caçarola", "cacarola": "caçarola", "assadeira": "assadeira", "forma": "forma",
+    "liquidificador": "liquidificador", "liquidificado": "liquidificador", "sanduicheira": "sanduicheira",
+    "cuscuzeira": "cuscuzeira", "pipoqueira": "pipoqueira", "chaleira": "chaleira", "leiteira": "leiteira",
+    "organizador": "organizador", "porta-retrato": "porta-retrato", "calca": "calça", "calcas": "calças",
+    "camiseta": "camiseta", "blusa": "blusa", "sandalia": "sandália", "sandalias": "sandálias",
+    "tenis": "tênis", "bone": "boné", "maquiagem": "maquiagem", "maquiajem": "maquiagem",
+    "cozinha": "cozinha", "banheiro": "banheiro", "decoracao": "decoração", "infantil": "infantil",
+    "cor": "cor", "cores": "cores", "variadas": "variadas", "pecinhas": "pecinhas"
+  };
+  function corrigir(txt) {
+    return txt.replace(/[\p{L}-]+/gu, w => {
+      const c = CORRECOES[w.toLowerCase()];
+      if (!c) return w;
+      return w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase()
+        ? c[0].toUpperCase() + c.slice(1) : c;
+    });
+  }
+
+  // ---------- emoji pelo produto ----------
+  const EMOJIS = [
+    [/x[ií]cara|caf[eé]|ch[aá]\b|bule|chaleira|leiteira/i, "☕"],
+    [/panela|frigideira|ca[cç]arola|assadeira|forma\b|cuscuzeira/i, "🍳"],
+    [/copo|ta[cç]a|garrafa|squeeze/i, "🥤"],
+    [/prato|talher|faqueiro|jantar|travessa|bandeja/i, "🍽️"],
+    [/pote|organizador|marmita/i, "🫙"],
+    [/toalha|len[cç]o|edredom|colcha|travesseiro|almofada|cortina|tapete/i, "🛏️"],
+    [/perfume|maquiagem|batom|creme|hidratante/i, "💄"],
+    [/blusa|camis|vestido|cal[cç]a|saia|roupa|short/i, "👗"],
+    [/sand[aá]lia|t[eê]nis|sapat|chinelo|bota/i, "👟"],
+    [/bolsa|mochila|carteira/i, "👜"],
+    [/rel[oó]gio/i, "⌚"],
+    [/infantil|brinquedo|boneca|carrinho/i, "🧸"],
+    [/liquidificador|sanduicheira|pipoqueira|el[eé]tric|air ?fryer|batedeira/i, "🔌"],
+    [/vaso|flor|planta|decora/i, "🪴"]
+  ];
+  const emojiDe = p => (EMOJIS.find(([re]) => re.test(p)) || [null, "🛍️"])[1];
+
+  // ---------- leitura de preços ----------
+  const NUM = String.raw`(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)`;
+  const RS = String.raw`(?:r\$\s*)?`;
+  const MOEDA = String.raw`(?:\s*(?:reais|real|conto|contos|pila|r\$))?`;
+  const POR = String.raw`\s*(?:agora\s+(?:por\s+|s[oó]\s+)?|por|pra|p\/|para|→|->|=>|\/)\s*(?:apenas|s[oó]|somente)?\s*`;
+  const RE_DE_POR = new RegExp(String.raw`(?:\b(?:de|era|antes)\s+)?${RS}${NUM}${MOEDA}${POR}${RS}${NUM}${MOEDA}`, "i");
+  const RE_SO_POR = new RegExp(String.raw`(?:\b(?:por|apenas|s[oó]|somente)\s+|${"r\\$\\s*"})${NUM}${MOEDA}`, "i");
+
+  function paraNumero(s) {
+    if (/\.\d{3}/.test(s) && !/,/.test(s)) s = s.replace(/\./g, "");
+    else s = s.replace(/\./g, "").replace(",", ".");
+    if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
+    return parseFloat(s);
+  }
+  const reais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  function limparProduto(p) {
+    return p.replace(/[\s,.;:-]+$/,"").replace(/\s+(de|por|a|com|era)$/i,"").replace(/^[\s,.;:-]+/,"").trim();
+  }
+
+  function interpretar(texto) {
+    const t = corrigir(texto.trim().replace(/\s+/g, " "));
+    let produto = t, de = null, por = null, extra = "";
+    let m = t.match(RE_DE_POR);
+    if (m) {
+      const a = paraNumero(m[1]), b = paraNumero(m[2]);
+      if (a > b) { de = a; por = b; } else { por = b; }
+      produto = t.slice(0, m.index);
+      extra = t.slice(m.index + m[0].length);
+    } else if ((m = t.match(RE_SO_POR))) {
+      por = paraNumero(m[1]);
+      produto = t.slice(0, m.index);
+      extra = t.slice(m.index + m[0].length);
+    }
+    produto = limparProduto(produto);
+    if (!produto) { produto = limparProduto(extra); extra = ""; }
+    extra = extra.replace(/^[\s,.;:-]+/,"").trim();
+    let unidade = "";
+    const mu = extra.match(/^(cada um|cada uma|cada|a unidade|unidade|o par|o kit|o jogo|o conjunto)\b[\s,.;:-]*/i);
+    if (mu) { unidade = mu[1].toLowerCase(); extra = extra.slice(mu[0].length).trim(); }
+    if (produto) produto = produto[0].toUpperCase() + produto.slice(1);
+    if (extra) extra = extra[0].toUpperCase() + extra.slice(1);
+    return { produto, de, por, extra, unidade };
+  }
+
+  // ---------- estilos ----------
+  const TITULOS = [
+    "🔥 *OFERTA IMPERDÍVEL* 🔥",
+    "💥 *PROMOÇÃO RELÂMPAGO* 💥",
+    "🚨 *BAIXOU O PREÇO!* 🚨",
+    "✨ *SUPER OFERTA* ✨",
+    "🎉 *PREÇO ESPECIAL* 🎉"
+  ];
+  let estilo = 0, ultimo = null;
+
+  function montar() {
+    const { produto, de, por, extra, unidade } = ultimo;
+    const un = unidade ? ` _(${unidade})_` : "";
+    const linhas = [TITULOS[estilo % TITULOS.length], ""];
+    linhas.push(`${emojiDe(produto)} *${produto}*`);
+    if (extra) linhas.push(extra);
+    linhas.push("");
+    if (de && por) {
+      const off = Math.round((1 - por / de) * 100);
+      linhas.push(`❌ De ~${reais(de)}~`);
+      linhas.push(`✅ Por apenas *${reais(por)}*${un}`);
+      if (off >= 5) linhas.push(`💰 *${off}% OFF* — economize ${reais(de - por)}!`);
+    } else if (por) {
+      linhas.push(`✅ Por apenas *${reais(por)}*${un}`);
+    }
+    const rod = rodapeEl.value.trim();
+    if (rod) { linhas.push(""); linhas.push(rod); }
+    $("saida").value = linhas.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+
+  function gerar() {
+    const txt = $("entrada").value;
+    if (!txt.trim()) { toast("Escreva o produto e o preço primeiro 🙂"); $("entrada").focus(); return; }
+    ultimo = interpretar(txt);
+    montar();
+    $("resultado").classList.remove("hidden");
+    $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("gerar").addEventListener("click", gerar);
+  $("outroEstilo").addEventListener("click", () => { estilo++; montar(); });
+
+  // ---------- copiar / compartilhar ----------
+  async function copiarTexto(silencioso) {
+    const v = $("saida").value;
+    try { await navigator.clipboard.writeText(v); }
+    catch { $("saida").select(); document.execCommand("copy"); }
+    if (!silencioso) toast("Texto copiado ✅");
+  }
+  $("copiar").addEventListener("click", () => copiarTexto(false));
+
+  $("compartilhar").addEventListener("click", async () => {
+    const text = $("saida").value;
+    await copiarTexto(true); // se o WhatsApp não puxar a legenda, é só colar
+    if (fotoFile && navigator.canShare && navigator.canShare({ files: [fotoFile] })) {
+      try {
+        await navigator.share({ files: [fotoFile], text });
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+    }
+    if (fotoFile) toast("Não deu para mandar a foto junto daqui. O texto já está copiado: anexe a foto no WhatsApp e cole.");
+    location.href = "https://wa.me/?text=" + encodeURIComponent(text);
+  });
+
+  let tTimer;
+  function toast(msg) {
+    const el = $("toast"); el.textContent = msg; el.classList.add("on");
+    clearTimeout(tTimer); tTimer = setTimeout(() => el.classList.remove("on"), 3500);
+  }
+})();
+</script>
+</body>
+</html>
