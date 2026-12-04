@@ -1774,9 +1774,11 @@
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        // quantas linhas antes desta têm o mesmo produto e a mesma quantidade (para achar a venda certa ao reabrir)
+        // quantas linhas antes desta têm o mesmo produto e a mesma quantidade e ainda têm venda gravada
+        // (desfeitas, recusadas ou nunca confirmadas não contam), para achar a venda certa ao reabrir
         const igual = x => !x.kit && !venda.kit && nomeComparavel(x.produto || "") === nomeComparavel(venda.produto || "") && lerQtd(x.quantidade) === lerQtd(venda.quantidade);
-        const ordem = vendas.slice(0, i).filter(igual).length;
+        const gravada = j => !idMsg || decisaoEstq.get("venda|" + idMsg + (j ? "|" + j : "")) === "sim";
+        const ordem = vendas.slice(0, i).filter((x, j) => igual(x) && gravada(j)).length;
         try { c = cartaoVenda({ ...venda, _ordem: ordem }, textoDela, nova, idMsg, i); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
