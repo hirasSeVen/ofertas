@@ -182,6 +182,9 @@
   .estq-card .e-sim { background: #3d7fcf; color: #fff; } .estq-card .e-nao { background: #fff; color: #4a5468; border: 1px solid #cfd6e4 !important; }
   .estq-card.feito { border-color: #57ad78; background: #eef8f1; }
   .estq-card.problema { border-color: #e0a100; background: #fff8e6; }
+  .balao-conferir .acoes.empilhado { flex-direction: column; align-items: stretch; }
+  .balao-conferir .acoes.empilhado button { width: 100%; }
+  .aviso-estq { font-size: 14px; color: #7a5a00; background: #fff6d9; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
   .opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
   .opcoes button { font: inherit; font-size: 16px; font-weight: 700; color: var(--accent); background: #fff; border: 2px solid var(--accent);
     border-radius: 999px; padding: 9px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -695,9 +698,9 @@
     if (por) {
       const nums = numerosDela(textoDela);
       // o preço novo pode ser o dela ou até R$ 1 a menos (ex.: 50 -> 49,90), nunca mais que 10%
-      const bate = nums.some(n => Math.abs(por - n) < 0.005 || Math.abs(por - precoAtrativo(n)) < 0.005);
+      const bate = !!dados.calculado || nums.some(n => Math.abs(por - n) < 0.005 || Math.abs(por - precoAtrativo(n)) < 0.005);
       if (!bate) return `O preço ficou ${r(por)}. Está certo?`;
-      if (de && !nums.some(n => Math.abs(n - de) < 0.011)) return `O preço antigo ficou ${r(de)}. Está certo?`;
+      if (de && !dados.deEstoque && !nums.some(n => Math.abs(n - de) < 0.011)) return `O preço antigo ficou ${r(de)}. Está certo?`;
       if (de && de > por && 1 - por / de > 0.55) return `De ${r(de)} por ${r(por)} dá ${Math.round((1 - por / de) * 100)}% de desconto. É isso mesmo?`;
     }
     const pc = parcelamento(dados);
@@ -736,6 +739,14 @@
     if (!p) return t;
     if (/\[PARCELADO\]/i.test(t)) return t.replace(/\[PARCELADO\]/gi, textoParcelado(p));
     return t.replace(/\*?(\d{1,2})\s*x\s*(?:de\s*)?\*?\s*R\$\s*[\d.,]+\*?(?:\s*\(total[^)]*\))?/gi, (m, n) => +n === p.n ? textoParcelado(p) : m);
+  }
+
+  // Troca [DE] e [POR] do texto pelos preços calculados aqui (promoção com desconto em % ou em reais)
+  function aplicarPrecos(t, dados) {
+    const de = numero(dados && dados.de), por = numero(dados && dados.por);
+    if (de) t = t.replace(/(?:R\$\s*)?\[DE\]/gi, reais(de));
+    if (por) t = t.replace(/(?:R\$\s*)?\[POR\]/gi, reais(por));
+    return t;
   }
 
   function caixaArredondada(g, x, y, w, h, r) {
@@ -1290,13 +1301,16 @@
     },
   };
 
-  function blocoPronto(t, dados, fotoDaResposta, textoDela) {
-    t = aplicarParcelado(t, dados);
+  function blocoPronto(t, dados, fotoDaResposta, textoDela, conf) {
+    t = aplicarPrecos(aplicarParcelado(t, dados), dados);
     const box = document.createElement("div");
     box.className = "pronto";
     // balão de conferência de preço: bloqueia o envio até ela tocar em "Está certo"
     const chaveOk = "ok|" + t.slice(0, 120);
+    const usarConf = !!(conf && !modeloDaResposta.has(chaveOk));
     const motivo = /\[PARCELADO\]/i.test(t) ? "O valor parcelado não ficou claro. Toque em Corrigir e diga o preço de novo."
+      : /\[(DE|POR)\]/i.test(t) ? "Não consegui calcular o preço da promoção. Toque em Corrigir e diga o preço de novo."
+      : usarConf ? conf.motivo
       : modeloDaResposta.has(chaveOk) ? null : conferirPreco(dados, textoDela);
     const travar = on => { box.classList.toggle("travado", on); box.querySelectorAll(".b-wa, .b-stories").forEach(b => { b.disabled = on; }); };
     if (motivo) {
@@ -1307,6 +1321,20 @@
       sim.onclick = () => { modeloDaResposta.set(chaveOk, 1); balao.remove(); travar(false); };
       nao.onclick = () => { $("texto").value = "O preço certo é "; ajustarAltura(); $("texto").focus(); };
       const bs = document.createElement("div"); bs.className = "acoes"; bs.append(sim, nao); balao.append(bs);
+      if (usarConf && !/\[(PARCELADO|DE|POR)\]/i.test(t)) {
+        // opções próprias: cada botão faz a sua ação e, se der certo, libera o envio
+        bs.textContent = ""; bs.classList.add("empilhado");
+        conf.botoes.forEach((o, i) => {
+          const b = document.createElement("button"); b.className = i === 0 ? "b-certo" : "b-corrigir"; b.textContent = o.texto;
+          b.onclick = async () => {
+            b.disabled = true;
+            let ok = false; try { ok = await o.fazer(); } catch { toast("Não consegui. Tenta de novo."); }
+            b.disabled = false;
+            if (ok) { modeloDaResposta.set(chaveOk, 1); balao.remove(); travar(false); }
+          };
+          bs.append(b);
+        });
+      }
       box.append(balao);
       setTimeout(() => travar(true));
     }
@@ -1400,7 +1428,21 @@
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
       if (!t.trim()) return;
-      if (i % 2 === 1) el.append(blocoPronto(t, dados, foto, textoDela));
+      if (i % 2 === 1 && dados && dados.estoque) {
+        const vaga = document.createElement("div"); el.append(vaga);
+        const nova = bruto === respostaNova;
+        setTimeout(async () => {
+          let b = null;
+          try {
+            const r = await anuncioDoEstoque(dados, textoDela, idMsg, fotoDoPedido);
+            b = blocoPronto(t, r.dados, r.produto ? r.foto : foto, textoDela, r.conf);
+            if (r.aviso) { const a = document.createElement("div"); a.className = "aviso-estq"; a.textContent = r.aviso; b.prepend(a); }
+          } catch (e) { console.error(e); b = blocoPronto(t, dados, foto, textoDela); }
+          vaga.replaceWith(b);
+          if (nova) rolarFim();
+        }, 0);
+      }
+      else if (i % 2 === 1) el.append(blocoPronto(t, dados, foto, textoDela));
       else el.append(document.createTextNode(t + "\n"));
     });
     if (est) {
@@ -1410,7 +1452,7 @@
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoEstoque(est, f, textoDela, nova, idMsg); } catch (e) { console.error(e); }
+        try { c = cartaoEstoque(est, f, textoDela, nova, idMsg, !!dados); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     }
@@ -1930,7 +1972,7 @@
     get(k) { return this.tudo[k]; },
     set(k, v) { this.tudo[k] = v; const c = Object.keys(this.tudo); if (c.length > 400) c.slice(0, c.length - 400).forEach(x => delete this.tudo[x]); guardar.salvar("estq_decisoes", JSON.stringify(this.tudo)); },
   };
-  function cartaoEstoque(e, foto, textoDela, nova, idMsg) {
+  function cartaoEstoque(e, foto, textoDela, nova, idMsg, comAnuncio) {
     const nome = (e.produto || "").trim(), preco = numero(e.preco), qtd = lerQtd(e.quantidade);
     if (!nome || !preco || qtd === null) return null;
     const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + qtd + "|" + (foto && foto.id || ""));
@@ -1983,6 +2025,7 @@
     // confere com o que ela escreveu: preço entre os números dela (ou o mesmo que já está no estoque) e a quantidade escrita por ela
     escrever("📦 Estoque…");
     produtoComNome(nome).then(existente => {
+      if (existente && comAnuncio && existente.qtd === qtd) { card.remove(); return; } // só um anúncio novo: não recadastra
       const alertas = [];
       const precoDela = numerosDela(textoDela).some(n => Math.abs(n - preco) < 0.011);
       if (!precoDela && !(existente && Math.abs(existente.preco - preco) < 0.011)) alertas.push(`Confira o preço: ficou ${reais(preco)}.`);
@@ -2021,6 +2064,81 @@
     }
   }
 
+  // Acha o produto pelo nome exato ou, se só um combinar, pelo nome parecido
+  function acharProduto(lista, nome) {
+    const alvo = nomeComparavel(nome);
+    if (!alvo) return null;
+    const p = lista.find(x => nomeComparavel(x.nome) === alvo);
+    if (p) return p;
+    const parecidos = lista.filter(x => { const n = nomeComparavel(x.nome); return n.includes(alvo) || alvo.includes(n); });
+    return parecidos.length === 1 ? parecidos[0] : null;
+  }
+  // Foto do estoque no formato das fotos do chat (guardada para não refazer a cada desenho)
+  const fotosDoEstoque = new Map();
+  function fotoDoProduto(p) {
+    const chave = p.id + "|" + (p.atualizado || "");
+    if (!fotosDoEstoque.has(chave)) {
+      fotosDoEstoque.set(chave, prepararFoto(new File([p.foto], "produto.jpg", { type: p.foto.type || "image/jpeg" }))
+        .then(f => ({ ...f, id: "estq" + p.id + "_" + (p.atualizado || ""), guardar: p.foto }))
+        .catch(() => { fotosDoEstoque.delete(chave); return null; }));
+    }
+    return fotosDoEstoque.get(chave);
+  }
+  // Anúncio de um produto do estoque (CARTAO com estoque=nome):
+  // - usa a foto que ela mandou agora ou, sem foto, a do estoque
+  // - promoção com desconto (desconto=15% ou desconto=15): o app faz a conta em cima do preço do estoque
+  // - preço dela diferente do estoque: pergunta com botões
+  async function anuncioDoEstoque(dados, textoDela, idMsg, fotoPedido) {
+    const r = { dados: { ...dados }, produto: null, foto: null, conf: null, aviso: null };
+    const p = acharProduto(await estoque.todos(), dados.estoque);
+    if (!p) return r;
+    r.produto = p;
+    r.foto = fotoPedido || (p.foto ? await fotoDoProduto(p) : null);
+    if (!r.foto) r.aviso = "📷 Esse produto está sem foto no estoque. Mande uma foto que eu monto a imagem.";
+    const nums = (String(textoDela || "").match(/\d+(?:[.,]\d+)?/g) || []).map(numero).filter(Boolean);
+    const desc = String(dados.desconto || "").trim();
+
+    if (desc) {
+      // a conta fica guardada: o anúncio não muda se o preço do estoque mudar depois
+      const chave = "calc|" + (idMsg || nomeComparavel(p.nome) + "|" + desc);
+      let c = decisaoEstq.get(chave);
+      if (!c) {
+        const pct = /%/.test(desc), n = numero(desc.replace(/%.*/, "")), base = numero(p.preco);
+        if (!n || !base || (pct && n >= 100)) return r; // sem conta possível: [DE]/[POR] ficam e o envio trava
+        // em % arredonda para baixo nos 10 centavos (42,415 vira 42,40); em reais é a conta exata
+        const por = pct ? Math.floor(Math.round(base * (100 - n)) / 10 + 1e-6) / 10 : Math.round((base - n) * 100) / 100;
+        if (!(por > 0)) return r;
+        c = { de: base, por, n, pct };
+        decisaoEstq.set(chave, c);
+      }
+      r.dados.de = String(c.de); r.dados.por = String(c.por);
+      r.dados.calculado = "1"; r.dados.deEstoque = "1";
+      if (!nums.some(x => Math.abs(x - c.n) < 0.011))
+        r.dados.conferir = `Ficou ${c.pct ? c.n + "%" : reais(c.n)} de desconto: de ${reais(c.de)} por ${reais(c.por)}. Está certo?`;
+      return r;
+    }
+
+    // preço que ela disse x preço do estoque
+    const base = numero(p.preco);
+    if (!base) return r;
+    const de = numero(dados.de), por = numero(dados.por);
+    const igual = v => Math.abs(v - base) < 0.011 || Math.abs(v - precoAtrativo(base)) < 0.011;
+    if (de && igual(de)) { r.dados.deEstoque = "1"; return r; }
+    const comparar = de || por;
+    if (!comparar || igual(comparar)) return r;
+    // o número como ela escreveu (ex.: 45, quando o anúncio ficou 44,90)
+    const dela = nums.find(n => Math.abs(n - comparar) < 0.011) || nums.find(n => Math.abs(precoAtrativo(n) - comparar) < 0.011) || comparar;
+    r.conf = {
+      motivo: `No estoque esse item está por ${reais(base)}. O preço ${reais(dela)} que você disse está certo?`,
+      botoes: [
+        { texto: "✅ Está certo", fazer: () => true },
+        { texto: `📦 Está certo, atualizar o estoque para ${reais(dela)}`, fazer: async () => { p.preco = dela; await estoque.salvar(p); toast("Preço do estoque atualizado ✅"); return true; } },
+        { texto: `↩️ Usar ${reais(base)} do estoque`, fazer: () => { if (ocupado) return false; $("texto").value = `O preço certo é ${reais(base)}, o mesmo do estoque.`; enviar(); return false; } },
+      ],
+    };
+    return r;
+  }
+
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
   function cartaoVenda(v, textoDela, nova, idMsg) {
     const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
@@ -2041,10 +2159,7 @@
     escrever("🧾 Venda…");
 
     (async () => {
-      const lista = await estoque.todos();
-      const alvo = nomeComparavel(nome);
-      let p = lista.find(x => nomeComparavel(x.nome) === alvo);
-      if (!p) { const parecidos = lista.filter(x => nomeComparavel(x.nome).includes(alvo) || alvo.includes(nomeComparavel(x.nome))); if (parecidos.length === 1) p = parecidos[0]; }
+      const p = acharProduto(await estoque.todos(), nome);
       if (!p) { card.classList.add("problema"); escrever("⚠️ Não achei no estoque", "Confira o nome na tela do Estoque."); return; }
       foto(p);
       if (estado === "sim") { card.classList.add("feito"); escrever("✅ Venda anotada", `${textoQtd(qtd)} vendida${qtd === 1 ? "" : "s"}`, p.nome); return; }
@@ -2101,6 +2216,7 @@
       "Fotografe o produto inteiro, com um espaço em volta.",
       "Perto de uma janela a foto fica mais bonita.",
       "Diga o preço de antes e o de agora: “de 69,90 por 49,90”.",
+      "Produto do estoque? Diga: “promoção do jogo de copos 15% mais barato”.",
     ];
     $("dicaTexto").textContent = dicas[Math.floor(Math.random() * dicas.length)];
     let telaAntes = null;
