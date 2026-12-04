@@ -259,6 +259,13 @@
   .gerar-catalogo { display: block; width: 100%; margin: 8px 0 6px; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: var(--accent);
     border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; box-shadow: 0 2px 10px rgba(194, 65, 12, .25); -webkit-tap-highlight-color: transparent; }
   .gerar-catalogo:active { transform: scale(.98); }
+  .estq-botoes { display: flex; gap: 8px; margin: 8px 0 6px; }
+  .estq-botoes .gerar-catalogo { flex: 1 1 0; margin: 0; font-size: 16px; padding-left: 6px; padding-right: 6px; line-height: 1.2; }
+  .gerar-catalogo.novidade { background: #7b3fa0; }
+  .estq-filtro { margin: 2px 0 8px; } .estq-filtro:empty { display: none; }
+  .nov-periodo { justify-content: center; margin: 2px 0 8px; }
+  .hist-folha .nov-img { display: block; width: 100%; max-height: min(52vh, 440px); object-fit: contain; border-radius: 10px; margin: 4px 0 12px; cursor: zoom-in; }
+  .hist-folha .nov-img[hidden] { display: none; }
   .cat-paginas.grande { margin: 4px 0 14px; min-height: 120px; scroll-snap-type: x mandatory; flex: 1 1 auto; }
   .hist-folha .cat-paginas.grande img { width: auto; height: min(50vh, 420px); max-height: none; flex: none; object-fit: contain; background: none; scroll-snap-align: center; }
   #catEnviar:disabled { opacity: .45; }
@@ -402,7 +409,11 @@
 <div id="telaEstoque" class="tela hidden">
   <div class="tela-corpo">
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Estoque</h2></div>
-    <button class="gerar-catalogo" id="estqCatalogo">📖 Gerar catálogo</button>
+    <div class="tipos estq-filtro" id="estqFiltro"></div>
+    <div class="estq-botoes">
+      <button class="gerar-catalogo" id="estqCatalogo">📖 Gerar catálogo</button>
+      <button class="gerar-catalogo novidade" id="estqNovidade">✨ Chegou novidade</button>
+    </div>
     <div id="estqLista" class="hist-grade"></div>
   </div>
 </div>
@@ -423,10 +434,20 @@
 <div id="catPopup" class="popup-centro">
   <div class="hist-folha cat-folha" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
-    <h3>Catálogo</h3>
+    <h3 id="catTitulo">Catálogo</h3>
     <div class="hist-quando" id="catInfo"></div>
     <div class="cat-paginas grande" id="catPaginas"></div>
     <div class="hist-botoes"><button class="h-enviar" id="catEnviar">Enviar no WhatsApp</button></div>
+  </div>
+</div>
+<div id="novPopup" class="popup-centro">
+  <div class="hist-folha cat-folha" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3>Chegou novidade</h3>
+    <div class="tipos nov-periodo" id="novPeriodo"></div>
+    <div class="hist-quando" id="novInfo"></div>
+    <img class="nov-img" id="novImg" alt="Novidades" hidden>
+    <div class="hist-botoes"><button class="h-enviar" id="novEnviar">Enviar no WhatsApp</button></div>
   </div>
 </div>
 <div id="estqNovo" class="popup-centro">
@@ -810,6 +831,8 @@
     if (opc) texto = texto.replace(opc[0], "").trimEnd();
     const cat = texto.match(/^\s*CAT[AÁ]LOGO:\s*(.*)$/im);
     if (cat) texto = texto.replace(cat[0], "").trimEnd();
+    const nov = texto.match(/^\s*NOVIDADES:\s*(.*)$/im);
+    if (nov) texto = texto.replace(nov[0], "").trimEnd();
     const linhaCampos = nome => {
       const m = texto.match(new RegExp("^\\s*" + nome + ":\\s*(.+)$", "im"));
       if (!m) return null;
@@ -819,7 +842,8 @@
     };
     const fiado = linhaCampos("FIADO"), pago = linhaCampos("PAGO"), extrato = linhaCampos("EXTRATO");
     const r = lerCartao1(texto);
-    if (cat) r.catalogo = true;
+    if (cat) r.catalogo = { tipos: tiposDoTexto(cat[1]) };
+    if (nov) { const d = parseInt((nov[1].match(/dias\s*=\s*(\d+)/i) || [])[1], 10); r.novidades = { dias: d > 0 && d <= 365 ? d : 7 }; }
     if (fiado) r.fiado = fiado;
     if (pago) r.pago = pago;
     if (extrato) r.extrato = extrato;
@@ -1608,7 +1632,7 @@
   }
 
   function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima) {
-    const { texto, dados, estoque: est, vendas, opcoes, catalogo, fiado, pago, extrato } = lerCartao(bruto);
+    const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1674,7 +1698,16 @@
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoCatalogo(idMsg, nova); } catch (e) { console.error(e); }
+        try { c = cartaoCatalogo(idMsg, nova, catalogo.tipos); } catch (e) { console.error(e); }
+        if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    }
+    if (novidades) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => {
+        let c = null;
+        try { c = cartaoNovidades(idMsg, nova, novidades.dias); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     }
@@ -1763,6 +1796,7 @@
     const texto = $("texto").value.trim();
     if (!texto && !fotoAtual) { $("texto").focus(); return; }
     if (!fotoAtual && PEDIDO_CATALOGO.test(texto) && !DUVIDA.test(texto)) { catalogoPeloApp(texto); return; }
+    if (!fotoAtual && PEDIDO_NOVIDADES.test(texto) && !DUVIDA.test(texto)) { novidadesPeloApp(texto); return; }
     if (!guardar.ler("pin")) { pendente = enviar; mostrarPin(); return; }
 
     ocupado = true; $("enviar").disabled = true;
@@ -2098,10 +2132,26 @@
   document.querySelectorAll(".popup-centro").forEach(p => p.addEventListener("click", e => { if (e.target === p || e.target.closest(".pop-fechar")) fecharPop(); }));
 
   // Tela do estoque: "Adicionar produto" sempre primeiro, depois os produtos (foto e nome)
-  let urlsEstoque = [];
+  let urlsEstoque = [], filtroEstq = null;
   window.mostrarEstoque = async () => {
     const caixa = $("estqLista");
-    const lista = await estoque.todos();
+    const todos = await estoque.todos();
+    // chips de tipo: só aparecem quando há mais de um tipo no estoque
+    const presentes = TIPOS.filter(t => todos.some(p => tipoDo(p) === t));
+    if (filtroEstq && !presentes.includes(filtroEstq)) filtroEstq = null;
+    const fil = $("estqFiltro"); fil.textContent = "";
+    if (presentes.length > 1) {
+      ["Todos", ...presentes].forEach(t => {
+        const b = document.createElement("button"); b.type = "button";
+        const n = t === "Todos" ? todos.length : todos.filter(p => tipoDo(p) === t).length;
+        b.textContent = `${t} (${n})`;
+        b.classList.toggle("sel", t === "Todos" ? !filtroEstq : t === filtroEstq);
+        b.onclick = () => { filtroEstq = t === "Todos" ? null : t; window.mostrarEstoque(); };
+        fil.append(b);
+      });
+    }
+    $("estqCatalogo").textContent = filtroEstq ? `📖 Catálogo de ${filtroEstq}` : "📖 Gerar catálogo";
+    const lista = filtroEstq ? todos.filter(p => tipoDo(p) === filtroEstq) : todos;
     urlsEstoque.forEach(u => URL.revokeObjectURL(u)); urlsEstoque = [];
     caixa.textContent = "";
     const add = document.createElement("button"); add.className = "hist-q add-q";
@@ -2387,9 +2437,41 @@
   const PEDIDO_CATALOGO = /\b(gera|gerar|gere|faz|fa[cç]a|fazer|monta|montar|monte|cria|criar|crie|manda|mandar|mande|envia|enviar|envie|quero|preciso|atualiza|atualizar|cad[eê])(?![a-zà-ú])[^.?!\n]*\bcat[aá]logo|^\s*(?:o\s+|meu\s+)?cat[aá]logo\s*[!.?]*\s*$/i;
   // pergunta sobre o catálogo ("como faço pra mandar o catálogo?") vai para o Sonnet explicar, não gera
   const DUVIDA = /(?<![a-zà-ú])(como|onde|aonde|por ?que|porque|d[aá] (?:pra|para)|consigo|posso|tem como|o que|qual|quais|quando|mud[aoe]r?|alter[aoe]r?|troc[aoe]r?|tir[aoe]r?|coloc[aoe]r?|pôr|aparece|apare[cç]a|funciona)(?![a-zà-ú])/i;
-  function catalogoPeloApp(texto) {
+  // Tipos citados num texto ("catálogo de cama e banho" -> Cama, Banho)
+  function tiposDoTexto(t) {
+    const n = " " + nomeComparavel(t) + " ";
+    return TIPOS.filter(x => n.includes(" " + nomeComparavel(x) + " "));
+  }
+  const nomesTipos = l => l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : (l[0] || "");
+  function respostaDoApp(texto, resposta) {
     const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    const resposta = "Aqui está o seu catálogo, com a foto, o nome e o preço de cada produto do estoque (sem as quantidades).\nCATALOGO: sim";
+    conversa.push({ role: "user", texto });
+    conversa.push({ role: "assistant", texto: resposta, id });
+    salvarConversa();
+    $("texto").value = ""; ajustarAltura();
+    respostaNova = resposta; desenhar(); respostaNova = null;
+    rolarFim();
+  }
+  // "faz o anúncio das novidades", "posta o que chegou de novo essa semana"
+  const PEDIDO_NOVIDADES = /\b(gera|gerar|gere|faz|fa[cç]a|fazer|monta|montar|monte|cria|criar|crie|manda|mandar|mande|posta|postar|poste|divulga|divulgar|divulgue|quero|preciso)(?![a-zà-ú])[^.?!\n]*\b(novidades?|o que chegou|lan[cç]amentos?|produtos? novos?|chegou novidade)(?![a-zà-ú])|^\s*(chegou novidade|novidades)\s*[!.?]*\s*$/i;
+  function diasDoTexto(t) {
+    const n = nomeComparavel(t), m = n.match(/\b(\d{1,3}) dias\b/);
+    if (m) return Math.min(365, Math.max(1, +m[1]));
+    if (/\bhoje\b/.test(n)) return 1;
+    if (/\bquinzena\b/.test(n)) return 15;
+    if (/\bmes\b/.test(n)) return 30;
+    return 7;
+  }
+  function novidadesPeloApp(texto) {
+    const dias = diasDoTexto(texto);
+    respostaDoApp(texto, `Aqui está a imagem com os produtos que você cadastrou ${dias === 1 ? "hoje" : `nos últimos ${dias} dias`}.\nNOVIDADES: dias=${dias}`);
+  }
+  function catalogoPeloApp(texto) {
+    const tipos = tiposDoTexto(texto.replace(/^[\s\S]*?cat[aá]logo/i, ""));
+    const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const resposta = tipos.length
+      ? `Aqui está o catálogo de ${nomesTipos(tipos)}, com a foto, o nome e o preço de cada produto (sem as quantidades).\nCATALOGO: tipos=${tipos.join(", ")}`
+      : "Aqui está o seu catálogo, com a foto, o nome e o preço de cada produto do estoque (sem as quantidades).\nCATALOGO: sim";
     conversa.push({ role: "user", texto });
     conversa.push({ role: "assistant", texto: resposta, id });
     salvarConversa();
@@ -2399,15 +2481,15 @@
   }
 
   // Produtos que entram: os que têm unidade (esgotado não aparece), em ordem alfabética
-  async function produtosDoCatalogo() {
-    return (await estoque.todos()).filter(p => p.nome && !(p.qtd === 0)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  async function produtosDoCatalogo(tipos) {
+    return (await estoque.todos()).filter(p => p.nome && !(p.qtd === 0) && (!tipos || !tipos.length || tipos.includes(tipoDo(p)))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }
   async function imagemDoBlob(blob) {
     try { return await createImageBitmap(blob); }
     catch { const u = URL.createObjectURL(blob); try { return await carregarImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } }
   }
   // Páginas desenhadas no canvas: 2 colunas x 3 linhas, cabeçalho com a logo e rodapé
-  async function paginasCatalogo(lista) {
+  async function paginasCatalogo(lista, tipos) {
     const R = await carregarRecursos().catch(() => ({ img: {} }));
     const W = 1080, H = 1760, M = 48, GAP = 36, TOPO = 270, BASE = 120, COLS = 2, LINHAS = 3, POR_PAG = COLS * LINHAS;
     const cw = (W - 2 * M - GAP * (COLS - 1)) / COLS, ch = (H - TOPO - BASE - GAP * (LINHAS - 1)) / LINHAS, fh = Math.round(ch * 0.56);
@@ -2423,7 +2505,7 @@
       if (logo) { const lh = 170, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 50, lw, lh); }
       g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#3b2418";
       g.font = "86px Anton, Impact, sans-serif"; g.fillText("CATÁLOGO", W - M, 150);
-      g.font = "600 34px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText(mes.charAt(0).toUpperCase() + mes.slice(1), W - M, 205);
+      g.font = "600 34px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText((tipos && tipos.length ? nomesTipos(tipos) + " · " : "") + mes.charAt(0).toUpperCase() + mes.slice(1), W - M, 205);
       g.fillStyle = "#c2410c"; g.fillRect(M, TOPO - 34, W - 2 * M, 5);
       // produtos
       const itens = lista.slice(pg * POR_PAG, pg * POR_PAG + POR_PAG);
@@ -2471,7 +2553,7 @@
     return paginas;
   }
   // PDF simples: cada página é uma imagem JPEG (abre bem no visualizador do WhatsApp)
-  async function pdfDasPaginas(paginas) {
+  async function pdfDasPaginas(paginas, nomeArquivo) {
     const enc = new TextEncoder(), partes = [], offsets = [];
     let tam = 0;
     const add = d => { const b = typeof d === "string" ? enc.encode(d) : d; partes.push(b); tam += b.length; };
@@ -2492,14 +2574,15 @@
     add(`xref\n0 ${total}\n0000000000 65535 f \n`);
     for (let i = 1; i < total; i++) add(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
     add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-    return new File(partes, `Catalogo ${LOJA}.pdf`, { type: "application/pdf" });
+    return new File(partes, nomeArquivo || `Catalogo ${LOJA}.pdf`, { type: "application/pdf" });
   }
-  async function gerarCatalogo() {
-    const lista = await produtosDoCatalogo();
-    if (!lista.length) return { vazio: true };
-    const paginas = await paginasCatalogo(lista);
+  async function gerarCatalogo(tipos) {
+    const lista = await produtosDoCatalogo(tipos);
+    if (!lista.length) return { vazio: true, tipos };
+    const paginas = await paginasCatalogo(lista, tipos);
     const miniaturas = await Promise.all(paginas.map(c => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), "image/jpeg", 0.8))));
-    return { qtd: lista.length, paginas: paginas.length, miniaturas, arquivo: await pdfDasPaginas(paginas) };
+    const nome = `Catalogo ${LOJA}${tipos && tipos.length ? " - " + nomesTipos(tipos) : ""}.pdf`;
+    return { qtd: lista.length, paginas: paginas.length, miniaturas, tipos, arquivo: await pdfDasPaginas(paginas, nome) };
   }
   async function enviarCatalogo(arquivo) {
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
@@ -2512,18 +2595,21 @@
   }
   // Cartão no chat: gera sozinho na resposta nova; nas antigas, gera quando ela tocar
   const catalogosFeitos = new Map(); // id da mensagem -> Promise do catálogo
-  function cartaoCatalogo(idMsg, nova) {
+  function cartaoCatalogo(idMsg, nova, tipos) {
+    tipos = tipos || [];
+    const deQue = tipos.length ? ` de ${nomesTipos(tipos)}` : "";
     const card = document.createElement("div"); card.className = "estq-card catalogo-card";
     const info = document.createElement("div"); info.className = "cat-info"; card.append(info);
     const chave = idMsg || "sem-id";
     const montar = () => {
       info.textContent = "📖 Montando o catálogo…";
       card.querySelectorAll(".cat-paginas, .acoes-e").forEach(x => x.remove());
-      if (!catalogosFeitos.has(chave)) catalogosFeitos.set(chave, gerarCatalogo().catch(e => { catalogosFeitos.delete(chave); throw e; }));
+      if (!catalogosFeitos.has(chave)) catalogosFeitos.set(chave, gerarCatalogo(tipos).catch(e => { catalogosFeitos.delete(chave); throw e; }));
       catalogosFeitos.get(chave).then(r => {
-        if (r.vazio) { card.classList.add("problema"); info.textContent = "📦 O estoque está vazio. Cadastre os produtos no Estoque e peça o catálogo de novo."; return; }
+        if (r.vazio) { card.classList.add("problema"); info.textContent = tipos.length ? `📦 Não tem produto${deQue} com unidade no estoque. Confira o tipo dos produtos no Estoque.` : "📦 O estoque está vazio. Cadastre os produtos no Estoque e peça o catálogo de novo."; return; }
         card.classList.add("feito");
-        info.innerHTML = "📖 <b>Catálogo pronto</b><br><span></span>";
+        info.innerHTML = "📖 <b></b><br><span></span>";
+        info.querySelector("b").textContent = `Catálogo${deQue} pronto`;
         info.querySelector("span").textContent = `${r.qtd} ${r.qtd === 1 ? "produto" : "produtos"} · ${r.paginas} ${r.paginas === 1 ? "página" : "páginas"} · sem as quantidades`;
         const tira = document.createElement("div"); tira.className = "cat-paginas";
         r.miniaturas.forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = `Página ${i + 1}`; im.onclick = () => verImagem(im); tira.append(im); });
@@ -2539,7 +2625,7 @@
     };
     if (nova || catalogosFeitos.has(chave)) montar();
     else {
-      info.textContent = "📖 Catálogo";
+      info.textContent = "📖 Catálogo" + deQue;
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const b = document.createElement("button"); b.className = "e-sim"; b.textContent = "Gerar com o estoque de agora";
       b.onclick = montar; acoes.append(b); card.append(acoes);
@@ -2547,17 +2633,140 @@
     return card;
   }
 
+  // ---------- "Chegou novidade": imagem com os produtos cadastrados nos últimos dias ----------
+  async function produtosNovos(dias) {
+    const desde = Date.now() - dias * 86400000;
+    return (await estoque.todos()).filter(p => p.nome && p.qtd !== 0 && (p.criado || 0) >= desde); // já vem do mais novo para o mais antigo
+  }
+  async function imagemNovidades(lista) {
+    const R = await carregarRecursos().catch(() => ({ img: {} }));
+    const itens = lista.slice(0, 6), n = itens.length;
+    const W = 1080, H = 1350, M = 48, GAP = 30, TOPO = 300, BASE = 110;
+    const cols = n === 1 ? 1 : 2, linhas = Math.ceil(n / cols);
+    const cw = (W - 2 * M - GAP * (cols - 1)) / cols, ch = (H - TOPO - BASE - GAP * (linhas - 1)) / linhas;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
+    const logo = R.img && R.img.logo;
+    if (logo) { const lh = 150, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#7b3fa0"; g.font = "92px Anton, Impact, sans-serif"; g.fillText("CHEGOU", W - M, 120);
+    g.fillStyle = "#3b2418"; g.fillText("NOVIDADE!", W - M, 220);
+    g.fillStyle = "#c2410c"; g.fillRect(M, TOPO - 40, W - 2 * M, 5);
+    for (let i = 0; i < n; i++) {
+      const p = itens[i];
+      // a última fica centralizada quando sobra sozinha na linha
+      const sozinha = cols === 2 && i === n - 1 && n % 2 === 1;
+      const x = sozinha ? (W - cw) / 2 : M + (i % cols) * (cw + GAP), y = TOPO + Math.floor(i / cols) * (ch + GAP);
+      const texto = n <= 2 ? 132 : 120, fh = ch - texto;
+      g.save(); g.shadowColor = "rgba(60,30,10,.12)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
+      g.fillStyle = "#fff"; caixaArredondada(g, x, y, cw, ch, 26); g.fill(); g.restore();
+      g.save(); caixaArredondada(g, x, y, cw, ch, 26); g.clip(); g.beginPath(); g.rect(x, y, cw, fh); g.clip();
+      g.fillStyle = "#efe7de"; g.fillRect(x, y, cw, fh);
+      let im = null;
+      if (p.foto) { try { im = await imagemDoBlob(p.foto); } catch {} }
+      if (im) {
+        const e = Math.max(cw / im.width, fh / im.height), w = im.width * e, h = im.height * e;
+        g.drawImage(im, x + (cw - w) / 2, y + (fh - h) / 2, w, h);
+        if (im.close) im.close();
+      }
+      g.restore();
+      const tam = n <= 2 ? 36 : 30;
+      g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = `700 ${tam}px system-ui, sans-serif`;
+      let nome = p.nome; while (nome.length > 1 && g.measureText(nome).width > cw - 40) nome = nome.slice(0, -1);
+      if (nome !== p.nome) nome = nome.trimEnd() + "…";
+      g.fillText(nome, x + 20, y + fh + tam + 12);
+      const preco = numero(p.preco);
+      g.fillStyle = "#c2410c"; g.font = preco ? `italic 900 ${tam + 10}px MontBlack, "Arial Black", sans-serif` : `700 ${tam}px system-ui, sans-serif`;
+      g.fillText(preco ? reais(preco) : "Consulte", x + 20, y + ch - 22);
+    }
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 32px system-ui, sans-serif";
+    g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 50);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    const legenda = `✨ *Chegou novidade na ${LOJA}!*\n\n` + itens.map(p => `• ${p.nome}${numero(p.preco) ? ` por *${reais(numero(p.preco))}*` : ""}`).join("\n") + "\n\nPeça pelo WhatsApp!";
+    return { arquivo: new File([blob], "Novidades.jpg", { type: "image/jpeg" }), url: URL.createObjectURL(blob), legenda, qtd: n, total: lista.length };
+  }
+  async function enviarNovidades(r) {
+    try { await navigator.clipboard.writeText(r.legenda); } catch {}
+    if (navigator.canShare && navigator.canShare({ files: [r.arquivo] })) {
+      try { await navigator.share({ files: [r.arquivo], text: r.legenda }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = r.url; a.download = r.arquivo.name; document.body.append(a); a.click(); a.remove();
+    toast("Imagem salva e texto copiado. No WhatsApp, anexe a imagem e cole o texto.");
+  }
+  const textoPeriodo = d => d === 1 ? "hoje" : `nos últimos ${d} dias`;
+  const infoNovidades = (r, dias) => `${r.total} ${r.total === 1 ? "produto novo" : "produtos novos"} ${textoPeriodo(dias)}` + (r.total > r.qtd ? ` · a imagem mostra os ${r.qtd} mais novos` : "");
+  const novidadesFeitas = new Map();
+  function cartaoNovidades(idMsg, nova, dias) {
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const chave = (idMsg || "sem-id") + "|" + dias;
+    const montar = () => {
+      info.textContent = "✨ Montando a imagem…";
+      card.querySelectorAll(".cat-paginas, .acoes-e").forEach(x => x.remove());
+      if (!novidadesFeitas.has(chave)) novidadesFeitas.set(chave, produtosNovos(dias).then(l => l.length ? imagemNovidades(l) : null).catch(e => { novidadesFeitas.delete(chave); throw e; }));
+      novidadesFeitas.get(chave).then(r => {
+        if (!r) { card.classList.add("problema"); info.textContent = `📦 Nenhum produto cadastrado ${textoPeriodo(dias)}. No Estoque, o botão "Chegou novidade" deixa escolher um período maior.`; return; }
+        card.classList.add("feito");
+        info.innerHTML = "✨ <b>Imagem das novidades pronta</b><br><span></span>";
+        info.querySelector("span").textContent = infoNovidades(r, dias);
+        const tira = document.createElement("div"); tira.className = "cat-paginas";
+        const im = document.createElement("img"); im.src = r.url; im.alt = "Novidades"; im.onclick = () => verImagem(im); tira.append(im);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "Enviar no WhatsApp";
+        bw.onclick = () => enviarNovidades(r);
+        const bn = document.createElement("button"); bn.className = "e-nao"; bn.textContent = "🔄 Refazer";
+        bn.onclick = () => { novidadesFeitas.delete(chave); montar(); };
+        acoes.append(bw, bn); card.append(tira, acoes);
+        if (nova) rolarFim();
+      }, () => { card.classList.add("problema"); info.textContent = "Não consegui montar a imagem. Tente de novo."; });
+    };
+    if (nova || novidadesFeitas.has(chave)) montar();
+    else {
+      info.textContent = `✨ Novidades ${textoPeriodo(dias)}`;
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const b = document.createElement("button"); b.className = "e-sim"; b.textContent = "Gerar com o estoque de agora";
+      b.onclick = montar; acoes.append(b); card.append(acoes);
+    }
+    return card;
+  }
+  // Botão do estoque: escolhe o período (7, 15 ou 30 dias) e mostra a imagem
+  let novAtual = null, novDias = 7;
+  async function montarNovPopup() {
+    const info = $("novInfo"), img = $("novImg"), env = $("novEnviar");
+    $("novPeriodo").textContent = "";
+    [[7, "7 dias"], [15, "15 dias"], [30, "30 dias"]].forEach(([d, t]) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.classList.toggle("sel", d === novDias);
+      b.onclick = () => { novDias = d; montarNovPopup(); };
+      $("novPeriodo").append(b);
+    });
+    if (novAtual) URL.revokeObjectURL(novAtual.url);
+    novAtual = null; img.hidden = true; env.disabled = true; env.hidden = false;
+    info.textContent = "✨ Montando a imagem…";
+    try {
+      const l = await produtosNovos(novDias);
+      if (!l.length) { info.textContent = `Nenhum produto cadastrado ${textoPeriodo(novDias)}. Tente um período maior.`; env.hidden = true; return; }
+      const r = await imagemNovidades(l);
+      novAtual = r; img.src = r.url; img.hidden = false; img.onclick = () => verImagem(img);
+      info.textContent = infoNovidades(r, novDias); env.disabled = false;
+    } catch (err) { console.error(err); info.textContent = "Não consegui montar a imagem. Feche e tente de novo."; env.hidden = true; }
+  }
+  $("estqNovidade").addEventListener("click", e => { abrirPop($("novPopup"), e.currentTarget); montarNovPopup(); });
+  $("novEnviar").addEventListener("click", () => { if (novAtual) enviarNovidades(novAtual); });
+
   // Botão "Gerar catálogo" da tela do estoque: popup com as páginas e o botão de enviar no WhatsApp
   let catAtual = null;
   $("estqCatalogo").addEventListener("click", async e => {
     const pop = $("catPopup"), info = $("catInfo"), tira = $("catPaginas"), env = $("catEnviar");
     if (catAtual) catAtual.miniaturas.forEach(u => URL.revokeObjectURL(u));
     catAtual = null; tira.textContent = ""; env.disabled = true; env.hidden = false;
+    const tipos = filtroEstq ? [filtroEstq] : [];
+    $("catTitulo").textContent = filtroEstq ? `Catálogo de ${filtroEstq}` : "Catálogo";
     info.textContent = "📖 Montando o catálogo…";
     abrirPop(pop, e.currentTarget);
     try {
-      const r = await gerarCatalogo();
-      if (r.vazio) { info.textContent = "O estoque está vazio. Adicione os produtos primeiro."; env.hidden = true; return; }
+      const r = await gerarCatalogo(tipos);
+      if (r.vazio) { info.textContent = filtroEstq ? `Não tem produto de ${filtroEstq} com unidade no estoque.` : "O estoque está vazio. Adicione os produtos primeiro."; env.hidden = true; return; }
       catAtual = r;
       info.textContent = `${r.qtd} ${r.qtd === 1 ? "produto" : "produtos"} · ${r.paginas} ${r.paginas === 1 ? "página" : "páginas"} · sem as quantidades`;
       r.miniaturas.forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = `Página ${i + 1}`; im.onclick = () => verImagem(im); tira.append(im); });
