@@ -185,6 +185,8 @@
   .balao-conferir .acoes.empilhado { flex-direction: column; align-items: stretch; }
   .balao-conferir .acoes.empilhado button { width: 100%; }
   .aviso-estq { font-size: 14px; color: #7a5a00; background: #fff6d9; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .cat-paginas { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; padding-bottom: 4px; }
+  .cat-paginas img { height: 150px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.15); cursor: zoom-in; flex: none; }
   .opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
   .opcoes button { font: inherit; font-size: 16px; font-weight: 700; color: var(--accent); background: #fff; border: 2px solid var(--accent);
     border-radius: 999px; padding: 9px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -640,7 +642,10 @@
     if (ven) texto = texto.replace(ven[0], "").trimEnd();
     const opc = texto.match(/^\s*OP[CÇ][OÕ]ES:\s*(.+)$/im);
     if (opc) texto = texto.replace(opc[0], "").trimEnd();
+    const cat = texto.match(/^\s*CAT[AÁ]LOGO:\s*(.*)$/im);
+    if (cat) texto = texto.replace(cat[0], "").trimEnd();
     const r = lerCartao1(texto);
+    if (cat) r.catalogo = true;
     if (ven) { r.venda = {}; ven[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) r.venda[k.trim().toLowerCase()] = v.join("=").trim(); }); }
     if (opc) r.opcoes = opc[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 6);
     if (est) {
@@ -1423,7 +1428,7 @@
   }
 
   function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima) {
-    const { texto, dados, estoque: est, venda, opcoes } = lerCartao(bruto);
+    const { texto, dados, estoque: est, venda, opcoes, catalogo } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1462,6 +1467,15 @@
       setTimeout(() => {
         let c = null;
         try { c = cartaoVenda(venda, textoDela, nova, idMsg); } catch (e) { console.error(e); }
+        if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    }
+    if (catalogo) {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => {
+        let c = null;
+        try { c = cartaoCatalogo(idMsg, nova); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     }
@@ -1549,6 +1563,7 @@
     if (ocupado) return;
     const texto = $("texto").value.trim();
     if (!texto && !fotoAtual) { $("texto").focus(); return; }
+    if (!fotoAtual && PEDIDO_CATALOGO.test(texto)) { catalogoPeloApp(texto); return; }
     if (!guardar.ler("pin")) { pendente = enviar; mostrarPin(); return; }
 
     ocupado = true; $("enviar").disabled = true;
@@ -2139,6 +2154,168 @@
     return r;
   }
 
+  // ---------- Catálogo: todo o estoque (foto, nome e preço; sem quantidade) num PDF para mandar no WhatsApp ----------
+  const PEDIDO_CATALOGO = /\b(gera|gerar|gere|faz|fa[cç]a|fazer|monta|montar|monte|cria|criar|crie|manda|mandar|mande|envia|enviar|envie|quero|preciso|atualiza|atualizar|cad[eê])(?![a-zà-ú])[^.?!\n]*\bcat[aá]logo|^\s*(?:o\s+|meu\s+)?cat[aá]logo\s*[!.?]*\s*$/i;
+  function catalogoPeloApp(texto) {
+    const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const resposta = "Aqui está o seu catálogo, com a foto, o nome e o preço de cada produto do estoque (sem as quantidades).\nCATALOGO: sim";
+    conversa.push({ role: "user", texto });
+    conversa.push({ role: "assistant", texto: resposta, id });
+    salvarConversa();
+    $("texto").value = ""; ajustarAltura();
+    respostaNova = resposta; desenhar(); respostaNova = null;
+    rolarFim();
+  }
+
+  // Produtos que entram: os que têm unidade (esgotado não aparece), em ordem alfabética
+  async function produtosDoCatalogo() {
+    return (await estoque.todos()).filter(p => p.nome && !(p.qtd === 0)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+  async function imagemDoBlob(blob) {
+    try { return await createImageBitmap(blob); }
+    catch { const u = URL.createObjectURL(blob); try { return await carregarImg(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 5000); } }
+  }
+  // Páginas desenhadas no canvas: 2 colunas x 3 linhas, cabeçalho com a logo e rodapé
+  async function paginasCatalogo(lista) {
+    const R = await carregarRecursos().catch(() => ({ img: {} }));
+    const W = 1080, H = 1760, M = 48, GAP = 36, TOPO = 270, BASE = 120, COLS = 2, LINHAS = 3, POR_PAG = COLS * LINHAS;
+    const cw = (W - 2 * M - GAP * (COLS - 1)) / COLS, ch = (H - TOPO - BASE - GAP * (LINHAS - 1)) / LINHAS, fh = Math.round(ch * 0.56);
+    const total = Math.max(1, Math.ceil(lista.length / POR_PAG));
+    const mes = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    const paginas = [];
+    for (let pg = 0; pg < total; pg++) {
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
+      // cabeçalho
+      const logo = R.img && R.img.logo;
+      if (logo) { const lh = 170, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 50, lw, lh); }
+      g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#3b2418";
+      g.font = "86px Anton, Impact, sans-serif"; g.fillText("CATÁLOGO", W - M, 150);
+      g.font = "600 34px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText(mes.charAt(0).toUpperCase() + mes.slice(1), W - M, 205);
+      g.fillStyle = "#c2410c"; g.fillRect(M, TOPO - 34, W - 2 * M, 5);
+      // produtos
+      const itens = lista.slice(pg * POR_PAG, pg * POR_PAG + POR_PAG);
+      for (let i = 0; i < itens.length; i++) {
+        const p = itens[i], x = M + (i % COLS) * (cw + GAP), y = TOPO + Math.floor(i / COLS) * (ch + GAP);
+        g.save();
+        g.shadowColor = "rgba(60,30,10,.12)"; g.shadowBlur = 24; g.shadowOffsetY = 6;
+        g.fillStyle = "#fff"; caixaArredondada(g, x, y, cw, ch, 28); g.fill();
+        g.restore();
+        // foto (preenche o quadro, cortando as sobras)
+        g.save(); caixaArredondada(g, x, y, cw, ch, 28); g.clip();
+        g.beginPath(); g.rect(x, y, cw, fh); g.clip(); // a foto não passa do quadro dela
+        g.fillStyle = "#efe7de"; g.fillRect(x, y, cw, fh);
+        let im = null;
+        if (p.foto) { try { im = await imagemDoBlob(p.foto); } catch {} }
+        if (im) {
+          const e = Math.max(cw / im.width, fh / im.height), w = im.width * e, h = im.height * e;
+          g.drawImage(im, x + (cw - w) / 2, y + (fh - h) / 2, w, h);
+          if (im.close) im.close();
+        } else {
+          g.fillStyle = "#b9a593"; g.textAlign = "center"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Sem foto", x + cw / 2, y + fh / 2 + 10);
+        }
+        g.restore();
+        // nome (até 2 linhas) e preço
+        g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 32px system-ui, sans-serif";
+        let linhas = quebrarLinhas(g, p.nome, cw - 44, 2);
+        if (!linhas) {
+          const todas = quebrarLinhas(g, p.nome, cw - 44, 99) || [p.nome];
+          let l2 = todas.slice(1).join(" ");
+          while (l2.length > 1 && g.measureText(l2 + "…").width > cw - 44) l2 = l2.slice(0, -1);
+          linhas = [todas[0], l2.trimEnd() + "…"];
+        }
+        linhas.forEach((l, k) => g.fillText(l, x + 22, y + fh + 44 + k * 40));
+        const preco = numero(p.preco);
+        g.fillStyle = "#c2410c";
+        g.font = preco ? 'italic 900 46px MontBlack, "Arial Black", sans-serif' : "700 36px system-ui, sans-serif";
+        g.fillText(preco ? reais(preco) : "Consulte", x + 22, y + ch - 26);
+      }
+      // rodapé
+      g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 32px system-ui, sans-serif";
+      g.fillText(`Peça pelo WhatsApp · ${LOJA}`, W / 2, H - 62);
+      if (total > 1) { g.font = "500 26px system-ui, sans-serif"; g.fillText(`Página ${pg + 1} de ${total}`, W / 2, H - 24); }
+      paginas.push(c);
+    }
+    return paginas;
+  }
+  // PDF simples: cada página é uma imagem JPEG (abre bem no visualizador do WhatsApp)
+  async function pdfDasPaginas(paginas) {
+    const enc = new TextEncoder(), partes = [], offsets = [];
+    let tam = 0;
+    const add = d => { const b = typeof d === "string" ? enc.encode(d) : d; partes.push(b); tam += b.length; };
+    const obj = (n, corpo) => { offsets[n] = tam; add(`${n} 0 obj\n`); corpo(); add("\nendobj\n"); };
+    const imgs = [];
+    for (const c of paginas) imgs.push({ w: c.width, h: c.height, b: new Uint8Array(await (await new Promise(r => c.toBlob(r, "image/jpeg", 0.85))).arrayBuffer()) });
+    const n = imgs.length, PW = 595, kids = imgs.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+    add("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    obj(1, () => add("<< /Type /Catalog /Pages 2 0 R >>"));
+    obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+    imgs.forEach((im, i) => {
+      const pn = 3 + i * 3, PH = Math.round(PW * im.h / im.w), conteudo = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+      obj(pn, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`));
+      obj(pn + 1, () => add(`<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`));
+      obj(pn + 2, () => { add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.b.length} >>\nstream\n`); add(im.b); add("\nendstream"); });
+    });
+    const total = 3 + n * 3, xref = tam;
+    add(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) add(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+    add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new File(partes, `Catalogo ${LOJA}.pdf`, { type: "application/pdf" });
+  }
+  async function gerarCatalogo() {
+    const lista = await produtosDoCatalogo();
+    if (!lista.length) return { vazio: true };
+    const paginas = await paginasCatalogo(lista);
+    const miniaturas = await Promise.all(paginas.map(c => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), "image/jpeg", 0.8))));
+    return { qtd: lista.length, paginas: paginas.length, miniaturas, arquivo: await pdfDasPaginas(paginas) };
+  }
+  async function enviarCatalogo(arquivo) {
+    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      try { await navigator.share({ files: [arquivo], text: `Catálogo ${LOJA}` }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name;
+    document.body.append(a); a.click(); a.remove();
+    toast("Catálogo salvo. No WhatsApp, toque no 📎, depois em Documento, e escolha o catálogo.");
+  }
+  // Cartão no chat: gera sozinho na resposta nova; nas antigas, gera quando ela tocar
+  const catalogosFeitos = new Map(); // id da mensagem -> Promise do catálogo
+  function cartaoCatalogo(idMsg, nova) {
+    const card = document.createElement("div"); card.className = "estq-card catalogo-card";
+    const info = document.createElement("div"); info.className = "cat-info"; card.append(info);
+    const chave = idMsg || "sem-id";
+    const montar = () => {
+      info.textContent = "📖 Montando o catálogo…";
+      card.querySelectorAll(".cat-paginas, .acoes-e").forEach(x => x.remove());
+      if (!catalogosFeitos.has(chave)) catalogosFeitos.set(chave, gerarCatalogo().catch(e => { catalogosFeitos.delete(chave); throw e; }));
+      catalogosFeitos.get(chave).then(r => {
+        if (r.vazio) { card.classList.add("problema"); info.textContent = "📦 O estoque está vazio. Cadastre os produtos no Estoque e peça o catálogo de novo."; return; }
+        card.classList.add("feito");
+        info.innerHTML = "📖 <b>Catálogo pronto</b><br><span></span>";
+        info.querySelector("span").textContent = `${r.qtd} ${r.qtd === 1 ? "produto" : "produtos"} · ${r.paginas} ${r.paginas === 1 ? "página" : "páginas"} · sem as quantidades`;
+        const tira = document.createElement("div"); tira.className = "cat-paginas";
+        r.miniaturas.forEach((u, i) => { const im = document.createElement("img"); im.src = u; im.alt = `Página ${i + 1}`; im.onclick = () => verImagem(im); tira.append(im); });
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "Enviar no WhatsApp";
+        bw.onclick = () => enviarCatalogo(r.arquivo);
+        const bn = document.createElement("button"); bn.className = "e-nao"; bn.textContent = "🔄 Refazer";
+        bn.onclick = () => { catalogosFeitos.delete(chave); montar(); };
+        acoes.append(bw, bn);
+        card.append(tira, acoes);
+        if (nova) rolarFim();
+      }, () => { card.classList.add("problema"); info.textContent = "Não consegui montar o catálogo. Toque em Refazer."; });
+    };
+    if (nova || catalogosFeitos.has(chave)) montar();
+    else {
+      info.textContent = "📖 Catálogo";
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const b = document.createElement("button"); b.className = "e-sim"; b.textContent = "Gerar com o estoque de agora";
+      b.onclick = montar; acoes.append(b); card.append(acoes);
+    }
+    return card;
+  }
+
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
   function cartaoVenda(v, textoDela, nova, idMsg) {
     const nome = (v.produto || "").trim(), qtd = lerQtd(v.quantidade);
@@ -2217,6 +2394,7 @@
       "Perto de uma janela a foto fica mais bonita.",
       "Diga o preço de antes e o de agora: “de 69,90 por 49,90”.",
       "Produto do estoque? Diga: “promoção do jogo de copos 15% mais barato”.",
+      "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
     ];
     $("dicaTexto").textContent = dicas[Math.floor(Math.random() * dicas.length)];
     let telaAntes = null;
