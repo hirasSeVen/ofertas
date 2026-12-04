@@ -3071,7 +3071,23 @@
     const info = document.createElement("div"); card.append(info);
     const escrever = (titulo, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = cliente; if (linha) info.querySelector("span").textContent = linha; };
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
-    if (estado === "sim") { card.classList.add("feito"); escrever("📒 Fiado anotado"); return card; }
+    if (estado === "sim") {
+      card.classList.add("feito"); escrever("📒 Fiado anotado");
+      // conversa reaberta: oferece a notinha de novo, gerada só quando ela pedir
+      if (idMsg) loja.fiado.todos().then(todos => {
+        const reg = todos.find(x => x.msg === idMsg && x.origem === "compra");
+        if (!reg) return;
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const b = document.createElement("button"); b.className = "e-nao"; b.textContent = "🧾 Ver notinha";
+        b.onclick = async () => {
+          b.disabled = true;
+          const deve = centavos(todos.filter(x => !x.quitado && nomeComparavel(x.cliente) === nomeComparavel(reg.cliente)).reduce((s2, x) => s2 + faltaDo(x), 0));
+          try { await mostrarNotinha(card, reg, deve); acoes.remove(); } catch { b.disabled = false; toast("Não consegui montar a notinha."); }
+        };
+        acoes.append(b); card.append(acoes);
+      }).catch(() => {});
+      return card;
+    }
     escrever("📒 Fiado…");
     (async () => {
       // cliente que já tem conta: usa o nome como está lá ("Bruna" -> "Bruna Souza")
@@ -3115,9 +3131,10 @@
         desf.onclick = async () => {
           desf.disabled = true;
           try { await loja.fiado.apagar(reg.id); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
-          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado não foi anotado");
+          decisaoEstq.set(chave, "nao"); limpar(); card.querySelectorAll(".notinha").forEach(x => x.remove()); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado não foi anotado");
         };
         acoes.append(desf); card.append(acoes);
+        if (origem === "compra") mostrarNotinha(card, reg, deve).catch(() => {});
       };
       const nomeDela = nomeComparavel(textoDela).includes(nomeComparavel(dito));
       const valorDela = daVenda || (valor && numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011));
@@ -3214,13 +3231,107 @@
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Extrato ${cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), saldo };
   }
-  async function enviarExtrato(cliente, arquivo) {
+  async function enviarExtrato(cliente, arquivo, oque = "Extrato") {
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-      try { await navigator.share({ files: [arquivo], text: `Extrato de ${cliente} · ${LOJA}` }); return; }
+      try { await navigator.share({ files: [arquivo], text: `${oque} de ${cliente} · ${LOJA}` }); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name; document.body.append(a); a.click(); a.remove();
-    toast("Extrato salvo. Anexe a imagem no WhatsApp da cliente.");
+    toast((oque === "Extrato" ? "Extrato salvo" : oque + " salva") + ". Anexe a imagem no WhatsApp da cliente.");
+  }
+
+  // Notinha de uma compra fiada: cada produto, quantidade, preço de cada um e o total
+  // f = registro do fiado; deveAgora = quanto a cliente deve no total, contando esta compra
+  async function imagemNotinha(f, deveAgora) {
+    const R = await carregarRecursos().catch(() => ({ img: {} }));
+    const W = 1080, M = 60, TOPO = 400, LH = 40, ALT = 92, MAXI = 12;
+    const C_QTD = 640, C_PRECO = 830, LARG = C_QTD - 90 - M;
+    let itens = (f.itens || []).filter(i => i && i.produto && i.qtd).map(i => ({ texto: i.produto, qtd: i.qtd, preco: numero(i.preco) || 0, total: numero(i.total) || centavos((numero(i.preco) || 0) * i.qtd) }));
+    const semItens = !itens.length;
+    if (semItens) itens = [{ texto: f.levou || "Compra", qtd: 0, preco: 0, total: f.valor }];
+    let resto = 0;
+    if (itens.length > MAXI) { resto = itens.length - (MAXI - 1); const extra = itens.splice(MAXI - 1); itens.push({ texto: `Mais ${resto} produtos`, qtd: 0, preco: 0, total: centavos(extra.reduce((s, i) => s + i.total, 0)) }); }
+    const soma = centavos(itens.reduce((s, i) => s + i.total, 0)), valor = centavos(f.valor);
+    const ajuste = semItens ? 0 : centavos(valor - soma);
+    const c = document.createElement("canvas"); c.width = W;
+    let g = c.getContext("2d");
+    g.font = "700 32px system-ui, sans-serif";
+    const quebrar = t => {
+      const out = []; let atual = "";
+      for (const p of String(t).split(/\s+/)) {
+        const tenta = atual ? atual + " " + p : p;
+        if (g.measureText(tenta).width <= LARG || !atual) atual = tenta; else { out.push(atual); atual = p; }
+      }
+      if (atual) out.push(atual);
+      if (out.length > 2) { out.length = 2; out[1] = out[1].replace(/\s*\S*$/, "") + "…"; }
+      return out;
+    };
+    const partes = itens.map(i => quebrar(i.texto)), alturas = partes.map(p => ALT + (p.length - 1) * LH);
+    const meio = alturas.reduce((a, b) => a + b, 0);
+    const linhasExtra = (Math.abs(ajuste) > 0.009 ? 2 : 0) * 58;
+    const rodape = (f.vence ? 56 : 0) + (deveAgora > valor + 0.009 ? 56 : 0);
+    const H = Math.max(810, TOPO + meio + linhasExtra + 40 + 170 + 40 + rodape + 110);
+    c.height = H; g = c.getContext("2d");
+    g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
+    const logo = R.img && R.img.logo;
+    if (logo) { const lh = 160, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
+    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "80px Anton, Impact, sans-serif"; g.fillText("NOTINHA", W - M, 126);
+    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("Compra de " + dataLonga(f.criado || Date.now()), W - M, 180);
+    g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 46px system-ui, sans-serif";
+    const cortar = (t, w) => { let x = t; while (x.length > 1 && g.measureText(x).width > w) x = x.slice(0, -1); return x === t ? t : x.trimEnd() + "…"; };
+    g.fillText(cortar("Cliente: " + f.cliente, W - 2 * M), M, 272);
+    g.fillStyle = "#c2410c"; g.fillRect(M, 306, W - 2 * M, 5);
+    g.fillStyle = "#8a6a55"; g.font = "600 26px system-ui, sans-serif";
+    g.fillText("Produto", M, 364);
+    if (!semItens) { g.textAlign = "right"; g.fillText("Qtd", C_QTD, 364); g.fillText("Preço", C_PRECO, 364); }
+    g.textAlign = "right"; g.fillText("Total", W - M, 364);
+    let topo = TOPO;
+    itens.forEach((it, i) => {
+      const y = topo + 52;
+      if (i % 2 === 0) { g.fillStyle = "#f3ebe1"; g.fillRect(M - 16, topo - 6, W - 2 * M + 32, alturas[i]); }
+      topo += alturas[i];
+      g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 32px system-ui, sans-serif";
+      partes[i].forEach((t, k) => g.fillText(t, M, y + k * LH));
+      g.textAlign = "right"; g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#5b4636";
+      if (it.qtd) g.fillText(it.qtd + "x", C_QTD, y);
+      if (it.qtd && it.preco) g.fillText(reais(it.preco), C_PRECO, y);
+      g.font = "800 32px system-ui, sans-serif"; g.fillStyle = "#3b2418"; g.fillText(reais(it.total), W - M, y);
+    });
+    if (Math.abs(ajuste) > 0.009) {
+      g.font = "600 30px system-ui, sans-serif";
+      [["Soma dos produtos", reais(soma), "#5b4636"], [ajuste < 0 ? "Desconto" : "Acréscimo", (ajuste < 0 ? "− " : "+ ") + reais(Math.abs(ajuste)), ajuste < 0 ? "#2e8b57" : "#5b4636"]].forEach(([t, v, cor], k) => {
+        const y = topo + 46 + k * 58;
+        g.textAlign = "left"; g.fillStyle = "#5b4636"; g.fillText(t, M, y);
+        g.textAlign = "right"; g.fillStyle = cor; g.fillText(v, W - M, y);
+      });
+      topo += linhasExtra;
+    }
+    const yb = topo + 40;
+    g.fillStyle = "#fdecec"; caixaArredondada(g, M - 16, yb, W - 2 * M + 32, 170, 26); g.fill();
+    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText("Total da compra", M + 14, yb + 70);
+    g.font = "600 26px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("Fiado", M + 14, yb + 116);
+    g.textAlign = "right"; g.fillStyle = "#b4232a"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
+    g.fillText(reais(valor), W - M - 14, yb + 112);
+    let yr = yb + 170 + 56;
+    g.textAlign = "center"; g.font = "700 32px system-ui, sans-serif"; g.fillStyle = "#3b2418";
+    if (f.vence) { g.fillText("Pagamento combinado para " + dataLonga(f.vence + "T12:00"), W / 2, yr); yr += 56; }
+    if (deveAgora > valor + 0.009) { g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#5b4636"; g.fillText("Total em aberto na conta: " + reais(deveAgora), W / 2, yr); }
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Agradecemos pela preferência!", W / 2, H - 50);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    return { arquivo: new File([blob], `Notinha ${f.cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob) };
+  }
+  // Mostra a notinha dentro de um cartão, com o botão de enviar
+  async function mostrarNotinha(card, f, deveAgora) {
+    const r = await imagemNotinha(f, deveAgora);
+    card.querySelectorAll(".notinha").forEach(x => x.remove());
+    const caixa = document.createElement("div"); caixa.className = "notinha";
+    const tira = document.createElement("div"); tira.className = "cat-paginas";
+    const im = document.createElement("img"); im.src = r.url; im.alt = "Notinha"; im.onclick = () => verImagem(im); tira.append(im);
+    const acoes = document.createElement("div"); acoes.className = "acoes-e";
+    const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "🧾 Enviar notinha";
+    bw.onclick = () => enviarExtrato(f.cliente, r.arquivo, "Notinha");
+    acoes.append(bw); caixa.append(tira, acoes);
+    card.append(caixa);
   }
   // Pelo chat: "EXTRATO: cliente=..." -> imagem pronta para enviar
   function cartaoExtrato(e) {
@@ -4097,7 +4208,7 @@
       "Diga o preço de antes e o de agora: “de 69,90 por 49,90”.",
       "Produto do estoque? Diga: “promoção do jogo de copos 15% mais barato”.",
       "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
-      "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”.",
+      "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”. O app faz a notinha com cada produto e o total para você enviar a ela.",
       "No Caixa você vê quanto tem em mercadoria e quanto vendeu no mês.",
       "Monte kits no Estoque: “faz um kit com o jogo de cama e a toalha por 189,90”.",
       "Fiado atrasado? Na conta da cliente, toque em “Lembrar de pagar”.",
