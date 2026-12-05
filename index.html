@@ -5133,7 +5133,10 @@
   }).filter(i => i.qtd > 0 && i.nome);
   let filaVendChat = Promise.resolve();
   function cartaoVendedora(vd, textoDela, nova, idMsg, idx) {
-    const acao = String(vd.acao || "").toLowerCase().trim(), dito = String(vd.nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    let acao = String(vd.acao || "").toLowerCase().trim();
+    const dito = String(vd.nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    // "a Joana me devolveu 300 em dinheiro": devolução só com valor, sem produtos, é pagamento
+    if (acao === "devolveu" && !lerItensVend(vd.itens).length && numero(vd.valor)) acao = "pagou";
     if (!dito || !["mandou", "pagou", "devolveu", "vendeu", "nova", "relatorio"].includes(acao)) return null;
     const chave = "vend|" + (idMsg ? idMsg + "|" + (idx || 0) : nomeComparavel(dito) + "|" + acao);
     const estado = decisaoEstq.get(chave);
