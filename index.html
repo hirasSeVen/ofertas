@@ -823,6 +823,13 @@
 
   // ---------- foto ----------
   let fotoAtual = null; // {b64, url, arquivo}
+  // foto ainda sendo preparada: o Enviar espera por ela (senão ela iria na mensagem seguinte)
+  let fotoChegando = null;
+  function prepararFotoDoChat(arq) {
+    const p = prepararFoto(arq), espera = p.then(() => {}, () => {});
+    fotoChegando = espera; espera.then(() => { if (fotoChegando === espera) fotoChegando = null; });
+    return p;
+  }
   async function prepararFoto(arquivo) {
     const url = URL.createObjectURL(arquivo);
     const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
@@ -859,7 +866,7 @@
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    try { fotoAtual = await prepararFoto(f); }
+    try { fotoAtual = await prepararFotoDoChat(f); }
     catch { toast("Não consegui abrir essa foto. Tenta outra."); return; }
     $("fotoMini").src = fotoAtual.url;
     $("fotoEscolhida").classList.remove("hidden");
@@ -943,7 +950,7 @@
       const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
       fechar(); caixa.classList.remove("flash");
       if (destino) { destino.foto(new File([blob], "foto.jpg", { type: "image/jpeg" })); toast("📸 Foto tirada!"); return; }
-      try { fotoAtual = await prepararFoto(new File([blob], "foto.jpg", { type: "image/jpeg" })); }
+      try { fotoAtual = await prepararFotoDoChat(new File([blob], "foto.jpg", { type: "image/jpeg" })); }
       catch { toast("Não consegui usar essa foto. Tenta de novo."); return; }
       $("fotoMini").src = fotoAtual.url;
       $("fotoEscolhida").classList.remove("hidden");
@@ -2387,6 +2394,10 @@
   let ocupado = false;
   async function enviar() {
     if (ocupado) return;
+    if (fotoChegando) { // a foto escolhida ainda está abrindo: espera e manda junto
+      const b = $("enviar"); if (b.disabled) return;
+      b.disabled = true; try { await fotoChegando; await new Promise(r => setTimeout(r, 0)); } finally { b.disabled = false; }
+    }
     const texto = $("texto").value.trim();
     if (!texto && !fotoAtual) { $("texto").focus(); return; }
     if (!fotoAtual && PEDIDO_CATALOGO.test(texto) && !DUVIDA.test(texto)) { catalogoPeloApp(texto); return; }
@@ -3190,6 +3201,66 @@
     toast(partes.join(". ") || "Nada mudou.");
   }
   $("estqPincel").onclick = () => arrumarFotos();
+
+  // ---------- Fotos que ficaram no chat (uma vez, 5/12/2026) ----------
+  // Antes de 5/12 a foto só ia para o estoque quando vinha na mesma mensagem da linha ESTOQUE.
+  // Produto sem foto ganha a foto que ficou guardada: 1º da conversa (a linha ESTOQUE diz qual produto),
+  // 2º do Histórico de anúncios (foto original, quando o texto do anúncio cita o nome de um produto só).
+  async function fotosQueFicaramNoChat() {
+    if (guardar.ler("fotosDoChat") === "1") return;
+    const lista = await estoque.todosOuErro();
+    const sem = lista.filter(p => !p.foto);
+    if (!sem.length) { guardar.salvar("fotosDoChat", "1"); return; }
+    const achados = new Map(); // id do produto -> blob da foto
+    // conversa: a mesma regra de hoje (foto de até 3 mensagens antes da resposta com ESTOQUE)
+    let fotoId = null, msgs = 0;
+    for (const m of conversa) {
+      if (m.role === "user") {
+        const id = m.foto ? m.foto.id : m.fotoId;
+        if (id) { fotoId = id; msgs = 0; } else if (m.texto) msgs++;
+        continue;
+      }
+      const est = String(m.texto || "").match(/^\s*ESTOQUE:\s*(.+)$/im);
+      if (!est) continue;
+      const nome = (est[1].match(/(?:^|;)\s*produto\s*=\s*([^;]+)/i) || [])[1];
+      if (nome && fotoId && msgs <= 3) {
+        const p = lista.find(x => nomeComparavel(x.nome) === nomeComparavel(nome)) || acharProduto(lista, nome);
+        if (p && !p.foto) {
+          const m2 = conversa.find(x => (x.foto ? x.foto.id : x.fotoId) === fotoId);
+          const blob = (m2 && m2.foto && m2.foto.guardar) || await fotosGuardadas.ler(fotoId);
+          if (blob) achados.set(p.id, blob);
+        }
+      }
+      fotoId = null; // a foto foi usada (ou recusada) por essa linha ESTOQUE
+    }
+    // Histórico: o anúncio mais novo que cita o nome inteiro de um único produto (sem foto)
+    const nomes = lista.map(p => ({ p, n: nomeComparavel(p.nome) })).filter(x => x.n);
+    for (const a of await historico.todos()) {
+      if (!(a.original instanceof Blob)) continue;
+      const t = " " + nomeComparavel(a.texto) + " ";
+      const citados = nomes.filter(x => t.includes(" " + x.n + " "));
+      if (citados.length !== 1) continue; // nenhum ou mais de um produto no texto: não dá para saber de qual é a foto
+      const p = citados[0].p;
+      if (!p.foto && !achados.has(p.id)) achados.set(p.id, a.original);
+    }
+    const nomesFeitos = [];
+    for (const [id, blob] of achados) {
+      try {
+        const feito = await emFila(async () => {
+          const a = await produtoAtual(id);
+          if (!a || a.foto) return null;
+          a.foto = blob; await estoque.salvar(a); return a.nome;
+        });
+        if (feito) nomesFeitos.push(feito);
+      } catch (e) { console.error(e); return; } // tenta de novo na próxima vez que abrir
+    }
+    guardar.salvar("fotosDoChat", "1");
+    if (nomesFeitos.length) {
+      toast(`📷 Coloquei a foto do chat em ${nomesFeitos.length === 1 ? "1 produto que estava sem foto" : nomesFeitos.length + " produtos que estavam sem foto"}: ${nomesFeitos.slice(0, 3).join(", ")}${nomesFeitos.length > 3 ? ` e mais ${nomesFeitos.length - 3}` : ""}. Confira no Estoque.`);
+      window.mostrarEstoque && window.mostrarEstoque();
+    }
+  }
+  setTimeout(() => fotosQueFicaramNoChat().catch(e => console.error(e)), 2500);
   // Anúncio de um produto do estoque (CARTAO com estoque=nome):
   // - usa a foto que ela mandou agora ou, sem foto, a do estoque
   // - promoção com desconto (desconto=15% ou desconto=15): o app faz a conta em cima do preço do estoque
