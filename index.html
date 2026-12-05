@@ -127,7 +127,18 @@
   .b-falar.ouvindo { background: #c2410c; color: #fff; animation: pulsar 1s infinite; }
   @keyframes pulsar { 50% { transform: scale(1.08); } }
   html.letra-grande body { zoom: 1.18; }
-  .engrenagem { display: block; margin: 18px 0 0 auto; background: none; border: 0; font-size: 20px; opacity: .45; padding: 6px; cursor: pointer; }
+  /* tela inicial cabe inteira, sem rolar: os botões encolhem para dar lugar aos avisos */
+  #inicio .tela-corpo { display: flex; flex-direction: column; overflow: hidden; position: relative; padding-bottom: 30px; }
+  #inicio .tela-topo { margin-bottom: 8px; }
+  #inicio h2 { margin-bottom: 12px; font-size: clamp(26px, 4.2vh, 34px); }
+  #inicio .grade { flex: 1 1 auto; min-height: 0; max-height: 640px; grid-template-rows: .7fr 1fr 1fr; gap: 12px; }
+  #inicio .bloco { aspect-ratio: auto; min-height: 0; gap: 8px; padding: 8px 6px; }
+  #inicio .bloco svg { width: auto; height: clamp(28px, 7vh, 64px); max-width: 64px; }
+  #inicio #avisosInicio { flex: none; margin-top: 12px; gap: 8px; }
+  #inicio .aviso-i { padding: 9px 12px; }
+  #inicio .dica-card { flex: none; margin-top: 12px; padding-top: 10px; padding-bottom: 10px; }
+  #inicio #avisosInicio:not(:empty) ~ .dica-card { display: none; }
+  .engrenagem { position: absolute; right: 10px; bottom: 2px; background: none; border: 0; font-size: 18px; opacity: .45; padding: 4px; cursor: pointer; line-height: 1; }
   .aj-texto { font-size: 14px; color: #5b6b80; margin: 6px 0 10px; }
   .aj-chave { font: 700 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: center; background: #f3f5fa; border-radius: 12px; padding: 12px 6px; margin-bottom: 10px; user-select: all; word-break: break-all; }
   .pf-mais { margin-top: 14px; color: #5b6b80; font-size: 14px; } .pf-mais summary { cursor: pointer; padding: 6px 0; }
@@ -4594,7 +4605,8 @@
       s: `${rep.p.nome}: você anunciou há ${rep.dias} dias e ainda tem ${textoQtd(rep.p.qtd)}.`,
       acao: () => abrirAnuncioDoHistorico(rep.a), fechar: () => { dispensarRepostar(rep.a); window.atualizarAvisos(); } });
     caixa.textContent = "";
-    avisos.forEach(a => {
+    // letra grande: só o aviso mais importante, para os botões não ficarem pequenos
+    avisos.slice(0, document.documentElement.classList.contains("letra-grande") ? 1 : 2).forEach(a => {
       const b = document.createElement("button"); b.className = "aviso-i " + a.cls;
       if (a.ir) b.dataset.ir = a.ir; else b.onclick = a.acao;
       b.innerHTML = '<span class="ic"></span><div><strong></strong><span></span></div>';
@@ -4645,7 +4657,7 @@
   // letra grande: aumenta o app todo (fica guardado neste celular)
   const letraGrande = () => guardar.ler("letraGrande") === "1";
   const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
-  $("pfLetra").onclick = () => { guardar.salvar("letraGrande", letraGrande() ? "0" : "1"); aplicarLetra(); };
+  $("pfLetra").onclick = () => { guardar.salvar("letraGrande", letraGrande() ? "0" : "1"); aplicarLetra(); window.atualizarAvisos?.(); };
   aplicarLetra();
   // Caixa: o resto fica em "Ver mais"
   $("cxVerMais").onclick = () => { const m = $("cxMais"); m.hidden = !m.hidden; $("cxVerMais").textContent = m.hidden ? "Ver mais ▾ (estoque, mais vendidos, últimas vendas)" : "Ver menos ▴"; };
