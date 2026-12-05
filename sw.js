@@ -59,7 +59,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   // outras páginas (ex.: decifrar.html) não trocam a cópia guardada do app
-  if (req.mode === "navigate") { e.respondWith(fetch(req).catch(async () => (await caches.match(req)) || new Response("Sem internet. Conecte e abra de novo.", { headers: { "content-type": "text/plain; charset=utf-8" } }))); return; }
+  if (req.mode === "navigate") { e.respondWith(fetch(req).catch(async () => (await caches.match(req)) || new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet</title><body style="font:20px system-ui,sans-serif;padding:28px;color:#1e2a3a;background:#f6f7fb"><p>📶 Sem internet. Conecte e abra de novo.</p><button onclick="location.reload()" style="font:700 18px system-ui;padding:14px 22px;border:0;border-radius:12px;background:#2f6fbf;color:#fff">Tentar de novo</button></body></html>', { headers: { "content-type": "text/html; charset=utf-8" } }))); return; }
 
   // arquivos da IA: usa a cópia guardada e só baixa se não tiver (o nome do arquivo muda quando o modelo muda)
   if (url.pathname.includes("/ia/")) {

@@ -201,7 +201,8 @@
   .cx-destaque > span, .cx-destaque > small { color: #fff8e1; } .cx-destaque > strong { color: #fff; font-size: 34px; }
   .cx-sub { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: #1e3a5f; margin: 20px 2px 8px; }
   .cx-duas { display: flex; gap: 12px; } .cx-duas .cx-card { flex: 1; min-width: 0; }
-  .cx-duas .cx-card > strong { font-size: clamp(18px, 6.2vw, 26px); white-space: nowrap; }
+  .cx-duas .cx-card > strong { font-size: clamp(18px, 5.6vw, 26px); white-space: nowrap; }
+  html.letra-grande .cx-duas .cx-card > strong { font-size: 26px; } /* empilhados: sobra espaço para o valor grande */
   html.letra-grande .cx-duas { flex-direction: column; }
   .cx-linha { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #eef0f5; font-size: 15px; }
   .cx-linha:first-child { border-top: 0; padding-top: 0; }
@@ -505,7 +506,7 @@
     <p class="aj-texto">A cópia na nuvem vai trancada com esta chave. Sem ela, a cópia não abre em outro celular. Mande para alguém de confiança.</p>
     <div class="aj-chave" id="ajChave"></div>
     <div class="pf-botoes"><button class="pf-salvar" id="ajChaveEnviar">📤 Enviar a chave</button><button class="pf-restaurar" id="ajChaveCopiar">Copiar</button></div>
-    <button class="pf-salvar" id="ajChaveFeito" hidden style="margin-top:8px;width:100%">✅ Já mandei para alguém</button>
+    <button class="pf-salvar" id="ajChaveFeito" hidden style="margin-top:8px;width:100%;background:#e8f5ee;color:#14532d;border:2px solid #9fd3b4">✅ Já colei e mandei para alguém</button>
   </div>
 </div>
 <div id="contaPopup" class="popup-centro">
@@ -2103,18 +2104,21 @@
         const cs = [];
         // fiado e pagamento juntos ("levou fiado e já me deu 20"): o pagamento espera o fiado ser anotado ou recusado
         let fiadoOk = null; const fiadoFeito = fiado && pago ? new Promise(ok => { fiadoOk = ok; }) : null;
-        try { if (fiado) { const c = cartaoFiado(fiado, vendas || [], textoAcao, nova, idMsg, fiadoOk); cs.push(c); if (!c && fiadoOk) fiadoOk(); } } catch (e) { console.error(e); fiadoOk && fiadoOk(); }
+        try { if (fiado) { const c = cartaoFiado(fiado, vendas || [], textoAcao, nova, idMsg, fiadoOk); cs.push(c); if (!c && fiadoOk) fiadoOk({ estado: "recusado" }); } } catch (e) { console.error(e); fiadoOk && fiadoOk({ estado: "recusado" }); }
         try { if (pago) cs.push(cartaoPago(pago, textoAcao, nova, idMsg, fiadoFeito)); } catch (e) { console.error(e); }
         const ok = cs.filter(Boolean);
         if (ok.length) vaga.replaceWith(...ok); else vaga.remove();
       }, 0);
     }
+    // envio e pagamento da vendedora na mesma resposta: o pagamento sabe se o envio ainda espera o toque dela
+    const acaoVd = vd => String(vd.acao || "").toLowerCase().trim();
+    const envioDaMsg = (vendedoras || []).some(x => acaoVd(x) === "mandou") && (vendedoras || []).some(x => acaoVd(x) === "pagou") ? { pronto: false } : null;
     (vendedoras || []).forEach((vd, i) => {
       const vaga = document.createElement("div"); el.append(vaga);
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
-        try { c = cartaoVendedora(vd, textoAcao, nova, idMsg, i, estoqueParado); } catch (e) { console.error(e); }
+        try { c = cartaoVendedora(vd, textoAcao, nova, idMsg, i, estoqueParado, envioDaMsg); } catch (e) { console.error(e); }
         if (c) vaga.replaceWith(c); else vaga.remove();
       }, 0);
     });
@@ -2214,7 +2218,9 @@
       window.salvarNaNuvem(false, false, true).then(ok => {
         if (ok) toast("Pronto ✅ A cópia na nuvem voltou");
         else if (guardar.ler("pinPedir") === "1") mostrarPin("🔒 Senha (PIN) errada. Digite de novo:");
-        else toast("Senha guardada. A cópia vai para a nuvem quando tiver internet.");
+        else toast(window.motivoNuvem === "pendente" ? "Senha guardada. Abra o Perfil: tem uma cópia de outro celular na nuvem."
+          : window.motivoNuvem === "travada" ? "Senha guardada. A restauração não terminou: restaure de novo no Perfil."
+          : window.motivoNuvem === "ocupada" ? "Senha guardada. Já estou mandando a cópia." : "Senha guardada. A cópia vai para a nuvem quando tiver internet.");
       });
     }
   });
@@ -2326,7 +2332,7 @@
         $("texto").value = (antes ? antes + " " : "") + falado;
         $("texto").dispatchEvent(new Event("input", { bubbles: true }));
       };
-      rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("O microfone está bloqueado. No Chrome, toque em ⋮ › Configurações › Configurações do site › Microfone e permita este site."); else if (e.error === "no-speech") toast("Não ouvi nada. Toque no 🎤 e fale."); else if (e.error === "network") toast("Para falar, precisa de internet."); };
+      rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("O microfone está bloqueado. Abra o app Chrome, toque em ⋮ › Configurações › Configurações do site › Microfone e permita este site. Depois volte aqui."); else if (e.error === "audio-capture") toast("Não consegui usar o microfone. Feche outros apps que usam o microfone e tente de novo."); else if (e.error === "no-speech") toast("Não ouvi nada. Toque no 🎤 e fale."); else if (e.error === "network") toast("Para falar, precisa de internet."); };
       rec.onend = () => { rec = null; b.classList.remove("ouvindo"); b.textContent = "🎤"; };
       try { rec.start(); b.classList.add("ouvindo"); b.textContent = "⏹"; toast("Pode falar… toque de novo para parar"); }
       catch { rec = null; toast("Não consegui ligar o microfone."); }
@@ -2696,6 +2702,11 @@
     // a lista pode ter sido desenhada antes de uma venda: mostra o que está gravado agora
     produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { Object.assign(p, a); preencherCampos(); } }, () => {});
   }
+  // popup aberto: uma venda ou entrada que chega pelo chat atualiza o que ele mostra
+  document.addEventListener("gravou", () => {
+    const p = produtoAberto; if (!p || $("estqPopup").querySelector("input")) return;
+    produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { Object.assign(p, a); preencherCampos(); } }, () => {});
+  });
   function editarCampo(caixa, campo) {
     if (!produtoAberto || caixa.querySelector("input")) return;
     const st = caixa.querySelector("strong"), inp = document.createElement("input");
@@ -2802,7 +2813,8 @@
     let item = await produtoComNome(nome);
     if (item && !confirm(`"${item.nome}" já está no estoque com ${textoQtd(item.qtd)}. Atualizar para ${textoQtd(qtd)} e ${reais(preco)}?`)) return;
     item = item || { nome };
-    item.preco = preco; item.qtd = qtd; item.tipo = novoTipo;
+    item.preco = preco; item.qtd = qtd;
+    if (!item.id || tipoEscolhido) item.tipo = novoTipo; // produto que já existe: o tipo só muda se ela escolheu
     if (novoFotoBlob) item.foto = novoFotoBlob;
     await estoque.salvar(item);
     fecharPop(); window.mostrarEstoque(); toast("Guardado no estoque ✅");
@@ -2872,12 +2884,14 @@
           const agora = await produtoAtual(res.item.id);
           if (!agora) { if (res.antes) throw erroSumiu(res.item.nome); return; } // já foi removido: nada a desfazer
           // produto novo que já vendeu: apagar deixaria a venda sem produto
-          if (!res.antes && (await loja.vendas.todosOuErro()).some(x => x.produtoId === res.item.id)) { temVenda = true; return; }
+          if (!res.antes && ((await loja.vendas.todosOuErro()).some(x => x.produtoId === res.item.id)
+            || kits.todos().some(k => (k.itens || []).some(i => i.produtoId === res.item.id))
+            || colab.todos().some(v => (v.movs || []).some(m => (m.itens || []).some(i => i.produtoId === res.item.id))))) { temVenda = true; return; }
           if (res.antes) {
             // entrada: tira só o que entrou; quantidade nova: volta à antiga só se ninguém mexeu depois
             if (entrada) agora.qtd = Math.max(0, (agora.qtd || 0) - mais);
-            else if ((agora.qtd || 0) === res.item.qtd) agora.qtd = res.antes.qtd;
-            else toast("O estoque mudou depois: a quantidade ficou como está. Confira na tela do Estoque.");
+            // quantidade nova: volta pela diferença (uma venda feita depois continua descontada)
+            else agora.qtd = Math.max(0, (res.antes.qtd || 0) + ((agora.qtd || 0) - (res.item.qtd || 0)));
             // preço e foto voltam só se ainda são os que o cartão gravou (não desfaz uma troca feita depois no Estoque)
             if (Math.abs((agora.preco || 0) - (res.item.preco || 0)) < 0.005) agora.preco = res.antes.preco;
             const mesmaFoto = (a, b) => a === b || (a && b && a.size === b.size && a.type === b.type);
@@ -2886,10 +2900,11 @@
           }
           else await estoque.apagar(res.item.id);
         }); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
-        if (temVenda) { desf.disabled = false; toast("Esse produto já tem venda. Desfaça a venda antes, ou apague o produto na tela do Estoque."); return; }
+        if (temVenda) { desf.disabled = false; toast("Esse produto já foi vendido, está num kit ou com uma vendedora. Para tirar, apague o produto na tela do Estoque."); return; }
         decisaoEstq.set(chave, "nao");
         limpar(); card.classList.remove("feito");
-        escrever("↩️ Desfeito: o estoque ficou como estava");
+        if (entrada) { qtd = mais; entradaPronta = false; } // sem o "fica com" da entrada desfeita
+        escrever("↩️ Desfeito: o estoque voltou ao que era");
       };
       acoes.append(desf); card.append(acoes);
     }
@@ -3376,7 +3391,7 @@
   // Venda pelo chat: "VENDA: produto=...; quantidade=..." -> tira do estoque e mostra quanto sobrou
   // Gravações de estoque e vendas uma de cada vez: duas vendas do mesmo produto não se sobrescrevem
   let filaGravar = Promise.resolve();
-  function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); return r; }
+  function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); r.then(() => document.dispatchEvent(new Event("gravou")), () => {}); return r; }
   const produtoAtual = async id => (await estoque.todosOuErro()).find(x => x.id === id); // erro de leitura sobe: não grava quantidade velha
   // muda um campo do produto na fila, relendo o que está gravado (uma venda pode ter mexido na quantidade)
   function mudarProduto(p, mudar) {
@@ -3436,7 +3451,10 @@
     const f = (await loja.fiado.todos()).find(x => x.msg === venda.msg && x.origem === "compra");
     if (!f) return null;
     // venda recusada: só mexe no fiado cujo valor foi somado das vendas e que tem essa peça
-    if (soDaVenda && (!f.daVenda || !(f.itens || []).some(x => x.produto === (venda.kit || venda.produto)))) return null;
+    const temPeca = (f.itens || []).some(x => x.produto === (venda.kit || venda.produto));
+    // valor combinado ("fiz por 130") com a peça recusada: não mexe no valor, mas avisa
+    if (soDaVenda && !f.daVenda && temPeca) return { combinado: true, cliente: f.cliente, valor: f.valor };
+    if (soDaVenda && !temPeca) return null;
     const v = numero(venda.total) || 0;
     f.valor = centavos(Math.max(0, (f.valor || 0) - v));
     if (f.cheio) f.cheio = centavos(Math.max(0, f.cheio - (numero(venda.totalCheio) || v)));
@@ -3454,6 +3472,7 @@
   const DICA_CREDITO = " Se devolver o dinheiro, toque em \"Devolvi\" na conta dela; se não, ele abate a próxima compra.";
   function avisarFiadoTirado(r) {
     if (!r) return;
+    if (r.combinado) { toast(`O fiado de ${r.cliente} (${reais(r.valor)}) inclui a peça que você recusou. Confira o valor na conta dela.`); return; }
     const base = `Tirei ${reais(r.v)} do fiado de ${r.cliente}.`;
     const abat = r.abateu > 0.009 ? ` Ela já tinha pago ${reais(r.pago)}: ${reais(r.abateu)} abateram o outro fiado dela` : "";
     toast(r.credito ? base + (abat ? abat + ` e sobram ${reais(r.credito)} de crédito.` + DICA_CREDITO : ` Ela já tinha pago ${reais(r.pago)}: fica com ${reais(r.credito)} de crédito.` + DICA_CREDITO) : base + (abat ? abat + "." : ""));
@@ -3525,7 +3544,7 @@
       if (dados.msg) await ajustarVendasDoFiado(dados.msg).catch(() => {});
       const desfazer = () => emFila(async () => {
         // se a venda já foi desfeita (pelo Caixa, por exemplo), não devolve o estoque de novo
-        const gravada = (await loja.vendas.todos()).find(x => x.id === reg.id);
+        const gravada = (await loja.vendas.todosOuErro()).find(x => x.id === reg.id);
         if (!gravada) { Object.assign(p, (await produtoAtual(p.id)) || {}); return; }
         const agora = await produtoAtual(p.id); if (!agora) throw erroSumiu(p.nome);
         await loja.vendas.apagar(reg.id);
@@ -3579,6 +3598,11 @@
           if (!reg) return;
           const cheio = numero(reg.totalCheio) || numero(reg.total) || 0;
           acompanharVendas(card, [reg.id], t => escrever("✅ Venda anotada", `${linhaQtd} · ${valorComAjuste(t, cheio)}`, p.nome));
+          // o botão Desfazer só existe logo depois da venda; depois, diz onde desfazer
+          if (reg.data && hojeISO(new Date(reg.data)) === hojeISO() && !card.querySelector(".dica-desf")) {
+            const d = document.createElement("small"); d.className = "dica-desf"; d.style.cssText = "display:block;margin-top:6px;color:#6b7280";
+            d.textContent = "Para desfazer: Caixa › Ver mais › Últimas vendas."; card.append(d);
+          }
         }).catch(() => {});
         return;
       }
@@ -3711,7 +3735,8 @@
   // - com VENDA na mesma resposta ("a Bruna comprou fiado 2 jogos de copos"): soma as vendas e guarda os produtos
   // - sem venda e sem produto ("a Bruna está me devendo 300"): dívida anterior
   function cartaoFiado(f, vendas, textoDela, nova, idMsg, pronto) {
-    const liberar = () => { if (pronto) { pronto(); pronto = null; } };
+    // avisa o PAGO da mesma mensagem: { estado: "anotado" | "recusado", cliente }
+    const liberar = (res = { estado: "recusado" }) => { if (pronto) { pronto(res); pronto = null; } };
     const dito = String(f.cliente || "").replace(/\s+/g, " ").trim().slice(0, 40);
     if (!dito) return null;
     const chave = "fiado|" + (idMsg || nomeComparavel(dito) + "|" + (f.valor || ""));
@@ -3723,7 +3748,7 @@
     const escrever = (titulo, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = cliente; if (linha) info.querySelector("span").textContent = linha; };
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
     if (estado === "sim") {
-      liberar();
+      liberar({ estado: "anotado", cliente });
       card.classList.add("feito"); escrever("📒 Fiado anotado");
       // conversa reaberta: oferece a notinha de novo, gerada só quando ela pedir
       if (idMsg) loja.fiado.todos().then(todos => {
@@ -3749,6 +3774,7 @@
       const nomes = [...new Map(todosFiados.map(x => [nomeComparavel(x.cliente), x.cliente])).entries()];
       const alvo = nomeComparavel(dito);
       const igual = nomes.find(([n]) => n === alvo), parecidos = nomes.filter(([n, orig]) => n !== alvo && nomeParecido(orig, dito)).slice(0, 3);
+      let escolheu = false; // ela tocou na cliente: não pede de novo para conferir o nome
       if (igual) cliente = igual[1];
       else if (parecidos.length) {
         // "É a Bruna Souza?": ela escolhe antes de anotar, para não criar duas fichas da mesma pessoa
@@ -3759,7 +3785,7 @@
           const outra = document.createElement("button"); outra.className = "e-nao"; outra.textContent = `É outra pessoa (${dito})`; outra.onclick = () => ok(dito); acoes.append(outra);
           card.append(acoes);
         });
-        limpar(); escrever("📒 Fiado…");
+        limpar(); escrever("📒 Fiado…"); escolheu = true;
       }
       // produtos da compra
       const itens = []; let soma = 0, achouTodos = vendas.length > 0;
@@ -3802,6 +3828,8 @@
         return tirou;
       };
       const anotar = async v => {
+        if (!daVenda && idMsg && (decisaoEstq.get("recusa|" + idMsg) || []).some(x => itens.some(i => i.produto === x.produto)))
+          toast(`Esse fiado (${reais(v)}) inclui a peça que você recusou. Confira o valor.`);
         if (tirarRecusadas()) {
           v = valor;
           if (!(v > 0.009)) { decisaoEstq.set(chave, "nao"); card.remove(); liberar(); toast("As peças desse fiado foram recusadas: não anotei nada."); return; }
@@ -3830,19 +3858,21 @@
               if (atual) { await devolverCredito(atual); await loja.fiado.apagar(reg.id); await usarCredito(cliente).catch(() => 0); }
             });
           } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
-          if (jaPago > 0.009) { desf.disabled = false; toast(`Já tem pagamento de ${reais(jaPago)} nessa conta. Desfaça o pagamento antes, no Caixa.`); return; }
+          if (jaPago > 0.009) { desf.disabled = false; toast(`Já tem pagamento de ${reais(jaPago)} nessa conta. Desfaça o pagamento antes, no cartão do pagamento aqui na conversa.`); return; }
           if (idMsg) emFila(() => ajustarVendasDoFiado(idMsg)).catch(() => {});
           decisaoEstq.set(chave, "nao"); limpar(); card.querySelectorAll(".notinha").forEach(x => x.remove()); card.classList.remove("feito"); escrever("↩️ Desfeito: o fiado não foi anotado");
         };
         acoes.append(desf); card.append(acoes);
         if (origem === "compra") mostrarNotinha(card, reg, deve).catch(() => {});
-        liberar();
+        liberar({ estado: "anotado", cliente });
       };
       const outrosNomes = nomes.map(([, o]) => o).filter(o => nomeComparavel(o) !== nomeComparavel(cliente));
-      const nomeDela = nomeNoTexto(dito, textoDela, outrosNomes) && nomeNoTexto(cliente, textoDela, outrosNomes);
+      const nomeDela = escolheu || (nomeNoTexto(dito, textoDela, outrosNomes) && nomeNoTexto(cliente, textoDela, outrosNomes));
       // valor igual à soma das peças pelo preço que ela disse (ex.: "2 por 50 cada" = 100) também vale como dela
       const valorDela = daVenda || (valor && (numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011) || (achouTodos && itens.length && Math.abs(valor - soma) < 0.011 && itens.every(i => numerosDela(textoDela).some(n => Math.abs(n - i.preco) < 0.011)))));
-      if (nova && valor && nomeDela && valorDela) { try { await anotar(valor); toast("Fiado anotado 📒"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+      if (nova && valor && nomeDela && valorDela) {
+        try { await anotar(valor); toast("Fiado anotado 📒"); return; } catch { toast("Não consegui anotar sozinho. Toque em Anotar."); } // sem sair: mostra o botão
+      }
       // algo não bateu ou faltou o valor: ela confirma (e escreve o valor se faltar)
       card.classList.add("problema");
       escrever("📒 Anotar fiado?", valor ? linha(valor) : `Quanto ficou${levou ? " (" + levou + ")" : ""}?`);
@@ -3929,9 +3959,11 @@
     });
     const yb = TOPO + meio + 40;
     g.fillStyle = saldo > 0.009 ? "#fdecec" : "#eaf6ee"; caixaArredondada(g, M - 16, yb, W - 2 * M + 32, 170, 26); g.fill();
-    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(saldo > 0.009 ? "Total em aberto" : "Situação", M + 14, yb + 70);
+    // pagou a mais: o extrato diz o crédito dela, não "Tudo pago"
+    const credito = centavos(fiados.reduce((s2, f) => s2 + Math.max(0, (f.pago || 0) - (f.valor || 0)), 0));
+    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(saldo > 0.009 ? "Total em aberto" : credito > 0.009 ? "Crédito dela" : "Situação", M + 14, yb + 70);
     g.textAlign = "right"; g.fillStyle = saldo > 0.009 ? "#b4232a" : "#2e8b57"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
-    g.fillText(saldo > 0.009 ? reais(saldo) : "Tudo pago ✓", W - M - 14, yb + 112);
+    g.fillText(saldo > 0.009 ? reais(saldo) : credito > 0.009 ? reais(credito) : "Tudo pago ✓", W - M - 14, yb + 112);
     g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Agradecemos pela confiança e preferência!", W / 2, H - 50);
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Extrato ${cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), saldo };
@@ -4001,7 +4033,8 @@
     const partes = itens.map(i => quebrar(i.texto)), alturas = partes.map(p => ALT + (p.length - 1) * LH);
     const meio = alturas.reduce((a, b) => a + b, 0);
     const linhasExtra = (Math.abs(ajuste) > 0.009 ? 2 : 0) * 58;
-    const rodape = (f.vence ? 56 : 0) + (deveAgora > valor + 0.009 ? 56 : 0);
+    const comCredito = deveAgora < valor - 0.009; // parte (ou tudo) já pago com o crédito dela
+    const rodape = (f.vence ? 56 : 0) + (deveAgora > valor + 0.009 || comCredito ? 56 : 0);
     const H = Math.max(810, TOPO + meio + linhasExtra + 40 + 170 + 40 + rodape + 110);
     c.height = H; g = c.getContext("2d");
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
@@ -4048,6 +4081,7 @@
     g.textAlign = "center"; g.font = "700 32px system-ui, sans-serif"; g.fillStyle = "#3b2418";
     if (f.vence) { g.fillText("Pagamento combinado para " + dataLonga(f.vence + "T12:00"), W / 2, yr); yr += 56; }
     if (deveAgora > valor + 0.009) { g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#5b4636"; g.fillText("Total em aberto na conta: " + reais(deveAgora), W / 2, yr); }
+    else if (comCredito) { g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#2e8b57"; g.fillText(`Já pago com crédito: ${reais(centavos(valor - Math.max(0, deveAgora)))} · em aberto: ${reais(Math.max(0, deveAgora))}`, W / 2, yr); }
     g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Agradecemos pela preferência!", W / 2, H - 50);
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Notinha ${f.cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob) };
@@ -4156,17 +4190,24 @@
     if (estado === "sim") { card.classList.add("feito"); escrever("✅ Pagamento recebido"); return card; }
     escrever("💰 Pagamento…");
     (async () => {
+      let quem = cliente, fiadoRecusado = false;
       if (esperarFiado) {
         const t = setTimeout(() => escrever("💰 Pagamento…", "Anote o fiado primeiro (no cartão de cima)."), 600);
-        await esperarFiado; clearTimeout(t); escrever("💰 Pagamento…");
+        const rf = await esperarFiado; clearTimeout(t); escrever("💰 Pagamento…");
+        // fiado recusado: o dinheiro era dessa compra, não anota sozinho na dívida antiga
+        if (rf && rf.estado === "recusado") fiadoRecusado = true;
+        // cliente escolhida no fiado ("É a Bruna Souza"): o pagamento vai para ela
+        else if (rf && rf.cliente && (nomeComparavel(rf.cliente) === nomeComparavel(cliente) || nomeParecido(rf.cliente, cliente))) quem = rf.cliente;
       }
-      const deles = abertosDe(await loja.fiado.todos(), cliente);
+      // crédito devolvido (Desfazer) abate os outros fiados antes de ver quanto ela deve
+      await emFila(() => usarCredito(quem)).catch(() => 0);
+      const deles = abertosDe(await loja.fiado.todos(), quem);
       if (!deles.length) { card.classList.add("problema"); escrever("⚠️ Não achei fiado em aberto", "Confira o nome no Caixa."); return; }
       const nome = deles[0].cliente, deve = centavos(deles.reduce((s, f) => s + faltaDo(f), 0));
       const valor = numero(pg.valor) || deve;
       const fazer = async () => {
         // a conta pode ter mudado no Caixa desde que o cartão apareceu: usa a dívida de agora
-        const agoraDeles = abertosDe(await loja.fiado.todos(), cliente);
+        const agoraDeles = abertosDe(await loja.fiado.todos(), quem);
         const deveAgora = centavos(agoraDeles.reduce((s, f) => s + faltaDo(f), 0));
         const vai = Math.min(numero(pg.valor) || deveAgora, deveAgora);
         if (vai <= 0.009) { decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito"); escrever("✅ Já estava pago", "Não tinha mais nada em aberto.", nome); return; }
@@ -4190,13 +4231,17 @@
       const disseTudo = /\b(tudo|tudinho|toda|total|quit\w*|o que devia|o que deve|zerou)\b/i.test(String(textoDela || ""));
       const valorDela = numero(pg.valor) ? numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011) : disseTudo;
       const outrosNomes = [...new Set((await loja.fiado.todos()).map(f => f.cliente))].filter(o => nomeComparavel(o) !== nomeComparavel(nome));
-      const nomeDela = nomeNoTexto(cliente, textoDela, outrosNomes) && nomeNoTexto(nome, textoDela, outrosNomes);
-      if (nova && valorDela && nomeDela && valor <= deve + 0.009) { try { await fazer(); toast("Pagamento anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+      const nomeDela = (quem !== cliente) || (nomeNoTexto(cliente, textoDela, outrosNomes) && nomeNoTexto(nome, textoDela, outrosNomes));
+      // também é vendedora: pode ser repasse das vendas, não pagamento do fiado
+      const tambemVendedora = colab.todos().some(x => nomeComparavel(x.nome) === nomeComparavel(nome)) && !/fiado|conta|devia|deve|d[ií]vida/i.test(String(textoDela || ""));
+      if (nova && !fiadoRecusado && !tambemVendedora && valorDela && nomeDela && valor <= deve + 0.009) { try { await fazer(); toast("Pagamento anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
       card.classList.add("problema");
       escrever("💰 Anotar pagamento?", `${reais(valor)} · deve ${reais(deve)}`, nome);
       const a = document.createElement("div"); a.className = "alerta-e";
       a.textContent = valor > deve + 0.009 ? `⚠️ Ela só deve ${reais(deve)}. Vou anotar ${reais(deve)}.`
         : !numero(pg.valor) ? `⚠️ Ela pagou tudo (${reais(deve)})? Se foi só uma parte, toque em Agora não e diga o valor aqui.` : !valorDela ? `⚠️ Confira o valor: ${reais(valor)}.` : "";
+      if (fiadoRecusado) avisar(card, "⚠️ O fiado não foi anotado. Esse pagamento é de uma dívida antiga dela?");
+      if (tambemVendedora) avisar(card, `⚠️ ${nome} também é vendedora: confira se é pagamento do fiado (e não repasse das vendas).`);
       if (a.textContent) avisar(card, a.textContent);
       if (!nomeDela) { avisar(card, `⚠️ Confira o nome: ${nome}${tambem(nome, textoDela, outrosNomes)}.`); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
@@ -4400,6 +4445,7 @@
   // Vende n kits: tira cada produto e guarda uma venda por produto, dividindo o valor do kit pelo preço de cada um
   function venderKit(k, n, totalDito, msg, linha) { return emFila(() => venderKit0(k, n, totalDito, msg, linha)); }
   async function venderKit0(k, n, totalDito, msg, linha) {
+    const grupo = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); // as peças desta venda (o Caixa desfaz só elas)
     const prods = await estoque.todos(), res = resolverKit(k, prods);
     if (res.faltando.length) throw new Error("falta " + res.faltando.join(", "));
     const total = centavos(totalDito || k.preco * n);
@@ -4408,7 +4454,7 @@
     const tirado = [], regs = []; // o que já foi feito, para desfazer
     const voltar = () => emFila(async () => {
       // só devolve ao estoque o que ainda não foi desfeito (pelo Caixa, por exemplo)
-      const gravadas = new Map((await loja.vendas.todos()).map(x => [x.id, x]));
+      const gravadas = new Map((await loja.vendas.todosOuErro()).map(x => [x.id, x]));
       for (let x = 0; x < tirado.length; x++) if (regs[x] && gravadas.has(regs[x].id) && !(await produtoAtual(tirado[x].p.id))) throw erroSumiu(tirado[x].p.nome);
       let fiadoTirado = null;
       for (let x = 0; x < tirado.length; x++) {
@@ -4432,7 +4478,7 @@
         const antes = i.p.qtd || 0;
         i.p.qtd = Math.max(0, antes - q); await estoque.salvar(i.p);
         tirado.push({ p: i.p, q: antes - i.p.qtd });
-        regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, saiu: antes - i.p.qtd, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome, ...(msg ? { linha: linha || 0 } : {}) }));
+        regs.push(await loja.vendas.salvar({ produto: i.p.nome, produtoId: i.p.id, tipo: tipoDo(i.p), qtd: q, saiu: antes - i.p.qtd, preco: centavos(parte / q), total: parte, data: Date.now(), msg: msg || null, kit: k.nome, grupo, ...(msg ? { linha: linha || 0 } : {}) }));
       }
     } catch (e) {
       // falhou no meio: devolve o que já tinha saído do estoque e apaga as vendas já gravadas
@@ -4615,7 +4661,7 @@
           await mostrarKits();
           const f = document.createElement("div"); f.className = "kit-feito"; f.textContent = `✅ Venda anotada: ${k.nome} · ${reais(r.total)}`;
           const u = document.createElement("button"); u.textContent = "Desfazer";
-          u.onclick = async () => { try { await r.desfazer(); toast("Venda desfeita"); } catch (e) { toast(e.aviso || "Não consegui desfazer."); } mostrarKits(); };
+          u.onclick = async () => { if (u.disabled) return; u.disabled = true; try { await r.desfazer(); toast("Venda desfeita"); } catch (e) { u.disabled = false; toast(e.aviso || "Não consegui desfazer."); return; } mostrarKits(); };
           f.append(u); caixa.prepend(f);
           window.mostrarEstoque && window.mostrarEstoque();
         } catch (e) { console.error(e); toast("Não consegui anotar a venda."); bv.disabled = false; }
@@ -4734,7 +4780,7 @@
       const b = document.createElement("button"); b.className = "desf"; b.textContent = "Desfazer venda";
       let certeza = 0;
       // kit: o desfazer apaga todas as peças da mesma venda; avisa antes, com o valor do kit inteiro
-      const mesmoKit = x => x.kit === v.kit && (v.msg ? x.msg === v.msg && (x.linha || 0) === (v.linha || 0) : Math.abs(x.data - v.data) < 5000);
+      const mesmoKit = x => x.kit === v.kit && (v.grupo ? x.grupo === v.grupo : v.msg ? x.msg === v.msg && (x.linha || 0) === (v.linha || 0) : Math.abs(x.data - v.data) < 5000);
       const kitTotal = v.kit ? centavos(vendas.filter(mesmoKit).reduce((s2, x) => s2 + (numero(x.total) || 0), 0)) : 0;
       b.onclick = async () => {
         if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = v.kit ? `Toque de novo para desfazer o kit inteiro (${reais(kitTotal)})` : "Toque de novo para desfazer"; setTimeout(() => { if (b.isConnected && Date.now() - certeza >= 3000) { b.classList.remove("certeza"); b.textContent = "Desfazer venda"; } }, 3100); return; }
@@ -4746,7 +4792,7 @@
             const atual = todas.find(x => x.id === v.id);
             if (!atual) return true;
             // venda de kit: desfaz o kit inteiro (todas as peças da mesma venda)
-            const grupo = atual.kit ? todas.filter(x => x.kit === atual.kit && (atual.msg ? x.msg === atual.msg && (x.linha || 0) === (atual.linha || 0) : Math.abs(x.data - atual.data) < 5000)) : [atual];
+            const grupo = atual.kit ? todas.filter(x => x.kit === atual.kit && (atual.grupo ? x.grupo === atual.grupo : atual.msg ? x.msg === atual.msg && (x.linha || 0) === (atual.linha || 0) : Math.abs(x.data - atual.data) < 5000)) : [atual];
             let voltou = false, fiadoTirado = null;
             // erro de leitura sobe (não apaga a venda sem devolver); produto que sumiu do estoque: não apaga e avisa
             const prods = await estoque.todosOuErro();
@@ -5021,7 +5067,9 @@
     if (guardar.ler("nuvemTravada")) avisos.push({ pri: 3, cls: "perigo", ic: "⚠️", t: "A restauração não terminou", s: "Toque aqui e restaure de novo. Até lá, a cópia na nuvem fica parada.", ir: "perfil" });
     // PIN recusado: na frente até do fiado (com letra grande só cabe 1 aviso; resolve com um toque)
     else if (guardar.ler("pinPedir") === "1" && !guardar.ler("pin")) avisos.push({ pri: 2.5, cls: "alerta", ic: "🔒", t: "A cópia na nuvem parou", s: "Toque aqui e digite a senha (PIN) de novo.", ir: "anuncio" });
-    const atrasada = !guardar.ler("nuvemTravada") && !guardar.ler("nuvemPendente") && guardar.ler("nuvemMudou") === "1" && Number(guardar.ler("ultimaNuvem") || 0) && Date.now() - Number(guardar.ler("ultimaNuvem")) > 2 * 86400e3;
+    // 1ª cópia que não sobe há 2 dias (internet fraca, muitas fotos) também conta como atrasada
+    const primeiraParada = !Number(guardar.ler("ultimaNuvem") || 0) && guardar.ler("pin") && Number(guardar.ler("nuvemPrimeira") || 0) && Date.now() - Number(guardar.ler("nuvemPrimeira")) > 2 * 86400e3;
+    const atrasada = !guardar.ler("nuvemTravada") && !guardar.ler("nuvemPendente") && (primeiraParada || guardar.ler("nuvemMudou") === "1" && Number(guardar.ler("ultimaNuvem") || 0) && Date.now() - Number(guardar.ler("ultimaNuvem")) > 2 * 86400e3);
     // cópia parada vem na frente do fiado: com letra grande só cabe 1 aviso, e ela resolve com um toque
     if (atrasada) avisos.push({ pri: 2.5, cls: "alerta", ic: "☁️", t: "A cópia na nuvem está atrasada", s: "Toque aqui para mandar agora. Precisa de internet.", acao: () => window.salvarNuvemAgora?.() });
     if (guardar.ler("nuvemPendente")) avisos.push({ pri: 2.5, cls: "alerta", ic: "☁️", t: "Tem uma cópia sua na nuvem", s: "Trocou de celular? Toque aqui e depois em “Restaurar da nuvem”.", ir: "perfil" });
@@ -5058,10 +5106,10 @@
     $("pfUltima").textContent = t;
     const un = Number(guardar.ler("ultimaNuvem") || 0), pend = guardar.ler("nuvemPendente");
     $("pfNuvem").textContent = guardar.ler("nuvemTravada") ? "⚠️ A última restauração não terminou. Toque em “Restaurar da nuvem” (ou restaure o arquivo) de novo."
-      : guardar.ler("pinPedir") === "1" && !guardar.ler("pin") ? "🔒 A cópia na nuvem parou: o PIN guardado não funcionou. Abra Conversar e digite a senha (PIN) de novo."
+      : guardar.ler("pinPedir") === "1" && !guardar.ler("pin") ? "🔒 A cópia na nuvem parou. Toque em Conversar e digite a senha (PIN) de novo."
       : pend ? `☁️ Achei uma cópia na nuvem de ${new Date(pend).toLocaleDateString("pt-BR")}, de outro celular. Este celular é novo? Então restaure. Se não, toque em “Não, continuar com este celular”: a cópia do outro fica guardada.`
       : un ? `☁️ Última cópia na nuvem: ${new Date(un).toLocaleDateString("pt-BR")} às ${new Date(un).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-      : guardar.ler("pin") ? "☁️ A primeira cópia na nuvem sai em instantes." : "☁️ A cópia na nuvem começa depois da sua primeira conversa (quando você digita a senha, o PIN).";
+      : guardar.ler("pin") ? (Date.now() - Number(guardar.ler("nuvemPrimeira") || Date.now()) > 2 * 86400e3 ? "⚠️ A primeira cópia na nuvem ainda não conseguiu subir. Com Wi-Fi, toque no aviso da tela inicial." : "☁️ A primeira cópia na nuvem sai em instantes.") : "☁️ A cópia na nuvem começa depois da sua primeira conversa (quando você digita a senha, o PIN).";
     $("pfNuvemSalvar").hidden = !pend || !!guardar.ler("nuvemTravada");
     // com a pergunta do celular novo, o destaque fica no Restaurar (o botão que ela deve tocar num celular novo)
     const comPergunta = !$("pfNuvemSalvar").hidden;
@@ -5187,6 +5235,8 @@
     todos() { try { const l = JSON.parse(guardar.ler("colab") || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } },
     gravar(l) { guardar.salvar("colab", JSON.stringify(l)); },
     salvar(v) { const l = this.todos(), i = l.findIndex(x => x.id === v.id); if (i >= 0) l[i] = v; else l.push(v); this.gravar(l); return v; },
+    // para movimento que mexe no estoque: se não gravar (memória cheia), o erro sobe e o estoque volta
+    salvarOuErro(v) { const l = this.todos(), i = l.findIndex(x => x.id === v.id); if (i >= 0) l[i] = v; else l.push(v); localStorage.setItem("colab", JSON.stringify(l)); return v; },
     apagar(id) { this.gravar(this.todos().filter(x => x.id !== id)); },
   };
   const novoIdColab = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -5262,7 +5312,8 @@
       if (!itens.length) return null;
       const agora = colab.todos().find(x => x.id === id) || v;
       agora.movs = [...(agora.movs || []), { id: novoIdColab(), tipo: "envio", data: quando || Date.now(), comissao: v.comissao, itens }];
-      colab.salvar(agora); return agora;
+      try { colab.salvarOuErro(agora); } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
+      return agora;
     });
   }
   // devolução ou "vendeu/ficou com ela": vale o preço médio do que está com ela (a última peça leva o resto dos centavos)
@@ -5289,7 +5340,8 @@
       }
       const agora = colab.todos().find(x => x.id === id) || v;
       agora.movs = [...(agora.movs || []), { id: novoIdColab(), tipo, data: quando || Date.now(), itens }];
-      colab.salvar(agora); return agora;
+      try { colab.salvarOuErro(agora); } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
+      return agora;
     });
   }
   // mercadoria anotada só pelo valor (ex.: o que ela mandou antes do app): não mexe no estoque
@@ -5573,7 +5625,7 @@
     const hItens = itens.length ? alturas.reduce((a, b) => a + b, 0) : ALT;
     const hPag = pagamentos.length ? pagamentos.length * 64 : 64;
     const TOPO = 400;
-    const H = TOPO + hItens + 30 + 3 * 60 + 40 + 90 + hPag + 40 + 170 + (c.valorComEla > 0.009 ? 60 : 0) + 110;
+    const H = TOPO + hItens + 30 + 3 * 60 + 40 + 90 + hPag + 40 + 170 + (c.falta > 0.009 && c.abertoMerc > 0.009 ? 60 : 0) + 110; // mesma condição da linha "Equivale a" 
     cv.height = H; g = cv.getContext("2d");
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
@@ -5698,7 +5750,7 @@
   // troca a comissão de uma ficha e refaz o líquido de cada peça (só para ficha criada com a comissão de sempre)
   const comComissao = (v, com) => { const n = { ...v, comissao: com, movs: (v.movs || []).map(m => m.itens ? { ...m, itens: m.itens.map(i => ({ ...i, liquido: centavos((i.bruto || 0) * (1 - com / 100)) })) } : m) }; delete n.padrao; return n; };
   const fichaComNome = n => colab.todos().find(x => nomeComparavel(x.nome) === nomeComparavel(n)) || null;
-  function cartaoVendedora(vd, textoDela, nova, idMsg, idx, esperarEstoque) {
+  function cartaoVendedora(vd, textoDela, nova, idMsg, idx, esperarEstoque, envio) {
     let acao = String(vd.acao || "").toLowerCase().trim();
     const dito = String(vd.nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
     // "a Joana me devolveu 300 em dinheiro": devolução só com valor, sem produtos, é pagamento
@@ -5706,6 +5758,7 @@
     if (!dito || !["mandou", "pagou", "devolveu", "vendeu", "nova", "relatorio"].includes(acao)) return null;
     const chave = "vend|" + (idMsg ? idMsg + "|" + (idx || 0) : nomeComparavel(dito) + "|" + acao);
     const estado = decisaoEstq.get(chave);
+    if (acao === "mandou" && envio && estado) envio.pronto = true; // conversa reaberta: o envio já foi decidido
     if (estado === "nao") return null;
     if (acao === "relatorio") {
       const card = document.createElement("div"); card.className = "estq-card";
@@ -5774,8 +5827,12 @@
           const val = numero(vd.valor);
           if (!val) return { erro: "Faltou o valor. Diga quanto ela mandou." };
           if (!valorNoTexto(val, textoDela)) { alertas.push(`⚠️ Confira o valor: ${reais(val)}.`); tudoDela = false; }
-          if (val > c.falta + 0.009) { alertas.push(c.falta > 0.009 ? `⚠️ Ela só deve ${reais(c.falta)}.` : "⚠️ Ela não está devendo nada."); tudoDela = false; }
-          plano = { val }; linha = `${reais(val)} · deve ${reais(c.falta)}`;
+          const envioEsperando = envio && !envio.pronto;
+          if (envioEsperando) { alertas.push("⚠️ Anote antes a mercadoria (no cartão de cima)."); tudoDela = false; }
+          else if (val > c.falta + 0.009) { alertas.push(c.falta > 0.009 ? `⚠️ Ela só deve ${reais(c.falta)}.` : "⚠️ Ela não está devendo nada."); tudoDela = false; }
+          // também tem fiado em aberto: pode ser pagamento do fiado, não repasse das vendas
+          if (!/repass|vend|comiss|mercadoria/i.test(String(textoDela || "")) && abertosDe(await loja.fiado.todos(), v.nome).some(f => nomeComparavel(f.cliente) === nomeComparavel(v.nome))) { alertas.push(`⚠️ ${v.nome} também tem fiado: confira se é repasse das vendas.`); tudoDela = false; }
+          plano = { val }; linha = envioEsperando ? reais(val) : `${reais(val)} · deve ${reais(c.falta)}`;
         } else {
           const itens = lerItensVend(vd.itens);
           if (!itens.length) return { erro: acao === "mandou" ? "Faltou dizer os produtos e as quantidades (ou o valor da mercadoria)." : "Faltou dizer os produtos e as quantidades." };
@@ -5823,7 +5880,8 @@
       };
       const fazer = async plano => {
         const r = plano.valorMerc ? colabMandarValor(v.id, plano.valorMerc, plano.quando) : acao === "pagou" ? colabReceber(v.id, plano.val, plano.quando) : acao === "mandou" ? await colabMandar(v.id, plano.escolha, plano.quando) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha, plano.quando);
-        if (!r) throw new Error("nada");
+        if (!r) throw Object.assign(new Error("nada"), { aviso: acao === "mandou" ? "⚠️ O estoque acabou: nada foi mandado." : "⚠️ Ela não tem mais essas peças: nada foi anotado." });
+        if (acao === "mandou" && envio) envio.pronto = true;
         const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
         // o estoque pode ter mudado desde que o cartão apareceu: mostra o que saiu de verdade
         let menos = 0;
@@ -5832,9 +5890,15 @@
           linhaFeita = `${it.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ")} · ${reais(centavos(it.reduce((a, i) => a + (i.bruto || 0), 0)))}` + (plano.quando ? ` · dia ${dataLonga(plano.quando)}` : "");
           if (foi < pedido) menos = foi;
         }
+        // devolveu / vendeu: também mostra o que foi gravado (com ela podia ter menos)
+        if ((acao === "devolveu" || acao === "vendeu") && plano.escolha) {
+          const it = r.movs[r.movs.length - 1].itens || [], pedido = [...plano.escolha.values()].reduce((a, b) => a + b, 0), foi = it.reduce((a, i) => a + (i.qtd || 0), 0);
+          linhaFeita = `${it.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ")} · ${reais(centavos(it.reduce((a, i) => a + (i.bruto || 0), 0)))}` + (acao === "devolveu" ? " · volta para o estoque" : " · conta como venda") + (plano.quando ? ` · dia ${dataLonga(plano.quando)}` : "");
+          if (foi < pedido) menos = foi;
+        }
         decisaoEstq.set(chave, "sim"); decisaoEstq.set(chave + "|v", r.id); limpar(); card.classList.remove("problema"); card.classList.add("feito");
         escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), r.nome, `${linhaFeita} · ${c.falta < -0.009 ? "crédito de " + reais(-c.falta) : "falta pagar " + reais(Math.max(0, c.falta))}`);
-        if (menos) avisar(card, `⚠️ O estoque tinha menos: ${menos > 1 ? `foram só ${menos} peças` : "foi só 1 peça"}.`);
+        if (menos) avisar(card, `⚠️ ${acao === "mandou" ? "O estoque tinha menos" : "Com ela tinha menos"}: ${menos > 1 ? `foram só ${menos} peças` : "foi só 1 peça"}.`);
         if (acao === "devolveu" && c.falta < -0.009) avisar(card, `⚠️ Ela já tinha pago mais do que fica devendo: ficou com crédito de ${reais(-c.falta)}. Confira se a devolução está certa.`);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
@@ -5854,16 +5918,20 @@
       let linhaFeita = "", escolhida = false; // escolhida: ela tocou na vendedora no "Qual Ana?"
       const mostrarConfirmar = async () => {
         const pr = await preparar();
-        if (pr.erro) { card.classList.add("problema"); escrever("⚠️ " + titulos[acao].replace(/^\S+\s/, ""), v.nome, pr.erro); return; }
+        if (pr.erro) { card.classList.add("problema"); escrever("⚠️ " + titulos[acao].replace(/^\S+\s/, ""), v.nome, pr.erro); if (acao === "mandou" && envio) envio.pronto = true; return; }
         linhaFeita = pr.linha;
-        if (nova && pr.tudoDela && !pr.alertas.length) { try { await fazer(pr.plano); toast("Anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+        if (nova && pr.tudoDela && !pr.alertas.length) { try { await fazer(pr.plano); toast("Anotado ✅"); return; } catch (e) { toast(e.aviso || "Não consegui anotar sozinho. Toque em Anotar."); } }
         card.classList.add("problema"); escrever(titulos[acao] + ": anotar?", v.nome, pr.linha);
         pr.alertas.forEach(alerta);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar";
         const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
-        sim.onclick = async () => { sim.disabled = true; try { await fazer(pr.plano); toast("Anotado ✅"); } catch { sim.disabled = false; toast("Não consegui anotar. Tenta de novo."); } };
-        nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+        sim.onclick = async () => {
+          if (acao === "pagou" && envio && !envio.pronto) { toast("Anote antes a mercadoria (no cartão de cima)."); return; }
+          sim.disabled = true;
+          try { await fazer(pr.plano); toast("Anotado ✅"); } catch (e) { if (e.aviso) { limpar(); card.classList.add("problema"); avisar(card, e.aviso); if (acao === "mandou" && envio) envio.pronto = true; return; } sim.disabled = false; toast("Não consegui anotar. Tenta de novo."); }
+        };
+        nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); if (acao === "mandou" && envio) envio.pronto = true; };
         acoes.append(sim, nao); card.append(acoes);
       };
       if (v) { await mostrarConfirmar(); return; }
@@ -5923,9 +5991,12 @@
       // (restauração que parou no meio: o estado está pela metade e o de antes já foi guardado na 1ª tentativa)
       if (!mesmoAssim && !guardar.ler("nuvemTravada") && (guardar.ler("nuvemMudou") === "1" || guardar.ler("nuvemPendente"))) {
         sim.textContent = "Guardando o que ainda não subiu…";
-        if (!(await guardarAntesDeRestaurar())) {
+        const g = await guardarAntesDeRestaurar();
+        if (g !== true) {
           mesmoAssim = true; sim.disabled = nao.disabled = false; sim.textContent = "Restaurar mesmo assim";
-          const av = document.createElement("div"); av.style.cssText = "margin-top:10px;color:#b4232a;font-weight:600"; av.textContent = "⚠️ Tem coisa neste celular que ainda não foi para a nuvem e não consegui guardar agora (sem internet ou sem a senha). Se restaurar, isso some. Para não perder, salve um arquivo antes."; conf.firstChild.after(av);
+          const porque = g.motivo === "pin" ? "a senha (PIN) guardada não funcionou; abra Conversar e digite de novo"
+            : g.motivo === "grande" ? `a cópia está grande (${Math.round(g.mb)} MB)` : g.mb > 8 ? `a cópia está grande (${Math.round(g.mb)} MB) e a internet não deu conta` : "sem internet";
+          const av = document.createElement("div"); av.style.cssText = "margin-top:10px;color:#b4232a;font-weight:600"; av.textContent = `⚠️ Tem coisa neste celular que ainda não foi para a nuvem e não consegui guardar agora (${porque}). Se restaurar, isso some. Para não perder, salve um arquivo antes.`; conf.firstChild.after(av);
           // o destaque vai para o caminho seguro; um botão embaixo do outro, para o texto não quebrar
           conf.querySelector(".pf-botoes").style.flexDirection = "column";
           sim.className = "pf-restaurar"; nao.className = "pf-salvar"; nao.textContent = "💾 Cancelar e salvar um arquivo";
@@ -5977,22 +6048,33 @@
   // identifica este celular na nuvem: uma cópia que ele mesmo mandou (e cuja resposta se perdeu) não o bloqueia
   const meuAparelho = () => { let a = guardar.ler("aparelho"); if (!a) { a = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join(""); guardar.salvar("aparelho", a); } return a; };
   // antes de restaurar: manda o estado atual como cópia extra ("antes de restaurar"), sem trocar a de hoje
+  // devolve true, ou o motivo de não ter guardado: "pin", "grande" (com mb) ou "rede"
   async function guardarAntesDeRestaurar() {
+    nuvemOcupada = true; // o envio automático não sobe junto
     try {
       const atual = await montarCopia();
       if (!temDados(atual)) return true;
-      if (!guardar.ler("pin") || !navigator.onLine) return false;
-      const r = await pedirNuvem({ acao: "salvar", guardar: true, dados: JSON.stringify(await trancar(atual)), aparelho: meuAparelho() });
-      return r.ok;
-    } catch { return false; }
+      if (!guardar.ler("pin")) return { motivo: "pin" };
+      if (!navigator.onLine) return { motivo: "rede" };
+      const dados = JSON.stringify(await trancar(atual)), mb = dados.length / 1e6;
+      if (mb > 90) return { motivo: "grande", mb };
+      const r = await pedirNuvem({ acao: "salvar", guardar: true, dados, aparelho: meuAparelho() }, undefined, 600000);
+      if (r.status === 401) { guardar.salvar("pin", ""); guardar.salvar("pinPedir", "1"); return { motivo: "pin" }; }
+      if (r.status === 413) return { motivo: "grande", mb };
+      return r.ok ? true : { motivo: "rede", mb };
+    } catch { return { motivo: "rede" }; }
+    finally { nuvemOcupada = false; }
   }
   // manter: "Não, continuar com este celular" (a cópia de hoje do outro celular fica guardada como "antes")
   async function salvarNaNuvem(manual, saindo, agora, manter) {
-    if (nuvemOcupada) { if (!manual) agendarNuvem(); else toast("Já estou mandando a cópia. Espere um pouco."); return false; }
+    window.motivoNuvem = ""; // por que não mandou (para a mensagem depois do PIN)
+    if (nuvemOcupada) { window.motivoNuvem = "ocupada"; if (!manual) agendarNuvem(); else toast("Já estou mandando a cópia. Espere um pouco."); return false; }
     // restauração que não terminou: o app está pela metade e não pode trocar a cópia boa da nuvem
-    if (guardar.ler("nuvemTravada")) { if (manual) toast("A restauração não terminou. Restaure de novo no Perfil antes de mandar a cópia."); return false; }
+    if (guardar.ler("nuvemTravada")) { window.motivoNuvem = "travada"; if (manual) toast("A restauração não terminou. Restaure de novo no Perfil antes de mandar a cópia."); return false; }
+    // cópia de outro celular esperando a decisão no Perfil (só "Não, continuar com este celular" manda)
+    if (guardar.ler("nuvemPendente") && !manter) window.motivoNuvem = "pendente";
     const pin = guardar.ler("pin");
-    if (!pin) { if (manual) toast("Abra Conversar e mande uma mensagem para digitar a senha (PIN). Depois tente de novo."); return false; }
+    if (!pin) { if (manual) toast(guardar.ler("pinPedir") === "1" ? "Toque em Conversar e digite a senha (PIN). Depois tente de novo." : "Abra Conversar e mande uma mensagem para digitar a senha (PIN). Depois tente de novo."); return false; }
     const ult = Number(guardar.ler("ultimaNuvem") || 0), mudou = guardar.ler("nuvemMudou") === "1";
     if (!manual && !agora) {
       if (!navigator.onLine) return false;
@@ -6007,24 +6089,31 @@
     try {
       while (Date.now() - ultimaMudanca < 1500) await new Promise(r => setTimeout(r, 500));
       versao = versaoMudanca;
+      if (!ult && !guardar.ler("nuvemPrimeira")) guardar.salvar("nuvemPrimeira", String(Date.now()));
       // celular que nunca mandou: pergunta antes de montar a cópia (montar converte todas as fotos)
       if (!manual && !ult) {
         const r = await pedirNuvem({ acao: "info" });
         if (!r.ok) return false;
         const { copias } = await r.json();
-        if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.atualizarAvisos?.(); return false; }
+        if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.motivoNuvem = "pendente"; window.atualizarAvisos?.(); return false; }
       }
       const copia = await montarCopia();
       if (!temDados(copia)) { if (manual) toast("Ainda não tem nada para guardar."); return false; }
       // automática: manda a base; se outro celular mandou cópia depois, o Worker recusa (409) e o app avisa
-      const base = !manual && guardar.ler("nuvemBase");
+      // o envio manual também manda a base (só o "continuar com este celular" vai sem ela)
+      const base = !manter && guardar.ler("nuvemBase");
       const marcaRest = guardar.ler("nuvemRestaurada");
+      // "continuar com este celular" repetido (resposta perdida): a mesma marca, para o Worker não criar outro "antes"
+      if (manter && !guardar.ler("manterMarca")) guardar.salvar("manterMarca", String(Date.now()));
+      const marcaManter = manter ? guardar.ler("manterMarca") : "";
       const dados = JSON.stringify(await trancar(copia)); mb = dados.length / 1e6;
       if (mb > 90) { if (manual) toast(`A cópia ficou grande demais para a nuvem (${Math.round(mb)} MB). Salve num arquivo em Outras opções.`); return false; }
-      const r = await pedirNuvem({ acao: "salvar", dados, aparelho: meuAparelho(), ...(base ? { base } : {}), ...(marcaRest || manter ? { restaurada: true } : {}), ...(marcaRest ? { restauracao: marcaRest } : {}) }, undefined, manual ? 600000 : 180000);
+      const r = await pedirNuvem({ acao: "salvar", dados, aparelho: meuAparelho(), ...(base ? { base } : {}), ...(marcaRest || manter ? { restaurada: true } : {}), ...(marcaRest || marcaManter ? { restauracao: marcaRest || marcaManter } : {}) }, undefined, manual ? 600000 : 180000);
       if (r.status === 409) {
         const { copias } = await r.json().catch(() => ({}));
         guardar.salvar("nuvemPendente", (copias && copias[0] && copias[0].criado) || new Date().toISOString()); guardar.salvar("ultimaNuvem", "");
+        window.motivoNuvem = "pendente";
+        if (manual) toast("Tem uma cópia mais nova de outro celular na nuvem. Veja no Perfil.");
         return false;
       }
       if (r.status === 401) { guardar.salvar("pin", ""); guardar.salvar("pinPedir", "1"); } // igual à conversa: pede o PIN de novo
@@ -6034,7 +6123,7 @@
       }
       const resp = await r.json().catch(() => ({}));
       if (resp.criado) guardar.salvar("nuvemBase", resp.criado);
-      guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("pinPedir", "");
+      guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("pinPedir", ""); guardar.salvar("manterMarca", "");
       // só apaga a marca que este envio levou (uma restauração feita durante o envio deixa outra)
       if (guardar.ler("nuvemRestaurada") === marcaRest) guardar.salvar("nuvemRestaurada", "");
       if (manual) toast("Cópia salva na nuvem ✅");
