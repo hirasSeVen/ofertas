@@ -119,6 +119,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 6px;
     cursor: pointer; box-shadow: 0 6px 14px rgba(30, 40, 70, .18); transition: transform .12s; -webkit-tap-highlight-color: transparent; }
   .bloco:active { transform: scale(.96); }
+  .preco-envio { display: inline-block; margin-top: 4px; padding: 4px 10px; border: 1px dashed #b9a48f; border-radius: 8px; background: #fffaf3; color: #3b2418; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .preco-envio.mudou { border-style: solid; border-color: #c2410c; background: #fdecdf; color: #c2410c; }
+  .preco-envio-in { margin-top: 4px; width: 110px; padding: 6px 8px; font: inherit; font-size: 16px; border: 2px solid #c2410c; border-radius: 8px; }
   .notas-box { margin-top: 14px; }
   .nota-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee4d8; }
   .notas-box .nota-linha img { width: 46px !important; height: 60px !important; max-width: none; max-height: none !important; flex: none !important; aspect-ratio: auto !important; margin: 0; object-fit: cover; border-radius: 6px; border: 1px solid #e6d9ca; cursor: zoom-in; flex: none; }
@@ -4585,14 +4588,14 @@
   const DATA_NO_TEXTO = /\b(ontem|anteontem|dia\s+\d|\d{1,2}\s*\/\s*\d{1,2}|\d{1,2}\s+do\s+\d{1,2}|\d{1,2}\s+de\s+[a-zç]{3,}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|semana|m[eê]s\s+passado)/i;
 
   // Movimentos (mexem no estoque dentro da fila de gravação, junto com as vendas)
-  async function colabMandar(id, escolha, quando) {
+  async function colabMandar(id, escolha, quando, precos) {
     return emFila(async () => {
       const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
       const prods = await estoque.todos(), itens = [], mexidos = [];
       try {
         for (const [pid, q] of escolha) {
           const p = prods.find(x => x.id === pid); if (!p || !q) continue;
-          const preco = numero(p.preco) || 0, bruto = centavos(preco * q);
+          const preco = precos && precos.has(pid) ? precos.get(pid) : numero(p.preco) || 0, bruto = centavos(preco * q);
           itens.push({ produtoId: p.id, produto: p.nome, qtd: q, preco, bruto, liquido: centavos(bruto * (1 - v.comissao / 100)) });
           mexidos.push({ p, antes: p.qtd || 0 }); p.qtd = Math.max(0, (p.qtd || 0) - q); await estoque.salvar(p);
         }
@@ -4678,7 +4681,7 @@
   };
 
   // Popup da vendedora: situação, ações e movimentos
-  let vendAberta = null, colabEscolha = new Map(), colabUrls = [];
+  let vendAberta = null, colabEscolha = new Map(), colabUrls = [], colabPrecos = new Map();
   const telaVend = qual => ["Ver", "Acao", "Form", "Rel"].forEach(t => { $("colabTela" + t).hidden = t !== qual; });
   function abrirVendedora(id, origem) {
     vendAberta = id; preencherVendedora();
@@ -4725,7 +4728,7 @@
   }
   // escolher produtos com + e − (do estoque, ou do que está com ela)
   function montarEscolha(itens, max, aoMudar) {
-    colabEscolha = new Map(); colabUrls.forEach(u => URL.revokeObjectURL(u)); colabUrls = [];
+    colabEscolha = new Map(); colabPrecos = new Map(); colabUrls.forEach(u => URL.revokeObjectURL(u)); colabUrls = [];
     const caixa = $("colabProdutos"); caixa.textContent = "";
     if (!itens.length) { caixa.textContent = "Não tem produto para escolher."; return; }
     for (const it of itens) {
@@ -4733,6 +4736,29 @@
       if (it.foto) { const im = document.createElement("img"); const u = URL.createObjectURL(it.foto); colabUrls.push(u); im.src = u; im.alt = ""; d.append(im); } else { const s2 = document.createElement("div"); s2.className = "sem"; d.append(s2); }
       const n = document.createElement("div"); n.className = "n"; n.textContent = it.nome;
       const sm = document.createElement("small"); sm.textContent = it.sub; n.append(sm); d.append(n);
+      if (it.precoEditavel) {
+        const bp = document.createElement("button"); bp.type = "button"; bp.className = "preco-envio";
+        const mostrarPreco = () => {
+          const atual = colabPrecos.has(it.chave) ? colabPrecos.get(it.chave) : it.precoEstoque;
+          bp.textContent = `${reais(atual)} ✏️`; bp.classList.toggle("mudou", colabPrecos.has(it.chave));
+          bp.title = colabPrecos.has(it.chave) ? `No estoque: ${reais(it.precoEstoque)}` : "Toque para mudar o preço só deste envio";
+          sm.textContent = colabPrecos.has(it.chave) ? `${it.sub} · estoque ${reais(it.precoEstoque)}` : it.sub;
+        };
+        bp.onclick = () => {
+          const inp = document.createElement("input"); inp.inputMode = "decimal"; inp.className = "preco-envio-in"; inp.setAttribute("aria-label", "Preço deste envio");
+          inp.value = String(colabPrecos.has(it.chave) ? colabPrecos.get(it.chave) : it.precoEstoque).replace(".", ",");
+          const aplicar = () => {
+            const val = numero(inp.value);
+            if (val && Math.abs(val - it.precoEstoque) > 0.004) colabPrecos.set(it.chave, centavos(val)); else colabPrecos.delete(it.chave);
+            it.preco = colabPrecos.has(it.chave) ? colabPrecos.get(it.chave) : it.precoEstoque;
+            aoMudar();
+          };
+          const fim = () => { if (!inp.isConnected) return; aplicar(); inp.replaceWith(bp); mostrarPreco(); };
+          inp.oninput = aplicar; inp.onblur = fim; inp.onkeydown = e => { if (e.key === "Enter") fim(); };
+          bp.replaceWith(inp); inp.focus(); inp.select();
+        };
+        mostrarPreco(); n.append(bp);
+      }
       const passo = document.createElement("div"); passo.className = "passo";
       const menos = document.createElement("button"); menos.type = "button"; menos.textContent = "−"; menos.setAttribute("aria-label", "Menos");
       const q = document.createElement("span"); q.textContent = "0";
@@ -4758,10 +4784,10 @@
       return;
     }
     if (tipo === "envio") {
-      $("colabAcaoDica").textContent = `Toque no + do que você mandou para ${v.nome}. Sai do seu estoque.`;
+      $("colabAcaoDica").textContent = `Toque no + do que você mandou para ${v.nome}. Sai do seu estoque. Para mudar o preço só para ela, toque no preço.`;
       $("colabAcaoOk").textContent = "Anotar mercadoria";
       const prods = (await estoque.todos()).filter(p => p.nome && (p.qtd || 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-      const itens = prods.map(p => ({ chave: p.id, nome: p.nome, foto: p.foto, sub: `${reais(numero(p.preco) || 0)} · tem ${p.qtd}`, preco: numero(p.preco) || 0, qtd: p.qtd }));
+      const itens = prods.map(p => ({ chave: p.id, nome: p.nome, foto: p.foto, sub: `tem ${p.qtd}`, preco: numero(p.preco) || 0, precoEstoque: numero(p.preco) || 0, precoEditavel: true, qtd: p.qtd }));
       montarEscolha(itens, it => it.qtd, () => {
         const bruto = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.preco, 0));
         $("colabAcaoSoma").textContent = bruto ? `${reais(bruto)} em mercadoria · ela fica devendo ${reais(centavos(bruto * fator))} (comissão de ${reais(centavos(bruto - centavos(bruto * fator)))})` : "";
@@ -4821,7 +4847,7 @@
       if (!colabEscolha.size) { toast("Toque no + dos produtos"); return; }
       b.disabled = true;
       try {
-        const r = acaoColab === "envio" ? await colabMandar(id, colabEscolha, quando) : await colabTirar(id, acaoColab, colabEscolha, quando);
+        const r = acaoColab === "envio" ? await colabMandar(id, colabEscolha, quando, colabPrecos) : await colabTirar(id, acaoColab, colabEscolha, quando);
         if (r) toast(acaoColab === "envio" ? "Mercadoria anotada 📦" : acaoColab === "devolucao" ? "Devolução anotada: voltou para o estoque" : "Anotado 🛍️");
       } catch { toast("Não consegui anotar. Tenta de novo."); }
       finally { b.disabled = false; }
