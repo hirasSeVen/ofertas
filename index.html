@@ -119,6 +119,10 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 6px;
     cursor: pointer; box-shadow: 0 6px 14px rgba(30, 40, 70, .18); transition: transform .12s; -webkit-tap-highlight-color: transparent; }
   .bloco:active { transform: scale(.96); }
+  .notas-box { margin-top: 14px; }
+  .nota-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee4d8; }
+  .notas-box .nota-linha img { width: 46px !important; height: 60px !important; max-width: none; max-height: none !important; flex: none !important; aspect-ratio: auto !important; margin: 0; object-fit: cover; border-radius: 6px; border: 1px solid #e6d9ca; cursor: zoom-in; flex: none; }
+  .nota-linha .nome { flex: 1; min-width: 0; font-weight: 700; } .nota-linha .desf { flex: none; } .nota-linha small { display: block; font-weight: 400; color: #7a6a5c; }
   .bloco.largo { grid-column: span 2; aspect-ratio: auto; flex-direction: row; gap: 18px; padding: 22px 12px; font-size: 22px; }
   .bloco svg { width: 64px; height: 64px; }
   .b-estoque { background: #3d7fcf; } .b-anuncio { background: #f0953f; }
@@ -427,6 +431,13 @@
   <div class="hist-folha estq-form" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
     <h3 id="contaNome"></h3>
+    <div class="hist-quando" id="contaDados" style="white-space: pre-line"></div>
+    <button class="k-link" id="contaDadosBtn" type="button">✏️ Celular e endereço (opcional)</button>
+    <div class="lembrete-box" id="contaDadosForm" hidden>
+      <label>Celular (opcional)<input id="contaCel" type="tel" autocomplete="off" placeholder="(11) 99999-9999"></label>
+      <label>Endereço (opcional)<input id="contaEnd" type="text" autocomplete="off" maxlength="160" placeholder="Rua, número, bairro, cidade"></label>
+      <button class="estq-salvar" id="contaDadosSalvar">Salvar</button>
+    </div>
     <div class="cx-card cx-conta"><span>Total em aberto</span><strong id="contaSaldo"></strong></div>
     <div class="conta-linhas" id="contaLinhas"></div>
     <div class="fiado-i conta-acoes" id="contaAcoes">
@@ -441,6 +452,7 @@
       <small>Pode mudar o texto antes de enviar. O extrato vai junto.</small>
       <button class="estq-salvar" id="contaMsgEnviar">Enviar lembrete no WhatsApp</button>
     </div>
+    <div class="notas-box" id="contaNotas"></div>
   </div>
 </div>
 <div id="kitPopup" class="popup-centro">
@@ -487,7 +499,8 @@
       <button class="estq-salvar" id="colabRelatorio">📄 Relatório para a vendedora</button>
       <h4 class="colab-sub">Movimentos</h4>
       <div class="cx-card" id="colabMovs"></div>
-      <button class="k-link" id="colabEditar">✏️ Mudar nome, telefone ou comissão</button>
+      <div class="notas-box" id="colabNotas"></div>
+      <button class="k-link" id="colabEditar">✏️ Mudar nome, celular, endereço ou comissão</button>
     </div>
     <div id="colabTelaAcao" hidden>
       <div class="hist-quando" id="colabAcaoDica"></div>
@@ -507,9 +520,10 @@
     <div id="colabTelaForm" hidden>
       <label>Nome da vendedora<input id="colabFNome" type="text" autocomplete="off" maxlength="40" placeholder="Ex.: Joana"></label>
       <div class="estq-duas">
-        <label>Telefone (opcional)<input id="colabFTel" type="tel" autocomplete="off" placeholder="(11) 99999-9999"></label>
+        <label>Celular (opcional)<input id="colabFTel" type="tel" autocomplete="off" placeholder="(11) 99999-9999"></label>
         <label>Comissão (%)<input id="colabFCom" inputmode="decimal" autocomplete="off" placeholder="20"></label>
       </div>
+      <label>Endereço (opcional)<input id="colabFEnd" type="text" autocomplete="off" maxlength="160" placeholder="Rua, número, bairro, cidade"></label>
       <div class="hist-quando">A comissão nova vale para a mercadoria que você mandar daqui para frente.</div>
       <button class="estq-salvar" id="colabFSalvar">Salvar</button>
       <button class="k-link" id="colabFApagar" hidden>Apagar vendedora</button>
@@ -3277,6 +3291,31 @@
     });
     return { vendas: tabela("vendas"), fiado: tabela("fiado") };
   })();
+  // Notinhas enviadas (cliente ou vendedora): ficam guardadas para sempre, com a data do envio
+  const notinhas = (() => {
+    let banco = null;
+    const abrir = () => banco || (banco = new Promise((ok, erro) => {
+      const r = indexedDB.open("notinhas", 1);
+      r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains("notas")) db.createObjectStore("notas", { keyPath: "id", autoIncrement: true }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    }));
+    const pedir = (modo, fazer) => abrir().then(db => new Promise((ok, erro) => {
+      const t = db.transaction("notas", modo), req = fazer(t.objectStore("notas"));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => erro(t.error);
+    }));
+    return {
+      todos: () => pedir("readonly", st => st.getAll()).then(l => l || []).catch(() => []),
+      salvar: n => pedir("readwrite", st => st.put(n)).then(id => { n.id = id; return n; }),
+      limpar: () => pedir("readwrite", st => st.clear()),
+    };
+  })();
+  // dono: { tipo: "cliente" | "vendedora", chave, nome }
+  const donoCliente = nome => ({ tipo: "cliente", chave: nomeComparavel(nome), nome });
+  const donoVendedora = v => ({ tipo: "vendedora", chave: v.id, nome: v.nome });
+  async function guardarNotinha(dono, arquivo, oque) {
+    try { await notinhas.salvar({ tipo: dono.tipo, chave: dono.chave, nome: dono.nome, oque, imagem: arquivo, nomeArquivo: arquivo.name, data: Date.now() }); }
+    catch (e) { console.error(e); toast("Enviei, mas não consegui guardar a notinha no histórico."); }
+  }
   const centavos = v => Math.round(v * 100) / 100;
   const doisDig = n => String(n).padStart(2, "0");
   const hojeISO = (d = new Date()) => `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`;
@@ -3466,13 +3505,40 @@
     const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Extrato ${cliente}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), saldo };
   }
-  async function enviarExtrato(cliente, arquivo, oque = "Extrato") {
+  async function enviarExtrato(cliente, arquivo, oque = "Extrato", dono = donoCliente(cliente)) {
+    const depois = async () => { await guardarNotinha(dono, arquivo, oque); document.dispatchEvent(new CustomEvent("notinha-guardada", { detail: dono })); };
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-      try { await navigator.share({ files: [arquivo], text: `${oque} de ${cliente} · ${LOJA}` }); return; }
+      try { await navigator.share({ files: [arquivo], text: `${oque} de ${cliente} · ${LOJA}` }); await depois(); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name; document.body.append(a); a.click(); a.remove();
-    toast((oque === "Extrato" ? "Extrato salvo" : oque + " salva") + ". Anexe a imagem no WhatsApp da cliente.");
+    await depois();
+    toast((oque === "Extrato" ? "Extrato salvo" : oque + " salva") + `. Anexe a imagem no WhatsApp ${dono.tipo === "vendedora" ? "da vendedora" : "da cliente"}.`);
+  }
+  // lista "Notinhas enviadas" (as mais novas primeiro), com "Enviado em" e "Enviar de novo"
+  const urlsNotas = new Map();
+  async function mostrarNotinhas(caixa, dono) {
+    (urlsNotas.get(caixa) || []).forEach(u => URL.revokeObjectURL(u)); const urls = []; urlsNotas.set(caixa, urls);
+    const lista = (await notinhas.todos()).filter(n => n.tipo === dono.tipo && n.chave === dono.chave).sort((a, b) => b.data - a.data);
+    caixa.textContent = "";
+    const h = document.createElement("h3"); h.className = "cx-sub"; h.textContent = "🧾 Notinhas enviadas"; caixa.append(h);
+    if (!lista.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.textContent = "Nenhuma ainda. Toda notinha que você enviar fica guardada aqui."; caixa.append(v); return; }
+    let todas = false;
+    const desenhar = () => {
+      caixa.querySelectorAll(".nota-linha, .nota-mais").forEach(x => x.remove());
+      (todas ? lista : lista.slice(0, 5)).forEach(n => {
+        const l = document.createElement("div"); l.className = "nota-linha";
+        const im = document.createElement("img"); const u = URL.createObjectURL(n.imagem); urls.push(u); im.src = u; im.alt = n.oque; im.onclick = () => verImagem(im);
+        const t = document.createElement("div"); t.className = "nome"; t.textContent = n.oque;
+        const sm = document.createElement("small"); const d = new Date(n.data);
+        sm.textContent = `Enviado em ${dataLonga(n.data)} às ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; t.append(sm);
+        const b = document.createElement("button"); b.className = "desf"; b.textContent = "Enviar de novo";
+        b.onclick = () => enviarExtrato(dono.nome, new File([n.imagem], n.nomeArquivo || "Notinha.jpg", { type: n.imagem.type || "image/jpeg" }), n.oque, dono);
+        l.append(im, t, b); caixa.append(l);
+      });
+      if (lista.length > 5 && !todas) { const m = document.createElement("button"); m.className = "k-link nota-mais"; m.textContent = `Ver todas (${lista.length})`; m.onclick = () => { todas = true; desenhar(); }; caixa.append(m); }
+    };
+    desenhar();
   }
 
   // Notinha de uma compra fiada: cada produto, quantidade, preço de cada um e o total
@@ -3738,10 +3804,10 @@
     const marcar = () => { const l = lembretes(); l[nomeComparavel(cliente)] = Date.now(); guardar.salvar("lembretes", JSON.stringify(l)); };
     await copiar(texto);
     if (navigator.canShare && navigator.canShare({ files: [r.arquivo] })) {
-      try { await navigator.share({ files: [r.arquivo], text: texto }); marcar(); return; }
+      try { await navigator.share({ files: [r.arquivo], text: texto }); marcar(); await guardarNotinha(donoCliente(cliente), r.arquivo, "Lembrete com extrato"); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
-    marcar();
+    marcar(); await guardarNotinha(donoCliente(cliente), r.arquivo, "Lembrete com extrato");
     const a = document.createElement("a"); a.href = r.url; a.download = r.arquivo.name; document.body.append(a); a.click(); a.remove();
     toast("Extrato salvo e mensagem copiada. No WhatsApp da cliente, anexe o extrato e cole a mensagem.");
   }
@@ -4237,6 +4303,29 @@
     });
   }
   // Popup da conta: saldo, linha do tempo (compras e pagamentos), receber e enviar extrato
+  // ficha da cliente (opcional): celular e endereço, pelo nome
+  const fichas = {
+    todas: () => { try { return JSON.parse(guardar.ler("clientes") || "{}"); } catch { return {}; } },
+    de: nome => fichas.todas()[nomeComparavel(nome)] || {},
+    salvar: (nome, dados) => { const t = fichas.todas(), k = nomeComparavel(nome); if (dados.celular || dados.endereco) t[k] = { nome, ...dados }; else delete t[k]; guardar.salvar("clientes", JSON.stringify(t)); },
+    gravar: t => guardar.salvar("clientes", JSON.stringify(t || {})),
+  };
+  function mostrarFicha(nome) {
+    const f = fichas.de(nome);
+    $("contaDados").textContent = [f.celular ? `📱 ${f.celular}` : "", f.endereco ? `📍 ${f.endereco}` : ""].filter(Boolean).join("\n");
+    $("contaDados").hidden = !f.celular && !f.endereco;
+    $("contaDadosBtn").textContent = f.celular || f.endereco ? "✏️ Mudar celular ou endereço" : "✏️ Celular e endereço (opcional)";
+    $("contaDadosForm").hidden = true;
+  }
+  $("contaDadosBtn").onclick = () => {
+    const f = fichas.de(contaAberta);
+    $("contaCel").value = f.celular || ""; $("contaEnd").value = f.endereco || "";
+    $("contaDadosForm").hidden = false; $("contaCel").focus();
+  };
+  $("contaDadosSalvar").onclick = () => {
+    fichas.salvar(contaAberta, { celular: $("contaCel").value.trim().slice(0, 20), endereco: $("contaEnd").value.replace(/\s+/g, " ").trim().slice(0, 160) });
+    mostrarFicha(contaAberta); toast("Dados salvos");
+  };
   let contaAberta = null;
   async function abrirConta(nome, origem) {
     contaAberta = nome;
@@ -4247,7 +4336,7 @@
     const nome = contaAberta; if (!nome) return;
     const deles = fiadosDe(await loja.fiado.todos(), nome);
     const saldo = centavos(deles.reduce((s2, f) => s2 + faltaDo(f), 0));
-    $("contaNome").textContent = nome;
+    $("contaNome").textContent = nome; mostrarFicha(nome);
     $("contaSaldo").textContent = saldo > 0.009 ? reais(saldo) : "Tudo pago ✅";
     const caixa = $("contaLinhas"); caixa.textContent = "";
     linhaDoTempo(deles).forEach(l => {
@@ -4259,7 +4348,13 @@
     });
     $("contaAcoes").hidden = saldo <= 0.009; $("contaParte").hidden = true;
     $("contaLembrar").hidden = saldo <= 0.009; $("contaLembrete").hidden = true;
+    mostrarNotinhas($("contaNotas"), donoCliente(nome));
   }
+  document.addEventListener("notinha-guardada", e => {
+    const d = e.detail;
+    if (d.tipo === "cliente" && contaAberta && nomeComparavel(contaAberta) === d.chave) mostrarNotinhas($("contaNotas"), donoCliente(contaAberta));
+    if (d.tipo === "vendedora" && vendAberta === d.chave) mostrarNotinhas($("colabNotas"), d);
+  });
   async function receberDaConta(valor) {
     const deles = abertosDe(await loja.fiado.todos(), contaAberta);
     if (!deles.length) return;
@@ -4401,12 +4496,13 @@
   $("pfSalvar").onclick = async () => {
     const b = $("pfSalvar"); b.disabled = true; b.textContent = "💾 Preparando a cópia…";
     try {
-      const [prods, vendas, fiados, hist] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos()]);
+      const [prods, vendas, fiados, hist, notas] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos(), notinhas.todos()]);
       const copia = {
         app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
         estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
-        vendas, fiado: fiados, kits: kits.todos(), colab: colab.todos(),
+        vendas, fiado: fiados, kits: kits.todos(), colab: colab.todos(), clientes: fichas.todas(),
         historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
+        notinhas: await Promise.all(notas.map(async n => ({ ...n, imagem: n.imagem ? await paraTexto(n.imagem) : null }))),
       };
       const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
       let ok = false;
@@ -4461,7 +4557,7 @@
     };
   }
   const pct = n => String(Math.round(n * 10) / 10).replace(".", ",") + "%"; // n já vem em % (20 = 20%)
-  const itensTexto = itens => itens.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ");
+  const itensTexto = itens => itens.map(i => i.avulso ? i.produto : `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ");
 
   // Data de um movimento: hoje usa a hora de agora; outro dia vale meio-dia daquele dia
   const diaIso = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -4593,13 +4689,15 @@
     const c = contaVendedora(v);
     telaVend("Ver");
     $("colabNome").textContent = v.nome;
-    $("colabInfo").textContent = `Comissão ${pct(v.comissao)}` + (v.telefone ? ` · ${v.telefone}` : "");
+    $("colabInfo").textContent = `Comissão ${pct(v.comissao)}` + (v.telefone ? ` · 📱 ${v.telefone}` : "") + (v.endereco ? `\n📍 ${v.endereco}` : "");
+    $("colabInfo").style.whiteSpace = "pre-line";
     $("colabFalta").textContent = c.falta > 0.009 ? reais(c.falta) : c.falta < -0.009 ? `Pagou ${reais(-c.falta)} a mais` : "Tudo pago ✅";
     $("colabResumo").textContent = `Mercadoria ${reais(c.enviado)} − comissão dela ${reais(c.comissao)} − já pagou ${reais(c.pago)}`;
     const ce = $("colabComEla"); ce.textContent = "";
     if (!c.comEla.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Nenhuma peça com ela agora."; ce.append(d); }
     c.comEla.forEach(i => ce.append(linhaCx(i.produto, i.avulso ? "sem detalhar os produtos" : `${i.qtd} ${i.qtd === 1 ? "peça" : "peças"}`, reais(i.bruto))));
     $("colabDevolveu").disabled = $("colabVendeu").disabled = !c.comEla.length;
+    mostrarNotinhas($("colabNotas"), donoVendedora(v));
     const ml = $("colabMovs"); ml.textContent = "";
     const movs = (v.movs || []).slice().reverse();
     if (!movs.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Ainda não tem movimento."; ml.append(d); }
@@ -4697,13 +4795,13 @@
     const b = $("colabRelatorio"); b.disabled = true; b.textContent = "📄 Montando…";
     try {
       if (relAberto) URL.revokeObjectURL(relAberto.url);
-      relAberto = await imagemRelatorio(v); relAberto.nome = v.nome;
+      relAberto = await imagemRelatorio(v); relAberto.nome = v.nome; relAberto.dono = donoVendedora(v);
       $("colabRelImg").src = relAberto.url; $("colabRelImg").onclick = () => verImagem($("colabRelImg"));
       telaVend("Rel");
     } catch { toast("Não consegui montar o relatório."); }
     finally { b.disabled = false; b.textContent = "📄 Relatório para a vendedora"; }
   };
-  $("colabRelEnviar").onclick = () => { if (relAberto) enviarExtrato(relAberto.nome, relAberto.arquivo, "Prestação de contas"); };
+  $("colabRelEnviar").onclick = () => { if (relAberto) enviarExtrato(relAberto.nome, relAberto.arquivo, "Prestação de contas", relAberto.dono); };
   $("colabRelVoltar").onclick = preencherVendedora;
   $("colabAcaoOk").onclick = async () => {
     const b = $("colabAcaoOk"), id = vendAberta;
@@ -4839,7 +4937,7 @@
     const im = document.createElement("img"); im.src = r.url; im.alt = "Relatório da vendedora"; im.onclick = () => verImagem(im); tira.append(im);
     const acoes = document.createElement("div"); acoes.className = "acoes-e";
     const bw = document.createElement("button"); bw.className = "e-sim"; bw.textContent = "📄 Enviar relatório";
-    bw.onclick = () => enviarExtrato(v.nome, r.arquivo, "Prestação de contas");
+    bw.onclick = () => enviarExtrato(v.nome, r.arquivo, "Prestação de contas", donoVendedora(v));
     acoes.append(bw); caixa.append(tira, acoes); card.append(caixa);
     return r;
   }
@@ -4849,7 +4947,7 @@
   function abrirFormColab(v) {
     formColabId = v ? v.id : null; telaVend("Form");
     $("colabNome").textContent = v ? "Mudar dados" : "Nova vendedora"; $("colabInfo").textContent = "";
-    $("colabFNome").value = v ? v.nome : ""; $("colabFTel").value = v ? v.telefone || "" : "";
+    $("colabFNome").value = v ? v.nome : ""; $("colabFTel").value = v ? v.telefone || "" : ""; $("colabFEnd").value = v ? v.endereco || "" : "";
     $("colabFCom").value = v ? String(v.comissao).replace(".", ",") : "20";
     $("colabFApagar").hidden = !v || (v.movs || []).length > 0;
   }
@@ -4862,7 +4960,7 @@
     const todas = colab.todos();
     if (todas.some(x => x.id !== formColabId && nomeComparavel(x.nome) === nomeComparavel(nome))) { toast("Já tem uma vendedora com esse nome"); return; }
     const v = todas.find(x => x.id === formColabId) || { id: novoIdColab(), movs: [], criado: Date.now() };
-    Object.assign(v, { nome, telefone: $("colabFTel").value.trim().slice(0, 20), comissao: com });
+    Object.assign(v, { nome, telefone: $("colabFTel").value.trim().slice(0, 20), endereco: $("colabFEnd").value.replace(/\s+/g, " ").trim().slice(0, 160), comissao: com });
     colab.salvar(v); vendAberta = v.id; preencherVendedora(); window.mostrarColab();
     toast(formColabId ? "Dados salvos" : "Vendedora cadastrada ✅");
   };
@@ -5064,12 +5162,15 @@
         // primeiro converte tudo; só depois apaga o que está no app
         const prods = await Promise.all(copia.estoque.map(async p => { const x = { ...p }; const f = await deTexto(p.foto); if (f) x.foto = f; else delete x.foto; return x; }));
         const hist = await Promise.all((copia.historico || []).map(async a => { const x = { ...a }; const i = await deTexto(a.imagem), o = await deTexto(a.original); if (i) x.imagem = i; else delete x.imagem; if (o) x.original = o; else delete x.original; return x; }));
+        const notas = await Promise.all((copia.notinhas || []).map(async n => ({ ...n, imagem: await deTexto(n.imagem) }))).then(l => l.filter(n => n.imagem));
         await estoque.limpar(); for (const p of prods) await estoque.colocar(p);
         await loja.vendas.limpar(); for (const v of copia.vendas || []) await loja.vendas.salvar(v);
         await loja.fiado.limpar(); for (const f of copia.fiado || []) await loja.fiado.salvar(f);
         await historico.limpar(); for (const a of hist) await historico.colocar(a);
         if (Array.isArray(copia.kits)) kits.gravar(copia.kits);
         if (Array.isArray(copia.colab)) colab.gravar(copia.colab);
+        if (copia.clientes && typeof copia.clientes === "object") fichas.gravar(copia.clientes);
+        if (Array.isArray(copia.notinhas)) { await notinhas.limpar(); for (const n of notas) await notinhas.salvar(n); }
         conf.hidden = true; toast("Cópia restaurada ✅");
       } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
     };
