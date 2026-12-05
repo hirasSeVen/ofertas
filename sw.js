@@ -1,7 +1,7 @@
 // Deixa o app abrir sem internet e instalar na tela inicial.
 // A página principal vem sempre da internet quando dá (para pegar as atualizações); sem internet, usa a cópia guardada.
 // Fontes, imagens e peças: usa a cópia guardada e atualiza por trás.
-const CACHE = "vendas-v1";
+const CACHE = "vendas-v2"; // mude o número quando trocar fontes, ícones ou imagens com o mesmo nome
 const CACHE_IA = "ia-v1"; // modelo de recorte e onnxruntime (dezenas de MB): guardados de vez, nunca apagados numa atualização
 
 // Cabeçalhos que deixam a página "isolada": assim a IA do fundo pode usar vários núcleos do processador (bem mais rápida).

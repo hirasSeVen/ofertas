@@ -47,9 +47,11 @@
     if (!env || env.app !== "claudia-enxovais-vendas") return mostrar("Esse arquivo não é uma cópia do app.", true);
     let copia = env;
     if (env.cripto) {
+      const iter = env.iteracoes || 200000;
+      if (!(iter >= 100000 && iter <= 1000000)) return mostrar("Essa cópia tem um formato estranho e não foi aberta.", true);
       try {
         const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(norm($("chave").value)), "PBKDF2", false, ["deriveKey"]);
-        const k = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: await deB64(env.sal), iterations: env.iteracoes || 200000 }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        const k = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: await deB64(env.sal), iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
         const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: await deB64(env.iv) }, k, await deB64(env.dados));
         copia = JSON.parse(new TextDecoder().decode(claro));
       } catch { return mostrar("A chave não abriu essa cópia. Confira as letras e os números.", true); }

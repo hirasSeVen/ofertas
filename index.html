@@ -74,9 +74,18 @@
   #camDica { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: max-content; max-width: 90%; text-align: center; background: rgba(0,0,0,.65); color: #fff; font-weight: 700; font-size: 18px; padding: 10px 16px; border-radius: 14px; }
   .cam-barra { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-around; padding: 18px 10px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.7)); }
   .cam-barra button { font: inherit; font-weight: 700; color: #fff; background: rgba(255,255,255,.18); border: 0; border-radius: 12px; padding: 10px 14px; cursor: pointer; }
-  #camTirar { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.5); background-clip: padding-box; padding: 0; }
+  .cam-barra { gap: 12px; }
+  html.letra-grande .cam-barra button:not(#camTirar) { padding: 10px 10px; font-size: 15px; }
+  html.letra-grande #camDica { font-size: 16px; }
+  #camTirar { flex: none; width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,.5); background-clip: padding-box; padding: 0; }
   #camera.flash::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: .8; }
   button.b-foto { border: 0; font-size: 22px; cursor: pointer; }
+  .dica-stories { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 40, .55); display: grid; place-items: center; padding: 20px; }
+  .dica-stories > div { background: #fff; border-radius: 16px; padding: 18px; max-width: 360px; text-align: center; }
+  .dica-stories p { margin: 0 0 14px; font-weight: 700; line-height: 1.4; }
+  .dica-stories button { display: block; width: 100%; font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 12px; margin-top: 8px; cursor: pointer; }
+  .dica-stories .ds-ok { color: #fff; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
+  .dica-stories .ds-nao { background: #f2f4f8; color: #4a5468; }
   .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
@@ -133,7 +142,7 @@
   @keyframes pulsar { 50% { transform: scale(1.08); } }
   html.letra-grande body { zoom: 1.18; }
   /* tela inicial cabe inteira, sem rolar: os botões encolhem para dar lugar aos avisos */
-  #inicio .tela-corpo { display: flex; flex-direction: column; overflow: hidden; position: relative; padding-bottom: 30px; }
+  #inicio .tela-corpo { display: flex; flex-direction: column; overflow: hidden; position: relative; padding-bottom: 40px; }
   #inicio .tela-topo { margin-bottom: 8px; }
   #inicio h2 { margin-bottom: 12px; font-size: clamp(26px, 4.2vh, 34px); }
   #inicio .grade { flex: 1 1 auto; min-height: 0; max-height: 640px; grid-template-rows: .7fr 1fr 1fr; gap: 12px; }
@@ -146,9 +155,9 @@
   #inicio .aviso-i { padding: 9px 12px; }
   #inicio .dica-card { flex: none; margin-top: 12px; padding-top: 10px; padding-bottom: 10px; }
   #inicio #avisosInicio:not(:empty) ~ .dica-card { display: none; }
-  .engrenagem { position: absolute; right: 10px; bottom: 2px; background: none; border: 0; font-size: 18px; opacity: .45; padding: 4px; cursor: pointer; line-height: 1; }
+  .engrenagem { position: absolute; right: 2px; bottom: 0; background: none; border: 0; font-size: 20px; opacity: .75; padding: 10px 12px; cursor: pointer; line-height: 1; }
   .aj-texto { font-size: 14px; color: #5b6b80; margin: 6px 0 10px; }
-  .aj-chave { font: 700 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: center; background: #f3f5fa; border-radius: 12px; padding: 12px 6px; margin-bottom: 10px; user-select: all; word-break: break-all; }
+  .aj-chave { font: 700 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: center; background: #f3f5fa; border-radius: 12px; padding: 12px 6px; margin-bottom: 10px; user-select: all; word-break: normal; overflow-wrap: anywhere; }
   .pf-mais { margin-top: 14px; color: #5b6b80; font-size: 14px; } .pf-mais summary { cursor: pointer; padding: 6px 0; }
   .pf-pin { width: 100%; font-size: 22px; letter-spacing: 6px; text-align: center; padding: 10px; margin: 10px 0 4px; border: 2px solid #c9d3e0; border-radius: 12px; }
   .cx-vermais { display: block; margin: 18px auto 4px; }
@@ -234,7 +243,9 @@
     padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
   .barra-baixo button { background: none; border: 0; padding: 6px 22px; cursor: pointer; color: #6b7385; }
   .barra-baixo button.ativo { color: #1e3a5f; }
-  .barra-baixo svg { width: 26px; height: 26px; display: block; }
+  .barra-baixo svg { width: 26px; height: 26px; display: block; margin: 0 auto; }
+  .barra-baixo button span { display: block; font-size: 12px; font-weight: 700; line-height: 1.1; }
+  .barra-baixo button { padding: 4px 22px; }
   .em-breve { text-align: center; color: #4a5468; padding: 40px 10px; font-size: 18px; }
   .em-breve .grande { font-size: 56px; display: block; margin-bottom: 10px; }
   .voltar { font: inherit; font-weight: 700; font-size: 16px; color: #1e3a5f; background: #e9edf5; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
@@ -369,7 +380,7 @@
 <div id="inicio" class="tela">
   <div class="tela-corpo">
     <p class="tela-topo">Claudia Enxovais</p>
-    <h2>Bem-vindo!</h2>
+    <h2>Bem-vinda!</h2>
     <div class="grade">
       <button class="bloco b-anuncio largo" data-ir="anuncio">
         <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="42" cy="22" r="14"/><path d="M49 34l5 8-10-6"/><path d="M37.5 18a4.5 4.5 0 1 1 6.5 4c-1.5.9-2 2-2 3.5M42 30v.3"/><path d="M27 30H15a9 9 0 0 0-9 9v3a9 9 0 0 0 9 9h2v7l8-7h5a9 9 0 0 0 9-9v-1"/><path d="M14 40h13M14 46h8"/></svg>
@@ -400,8 +411,8 @@
     <button class="engrenagem" id="abrirAjustes" aria-label="Ajustes">⚙️</button>
   </div>
   <nav class="barra-baixo">
-    <button class="ativo" data-ir="" aria-label="Início"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg></button>
-    <button data-ir="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-4.4 4-7 9-7s9 2.6 9 7z"/></svg></button>
+    <button class="ativo" data-ir="" aria-label="Início"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg><span>Início</span></button>
+    <button data-ir="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3 21c0-4.4 4-7 9-7s9 2.6 9 7z"/></svg><span>Perfil</span></button>
   </nav>
 </div>
 <div id="telaHistorico" class="tela hidden">
@@ -2316,7 +2327,20 @@
     const link = linkInteresse(nomeDoAnuncio(texto));
     if (link) await copiar(link);
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-      toast(link ? "Link copiado ✅ Escolha Instagram > Stories e toque no adesivo 🔗 Link para colar" : "Escolha Instagram ou Facebook e toque em Stories");
+      const vezes = Number(guardar.ler("dicaStories") || 0);
+      if (link && vezes < 3) {
+        // o menu de compartilhar cobre a tela: a dica vem antes, e o botão "Entendi" abre o menu
+        const ok = await new Promise(res => {
+          const f = document.createElement("div"); f.className = "dica-stories";
+          f.innerHTML = "<div><p></p><button class='ds-ok'>Entendi, abrir</button><button class='ds-nao'>Cancelar</button></div>";
+          f.querySelector("p").textContent = "Link copiado ✅ No próximo passo escolha Instagram > Stories. Depois toque no adesivo 🔗 Link e cole.";
+          f.querySelector(".ds-ok").onclick = () => { f.remove(); res(true); };
+          f.querySelector(".ds-nao").onclick = () => { f.remove(); res(false); };
+          document.body.append(f);
+        });
+        if (!ok) return;
+        guardar.salvar("dicaStories", String(vezes + 1));
+      } else toast(link ? "Link copiado ✅ Escolha Instagram > Stories e toque no adesivo 🔗 Link para colar" : "Escolha Instagram ou Facebook e toque em Stories");
       try { await navigator.share({ files: [arquivo] }); historico.registrar(texto, arquivo, "st", original); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
@@ -2494,6 +2518,8 @@
     }));
     return {
       todos: () => pedir("readonly", st => st.getAll()).then(l => (l || []).sort((a, b) => (b.criado || 0) - (a.criado || 0))).catch(() => []),
+      // para quem vai gravar: tenta duas vezes e deixa o erro subir (lista vazia cadastraria produto repetido)
+      todosOuErro: () => pedir("readonly", st => st.getAll()).catch(() => pedir("readonly", st => st.getAll())).then(l => l || []),
       salvar: item => { item.atualizado = Date.now(); if (!item.criado) item.criado = item.atualizado; return pedir("readwrite", st => st.put(item)).then(id => { item.id = id; return item; }); },
       apagar: id => pedir("readwrite", st => st.delete(id)),
       limpar: () => pedir("readwrite", st => st.clear()),
@@ -2501,7 +2527,7 @@
     };
   })();
   const nomeComparavel = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-  const produtoComNome = async nome => (await estoque.todos()).find(p => nomeComparavel(p.nome) === nomeComparavel(nome)) || null;
+  const produtoComNome = async nome => (await estoque.todosOuErro()).find(p => nomeComparavel(p.nome) === nomeComparavel(nome)) || null;
   const textoQtd = q => q === 1 ? "1 unidade" : q + " unidades";
   // Tipo de mercadoria: ela escolhe; se não escolheu, o app adivinha pelo nome
   const TIPOS = ["Cozinha", "Mesa", "Cama", "Banho", "Decoração", "Outros"];
@@ -2742,7 +2768,7 @@
     if (!nome || (!preco && !entrada) || qtd === null) return null;
     const acharEste = async () => {
       if (!entrada) return produtoComNome(nome);
-      const lista = await estoque.todos();
+      const lista = await estoque.todosOuErro();
       return (await produtoComNome(nome)) || acharProduto(lista, nome);
     };
     const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + (entrada ? "+" : "") + qtd + "|" + (foto && foto.id || ""));
@@ -2865,9 +2891,10 @@
     if (parecidos.length === 1) return parecidos[0];
     if (parecidos.length > 1) return null;
     // "jogos de copos" acha "Jogo de 6 copos de vidro 250 ml" se for o único com todas as palavras (sem ligar para plural)
-    const sing = w => w.replace(/s$/, "");
+    // plurais: lençóis → lençol, colchões → colchão, edredons → edredom, pastéis → pastel
+    const sing = w => w.replace(/ois$/, "ol").replace(/oes$/, "ao").replace(/aes$/, "ao").replace(/ns$/, "m").replace(/eis$/, "el").replace(/s$/, "");
     const pal = alvo.split(" ").filter(Boolean).map(sing);
-    const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").map(sing); return pal.every(w => px.includes(w)); });
+    const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").filter(Boolean).map(sing); return pal.every(w => px.includes(w)); });
     return cands.length === 1 ? cands[0] : null;
   }
   // Foto do estoque no formato das fotos do chat (guardada para não refazer a cada desenho)
@@ -3386,7 +3413,9 @@
     escrever("🧾 Venda…");
 
     (async () => {
-      const p = acharProduto(await estoque.todos(), nome);
+      let lista;
+      try { lista = await estoque.todosOuErro(); } catch { card.classList.add("problema"); escrever("⚠️ Não consegui ler o estoque", "Feche e abra o app e tente de novo."); return; }
+      const p = acharProduto(lista, nome);
       if (!p) { card.classList.add("problema"); escrever("⚠️ Não achei no estoque", "Confira o nome na tela do Estoque."); return; }
       foto(p);
       if (estado === "sim") {
@@ -3852,7 +3881,7 @@
       const todos = await loja.fiado.todos();
       let deles = fiadosDe(todos, dito);
       if (!deles.length) {
-        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(nomeComparavel(dito)) || nomeComparavel(dito).includes(n)))];
+        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => nomeParecido(n, dito)))];
         if (nomes.length === 1) deles = todos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
       }
       if (!deles.length) { card.classList.add("problema"); info.textContent = `⚠️ Não achei conta de ${dito}. Confira o nome no Caixa.`; return; }
@@ -3985,7 +4014,8 @@
     Object.values(porTipo).forEach(t => { t.valor = centavos(t.valor); });
     const doMes = vendas.filter(v => v.data >= iniMes), deHoje = vendas.filter(v => v.data >= iniHoje), passado = vendas.filter(v => v.data >= iniPassado && v.data < iniMes);
     const top = {};
-    doMes.forEach(v => { const t = top[v.produto] = top[v.produto] || { nome: v.produto, qtd: 0, total: 0 }; t.qtd += v.qtd; t.total = centavos(t.total + v.total); });
+    const nomeAtual = new Map(prods.map(p => [p.id, p.nome]));
+    doMes.forEach(v => { const k = v.produtoId != null && nomeAtual.has(v.produtoId) ? "id" + v.produtoId : v.produto; const t = top[k] = top[k] || { nome: nomeAtual.get(v.produtoId) || v.produto, qtd: 0, total: 0 }; t.qtd += v.qtd; t.total = centavos(t.total + v.total); });
     const abertos = fiados.filter(f => !f.quitado);
     const recebidoMes = centavos(fiados.reduce((s, f) => s + (f.pagamentos || []).filter(p => p.data >= iniMes).reduce((a, p) => a + p.valor, 0), 0));
     return {
@@ -4045,7 +4075,7 @@
       const todos = await loja.fiado.todos();
       let deles = fiadosDe(todos, dito);
       if (!deles.length) {
-        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(nomeComparavel(dito)) || nomeComparavel(dito).includes(n)))];
+        const nomes = [...new Set(todos.map(f => nomeComparavel(f.cliente)).filter(n => nomeParecido(n, dito)))];
         if (nomes.length === 1) deles = todos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
       }
       if (!deles.length) { card.classList.add("problema"); info.textContent = `⚠️ Não achei conta de ${dito}. Confira o nome no Caixa.`; return; }
@@ -4083,7 +4113,8 @@
     const itens = k.itens.map(i => ({ ...i, p: prods.find(p => p.id === i.produtoId) || acharProduto(prods, i.produto) }));
     const faltando = itens.filter(i => !i.p).map(i => i.produto);
     const soma = centavos(itens.reduce((s2, i) => s2 + (i.p ? (numero(i.p.preco) || 0) * i.qtd : 0), 0));
-    const montaveis = faltando.length ? 0 : Math.min(...itens.map(i => Math.floor((i.p.qtd || 0) / i.qtd)));
+    const precisa = new Map(); itens.forEach(i => { if (i.p) precisa.set(i.p.id, (precisa.get(i.p.id) || 0) + i.qtd); });
+    const montaveis = faltando.length ? 0 : Math.min(...itens.map(i => Math.floor((i.p.qtd || 0) / precisa.get(i.p.id))));
     return { itens, faltando, soma, montaveis };
   }
   function nomeAutoKit(itens) {
@@ -4159,7 +4190,9 @@
   async function venderKit0(k, n, totalDito, msg, linha) {
     const prods = await estoque.todos(), res = resolverKit(k, prods);
     if (res.faltando.length) throw new Error("falta " + res.faltando.join(", "));
-    const total = centavos(totalDito || k.preco * n), base = res.itens.reduce((s2, i) => s2 + (numero(i.p.preco) || 0) * i.qtd, 0) || res.itens.length;
+    const total = centavos(totalDito || k.preco * n);
+    const semPreco = res.itens.every(i => !numero(i.p.preco));
+    const peso = i => semPreco ? i.qtd : (numero(i.p.preco) || 0) * i.qtd, base = res.itens.reduce((s2, i) => s2 + peso(i), 0) || 1;
     const tirado = [], regs = []; // o que já foi feito, para desfazer
     const voltar = () => emFila(async () => {
       // só devolve ao estoque o que ainda não foi desfeito (pelo Caixa, por exemplo)
@@ -4181,7 +4214,7 @@
     try {
       for (let x = 0; x < res.itens.length; x++) {
         const i = res.itens[x], q = i.qtd * n;
-        const parte = x === res.itens.length - 1 ? centavos(total - usado) : centavos(total * ((numero(i.p.preco) || 1) * i.qtd) / base);
+        const parte = x === res.itens.length - 1 ? centavos(total - usado) : centavos(total * peso(i) / base);
         usado = centavos(usado + parte);
         const antes = i.p.qtd || 0;
         i.p.qtd = Math.max(0, antes - q); await estoque.salvar(i.p);
@@ -4469,7 +4502,7 @@
     $("cxColabBloco").hidden = !vend.length;
     if (vend.length) {
       const bx = $("cxColab"); bx.innerHTML = "<span>A receber das vendedoras</span><strong></strong><small></small>";
-      bx.querySelector("strong").textContent = reais(centavos(vend.reduce((s2, x) => s2 + x.falta, 0)));
+      bx.querySelector("strong").textContent = reais(centavos(vend.reduce((s2, x) => s2 + Math.max(0, x.falta), 0)));
       bx.querySelector("small").textContent = `${reais(centavos(vend.reduce((s2, x) => s2 + x.abertoMerc, 0)))} em mercadoria ainda não paga · toque para ver`;
     }
     // últimas vendas (desfazer devolve ao estoque; precisa tocar duas vezes)
@@ -4769,7 +4802,8 @@
   };
   $("ajChaveCopiar").onclick = async () => { await copiar(chaveCopia()); $("ajChaveFeito").hidden = false; toast("Chave copiada ✅ Cole para alguém de confiança"); };
   $("ajChaveFeito").onclick = () => { chaveGuardada(); $("ajChaveFeito").hidden = true; toast("Pronto ✅"); };
-  window.abrirAjustes = () => $("abrirAjustes").click();
+  // pelo aviso "Mande a chave": abre já mostrando a chave e o botão de enviar (com letra grande ficavam embaixo)
+  window.abrirAjustes = () => { $("abrirAjustes").click(); setTimeout(() => $("ajChaveEnviar").scrollIntoView({ block: "center", behavior: "smooth" }), 350); };
   // letra grande: aumenta o app todo (fica guardado neste celular)
   const letraGrande = () => guardar.ler("letraGrande") === "1";
   const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("texto").placeholder = letraGrande() ? "Escreva..." : "Escreva aqui..."; $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
@@ -4803,7 +4837,9 @@
     return { app: "claudia-enxovais-vendas", versao: 2, criado: copia.criado, cripto: "AES-GCM-256", kdf: "PBKDF2-SHA256", iteracoes: iter, sal: await paraB64(sal), iv: await paraB64(iv), dados: await paraB64(dados) };
   }
   async function destrancar(env, chave) {
-    const k = await chaveAes(chave, await deB64(env.sal), env.iteracoes || 200000);
+    const iter = env.iteracoes || 200000;
+    if (!(iter >= 100000 && iter <= 1000000)) throw new Error("cópia estranha");
+    const k = await chaveAes(chave, await deB64(env.sal), iter);
     const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: await deB64(env.iv) }, k, await deB64(env.dados));
     return JSON.parse(new TextDecoder().decode(claro));
   }
@@ -4924,8 +4960,9 @@
       const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
       const prods = await estoque.todos(), itens = [], mexidos = [];
       try {
-        for (const [pid, q] of escolha) {
+        for (let [pid, q] of escolha) {
           const p = prods.find(x => x.id === pid); if (!p || !q) continue;
+          q = Math.min(q, p.qtd || 0); if (!q) continue; // não manda mais do que tem no estoque
           const preco = precos && precos.has(pid) ? precos.get(pid) : numero(p.preco) || 0, bruto = centavos(preco * q);
           itens.push({ produtoId: p.id, produto: p.nome, qtd: q, preco, bruto, liquido: centavos(bruto * (1 - v.comissao / 100)) });
           mexidos.push({ p, antes: p.qtd || 0 }); p.qtd = Math.max(0, (p.qtd || 0) - q); await estoque.salvar(p);
@@ -4995,7 +5032,7 @@
   // Tela "Colaboradores": total a receber e uma linha por vendedora
   window.mostrarColab = () => {
     const lista = colab.todos().map(v => ({ v, c: contaVendedora(v) }));
-    const total = centavos(lista.reduce((s2, x) => s2 + x.c.falta, 0)), comElas = centavos(lista.reduce((s2, x) => s2 + x.c.abertoMerc, 0));
+    const total = centavos(lista.reduce((s2, x) => s2 + Math.max(0, x.c.falta), 0)), comElas = centavos(lista.reduce((s2, x) => s2 + x.c.abertoMerc, 0));
     $("colabTotal").textContent = reais(total);
     $("colabTotalInfo").textContent = lista.length ? `${reais(comElas)} em mercadoria ainda não paga (preço de venda)` : "";
     const caixa = $("colabLista"); caixa.textContent = "";
@@ -5004,7 +5041,7 @@
       const d = document.createElement("button"); d.className = "fiado-i";
       d.style.cssText = "display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer";
       d.innerHTML = '<div class="topo-f"><strong></strong><b></b></div><div class="info-f"></div>';
-      d.querySelector("strong").textContent = v.nome; d.querySelector("b").textContent = c.falta > 0.009 ? reais(c.falta) : "em dia";
+      d.querySelector("strong").textContent = v.nome; d.querySelector("b").textContent = c.falta > 0.009 ? reais(c.falta) : c.falta < -0.009 ? `crédito ${reais(-c.falta)}` : "em dia";
       d.querySelector(".info-f").textContent = `comissão ${pct(v.comissao)}` + (c.abertoMerc > 0.009 ? ` · ${reais(c.abertoMerc)} em mercadoria não paga` : "");
       d.onclick = () => abrirVendedora(v.id, d);
       caixa.append(d);
@@ -5469,7 +5506,8 @@
         if (!r) throw new Error("nada");
         const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
         decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
-        escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), r.nome, `${linhaFeita} · falta pagar ${reais(c.falta)}`);
+        escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), r.nome, `${linhaFeita} · ${c.falta < -0.009 ? "crédito de " + reais(-c.falta) : "falta pagar " + reais(Math.max(0, c.falta))}`);
+        if (acao === "devolveu" && c.falta < -0.009) avisar(card, `⚠️ Ela já tinha pago mais do que fica devendo: ficou com crédito de ${reais(-c.falta)}. Confira se a devolução está certa.`);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
         d.onclick = async () => {
@@ -5541,10 +5579,11 @@
         await loja.vendas.limpar(); for (const v of copia.vendas || []) await loja.vendas.salvar(v);
         await loja.fiado.limpar(); for (const f of copia.fiado || []) await loja.fiado.salvar(f);
         await historico.limpar(); for (const a of hist) await historico.colocar(a);
-        if (Array.isArray(copia.kits)) kits.gravar(copia.kits);
-        if (Array.isArray(copia.colab)) colab.gravar(copia.colab);
-        if (copia.clientes && typeof copia.clientes === "object") fichas.gravar(copia.clientes);
-        if (Array.isArray(copia.notinhas)) { await notinhas.limpar(); for (const n of notas) await notinhas.salvar(n); }
+        // "troca tudo": o que não veio na cópia (cópia antiga) fica vazio, para não misturar com o de agora
+        kits.gravar(Array.isArray(copia.kits) ? copia.kits : []);
+        colab.gravar(Array.isArray(copia.colab) ? copia.colab : []);
+        fichas.gravar(copia.clientes && typeof copia.clientes === "object" ? copia.clientes : {});
+        await notinhas.limpar(); for (const n of notas) await notinhas.salvar(n);
         conf.hidden = true; toast("Cópia restaurada ✅");
         guardar.salvar("nuvemTravada", "");
         if (depois) depois();
@@ -5560,7 +5599,7 @@
   const NUVEM_URL = IA_URL.replace(/\/chat$/, "/backup");
   const pedirNuvem = (corpo, pin = guardar.ler("pin")) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }), signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined });
   const temDados = c => c.estoque.length || c.vendas.length || c.fiado.length || c.colab.length || c.historico.length || c.notinhas.length || Object.keys(c.clientes || {}).length;
-  let nuvemOcupada = false, versaoMudanca = 0;
+  let nuvemOcupada = false, versaoMudanca = 0, ultimaMudanca = 0;
   async function salvarNaNuvem(manual, saindo) {
     if (nuvemOcupada) { if (!manual) agendarNuvem(); return false; }
     if (!manual && guardar.ler("nuvemTravada")) return false; // restauração que não terminou
@@ -5576,9 +5615,10 @@
       if (desde < espera) { agendarNuvem(espera - desde + 1000); return false; }
     }
     nuvemOcupada = true;
-    const versao = versaoMudanca;
-    let enviou = false;
+    let enviou = false, versao = versaoMudanca;
     try {
+      while (Date.now() - ultimaMudanca < 1500) await new Promise(r => setTimeout(r, 500));
+      versao = versaoMudanca;
       const copia = await montarCopia();
       if (!temDados(copia)) { if (manual) toast("Ainda não tem nada para guardar."); return false; }
       if (!manual && !ult) {
@@ -5618,7 +5658,7 @@
   const NUVEM_INTERVALO = 15 * 60e3; // cada envio grava no KV, que tem limite diário de gravações
   let nuvemTimer = null;
   function agendarNuvem(ms = 30000) { clearTimeout(nuvemTimer); nuvemTimer = setTimeout(() => salvarNaNuvem(false), ms); }
-  function marcarMudanca() { versaoMudanca++; guardar.salvar("nuvemMudou", "1"); agendarNuvem(); }
+  function marcarMudanca() { versaoMudanca++; ultimaMudanca = Date.now(); guardar.salvar("nuvemMudou", "1"); agendarNuvem(); }
   window.marcarMudanca = marcarMudanca;
   const BANCOS_DA_LOJA = new Set(["estoque", "loja", "historico", "notinhas"]);
   for (const m of ["put", "add", "delete", "clear"]) {
@@ -5634,9 +5674,13 @@
   window.salvarNaNuvem = salvarNaNuvem;
   // PIN digitado na hora (celular novo, sem PIN guardado)
   function perguntarPin() { return perguntar("Digite o seu PIN para buscar a cópia:", { senha: true, botao: "Buscar" }); }
+  let cancelarConf = null;
+  const sairDoPerfil = () => { if (location.hash !== "#perfil" && !$("pfConfirma").hidden) { $("pfConfirma").hidden = true; const c = cancelarConf; cancelarConf = null; if (c) c(); } };
+  addEventListener("hashchange", sairDoPerfil); addEventListener("popstate", sairDoPerfil);
   function perguntar(msg, { senha, botao }) {
     return new Promise(ok => {
       const conf = $("pfConfirma"); conf.hidden = false;
+      cancelarConf = () => ok(null);
       conf.innerHTML = `<div></div><input type='${senha ? "password" : "text"}' ${senha ? "inputmode='numeric' maxlength='12'" : "autocapitalize='characters' spellcheck='false' style='letter-spacing:1px;font-size:18px'"} autocomplete='off' class='pf-pin'><div class='pf-botoes'><button class='pf-salvar'></button><button class='pf-restaurar'>Cancelar</button></div>`;
       conf.firstChild.textContent = msg; conf.querySelector(".pf-salvar").textContent = botao;
       conf.scrollIntoView({ block: "center" });
@@ -5655,7 +5699,7 @@
   function escolherCopia(lista) {
     return new Promise(ok => {
       const conf = $("pfConfirma");
-      conf.hidden = false; conf.textContent = "";
+      conf.hidden = false; conf.textContent = ""; cancelarConf = () => ok(null);
       const t = document.createElement("div"); t.textContent = "Qual cópia você quer restaurar?"; conf.append(t);
       const bs = document.createElement("div"); bs.className = "pf-botoes"; bs.style.flexDirection = "column";
       lista.forEach((c, i) => {
