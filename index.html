@@ -321,6 +321,15 @@
   .gerar-catalogo { display: block; width: 100%; margin: 8px 0 6px; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: var(--accent);
     border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; box-shadow: 0 2px 10px rgba(194, 65, 12, .25); -webkit-tap-highlight-color: transparent; }
   .gerar-catalogo:active { transform: scale(.98); }
+  /* pincel do Estoque: arruma as fotos (fundo e preço), redondo no canto de baixo */
+  #telaEstoque .tela-corpo { padding-bottom: 96px; }
+  .pincel-btn { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 5; width: 62px; height: 62px; border-radius: 50%; border: 0;
+    background: var(--accent); color: #fff; font-size: 28px; line-height: 62px; padding: 0; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  .pincel-btn:active { transform: scale(.94); }
+  .pincel-btn.rodando { background: #b4232a; }
+  .pincel-aviso { position: absolute; left: 14px; right: 92px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 5; background: #1e3a5f; color: #fff;
+    font-size: 15px; font-weight: 700; border-radius: 14px; padding: 10px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+  .estq-foto-preco { margin: 6px 0 0; font-size: 14px; color: #8a5a00; background: #fff8e1; border-radius: 10px; padding: 8px 10px; }
   .estq-botoes { display: flex; gap: 8px; margin: 8px 0 6px; }
   .estq-botoes .gerar-catalogo { flex: 1 1 0; margin: 0; font-size: 16px; padding-left: 6px; padding-right: 6px; line-height: 1.2; }
   .gerar-catalogo.novidade { background: #7b3fa0; }
@@ -639,12 +648,15 @@
     </div>
     <div id="estqLista" class="hist-grade"></div>
   </div>
+  <div id="estqPincelAviso" class="pincel-aviso" hidden></div>
+  <button id="estqPincel" class="pincel-btn" type="button" aria-label="Arrumar as fotos do estoque (fundo e preço)">🖌️</button>
 </div>
 <div id="estqPopup" class="popup-centro">
   <div class="hist-folha" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
     <img id="estqImg" alt="Produto">
     <button class="estq-foto-btn" id="estqTrocarFoto" type="button">📷 Trocar foto</button>
+    <p class="estq-foto-preco" id="estqFotoPreco" hidden></p>
     <input type="file" id="estqFotoArq" accept="image/*" hidden>
     <h3 id="estqNome" role="button" tabindex="0"></h3>
     <div class="estq-campos">
@@ -1949,7 +1961,21 @@
     const foto = fotoDaResposta === undefined ? ultimaFoto() : fotoDaResposta;
     let cartao = null, usarCartao = true;
 
-    if (foto && dados && (dados.produto || dados.por)) {
+    // foto do estoque já arrumada pelo pincel (fundo e preço desenhados): vai como está, sem outro cartão por cima
+    if (foto && foto.arrumada) {
+      const img = document.createElement("img");
+      img.className = "cartao"; img.alt = "Imagem da oferta"; img.src = foto.url;
+      img.onclick = () => verImagem(img);
+      box.append(img);
+      cartao = { url: foto.url, arquivo: foto.arquivo };
+      const por = dados && numero(dados.por);
+      if (por && Math.abs(por - (foto.arrumada.preco || 0)) > 0.004) {
+        const a = document.createElement("div"); a.className = "aviso-estq";
+        a.textContent = `⚠️ A foto do estoque mostra ${reais(foto.arrumada.preco)}. Para a imagem mostrar ${reais(por)}, mande uma foto nova do produto.`;
+        box.prepend(a);
+      }
+    }
+    else if (foto && dados && (dados.produto || dados.por)) {
       const img = document.createElement("img");
       img.className = "cartao"; img.alt = "Imagem da oferta";
       img.onclick = () => verImagem(img);
@@ -2705,6 +2731,10 @@
     $("estqPreco").textContent = reais(p.preco);
     $("estqQtd").textContent = textoQtd(p.qtd);
     $("estqQtd").classList.toggle("zero", p.qtd === 0);
+    // foto arrumada pelo pincel tem o preço desenhado: avisa quando o preço mudou depois
+    const velho = p.foto && p.arrumada && Math.abs((p.arrumada.preco || 0) - (p.preco || 0)) > 0.004;
+    $("estqFotoPreco").hidden = !velho;
+    if (velho) $("estqFotoPreco").textContent = `⚠️ A foto mostra o preço antigo (${reais(p.arrumada.preco)}). Para a foto mostrar o preço novo, troque a foto e toque no 🖌️ de novo.`;
   }
   function abrirProduto(p, el) {
     produtoAberto = p;
@@ -2775,7 +2805,7 @@
     const p = produtoAberto; if (!p) return;
     try {
       const f = await prepararFoto(arq);
-      await mudarProduto(p, a => { a.foto = f.guardar; });
+      await mudarProduto(p, a => { a.foto = f.guardar; delete a.arrumada; });
       if (urlProduto) URL.revokeObjectURL(urlProduto);
       urlProduto = URL.createObjectURL(p.foto); $("estqImg").src = urlProduto; $("estqImg").classList.remove("hidden");
       $("estqTrocarFoto").textContent = "📷 Trocar foto";
@@ -2879,12 +2909,12 @@
     function guardarAgora() { return emFila(guardarNaFila); }
     async function guardarNaFila() {
       const existente = await acharEste();
-      const antes = existente ? { preco: existente.preco, qtd: existente.qtd, foto: existente.foto } : null;
+      const antes = existente ? { preco: existente.preco, qtd: existente.qtd, foto: existente.foto, arrumada: existente.arrumada } : null;
       const item = existente || { nome };
       if (entrada) { qtd = (existente ? existente.qtd || 0 : 0) + mais; entradaPronta = true; if (!preco && existente) preco = existente.preco; }
       if (!preco) throw new Error("sem preço");
       item.preco = preco; item.qtd = qtd;
-      if (foto && foto.guardar && !(foto.herdada && existente && existente.foto)) item.foto = foto.guardar;
+      if (foto && foto.guardar && !(foto.herdada && existente && existente.foto)) { item.foto = foto.guardar; delete item.arrumada; }
       await estoque.salvar(item);
       decisaoEstq.set(chave, "sim");
       return { item, antes };
@@ -2914,7 +2944,10 @@
             // preço e foto voltam só se ainda são os que o cartão gravou (não desfaz uma troca feita depois no Estoque)
             if (Math.abs((agora.preco || 0) - (res.item.preco || 0)) < 0.005) agora.preco = res.antes.preco;
             const mesmaFoto = (a, b) => a === b || (a && b && a.size === b.size && a.type === b.type);
-            if (foto && foto.guardar && mesmaFoto(agora.foto, foto.guardar)) { if (res.antes.foto) agora.foto = res.antes.foto; else delete agora.foto; }
+            if (foto && foto.guardar && mesmaFoto(agora.foto, foto.guardar)) {
+              if (res.antes.foto) agora.foto = res.antes.foto; else delete agora.foto;
+              if (res.antes.arrumada) agora.arrumada = res.antes.arrumada; else delete agora.arrumada;
+            }
             await estoque.salvar(agora); Object.assign(res.item, agora);
           }
           else await estoque.apagar(res.item.id);
@@ -3007,11 +3040,57 @@
     const chave = p.id + "|" + (p.atualizado || "");
     if (!fotosDoEstoque.has(chave)) {
       fotosDoEstoque.set(chave, prepararFoto(new File([p.foto], "produto.jpg", { type: p.foto.type || "image/jpeg" }))
-        .then(f => ({ ...f, id: "estq" + p.id + "_" + (p.atualizado || ""), guardar: p.foto }))
+        .then(f => ({ ...f, id: "estq" + p.id + "_" + (p.atualizado || ""), guardar: p.foto, arrumada: p.arrumada || null }))
         .catch(() => { fotosDoEstoque.delete(chave); return null; }));
     }
     return fotosDoEstoque.get(chave);
   }
+  // ---------- Pincel do Estoque: arruma as fotos (recorte no celular + fundo pronto + preço) ----------
+  // Tudo no aparelho (sem IA paga). A foto do produto é trocada pela arrumada; p.arrumada guarda o preço desenhado.
+  // Só arruma as que ainda não foram arrumadas; os fundos vão em rodízio.
+  const FUNDOS_PINCEL = ["madeira", "creme", "bancada", "rosa", "cinza"];
+  let pincelRodando = false, pincelParar = false;
+  async function arrumarFotos() {
+    const btn = $("estqPincel"), aviso = $("estqPincelAviso");
+    if (pincelRodando) { pincelParar = true; aviso.textContent = "🖌️ Parando depois desta foto…"; return; }
+    const todos = await estoque.todos();
+    const lista = todos.filter(p => p.foto && !p.arrumada && numero(p.preco) > 0).sort((a, b) => (a.criado || 0) - (b.criado || 0));
+    if (!lista.length) { toast(todos.some(p => p.foto) ? "Todas as fotos já estão arrumadas ✅" : "Nenhum produto tem foto para arrumar."); return; }
+    pincelRodando = true; pincelParar = false; btn.classList.add("rodando"); btn.textContent = "■"; aviso.hidden = false;
+    let n = Number(guardar.ler("pincelFundo") || 0) || 0, feitas = 0, ruins = 0, i = 0;
+    try {
+      for (; i < lista.length && !pincelParar; i++) {
+        aviso.textContent = `🖌️ Arrumando ${i + 1} de ${lista.length}… Toque no ■ para parar.`;
+        const p = lista[i];
+        try {
+          const foto = await fotoDoProduto(p);
+          const prod = foto ? await recortar(foto).catch(() => null) : null;
+          if (!prod) { ruins++; continue; }
+          const fundo = FUNDOS_PINCEL[n % FUNDOS_PINCEL.length];
+          const r = await gerarCartao(foto, { por: String(p.preco) }, "etiqueta", fundo, prod, true);
+          URL.revokeObjectURL(r.url);
+          // grava só se o produto não mudou enquanto arrumava (foto ou preço trocados no meio)
+          const ok = await emFila(async () => {
+            const a = await produtoAtual(p.id);
+            if (!a || a.arrumada || (a.atualizado || 0) !== (p.atualizado || 0)) return false;
+            a.foto = r.arquivo; a.arrumada = { em: Date.now(), preco: a.preco, fundo };
+            await estoque.salvar(a); return true;
+          });
+          if (ok) { feitas++; n++; }
+        } catch (e) { console.error(e); ruins++; }
+      }
+    } finally {
+      guardar.salvar("pincelFundo", String(n % FUNDOS_PINCEL.length));
+      pincelRodando = false; btn.classList.remove("rodando"); btn.textContent = "🖌️"; aviso.hidden = true;
+    }
+    window.mostrarEstoque && window.mostrarEstoque();
+    const partes = [];
+    if (feitas) partes.push(feitas === 1 ? "1 foto arrumada ✅" : `${feitas} fotos arrumadas ✅`);
+    if (ruins) partes.push(`${ruins === 1 ? "1 foto não deu" : ruins + " fotos não deram"} para recortar: fotografe o produto inteiro, com um espaço em volta, e toque no 🖌️ de novo`);
+    if (i < lista.length) partes.push("parou no meio: toque no 🖌️ para continuar");
+    toast(partes.join(". ") || "Nada mudou.");
+  }
+  $("estqPincel").onclick = () => arrumarFotos();
   // Anúncio de um produto do estoque (CARTAO com estoque=nome):
   // - usa a foto que ela mandou agora ou, sem foto, a do estoque
   // - promoção com desconto (desconto=15% ou desconto=15): o app faz a conta em cima do preço do estoque
