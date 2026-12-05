@@ -2660,10 +2660,25 @@
     get(k) { return this.tudo[k]; },
     set(k, v) { this.tudo[k] = v; const c = Object.keys(this.tudo); if (c.length > 400) c.slice(0, c.length - 400).forEach(x => delete this.tudo[x]); guardar.salvar("estq_decisoes", JSON.stringify(this.tudo)); },
   };
+  // "mais=20" ("comprei mais 20", "chegou mais 15"): entrada, soma ao que já tem; "quantidade=" troca pelo total
   function cartaoEstoque(e, foto, textoDela, nova, idMsg, comAnuncio) {
-    const nome = (e.produto || "").trim(), preco = numero(e.preco), qtd = lerQtd(e.quantidade);
-    if (!nome || !preco || qtd === null) return null;
-    const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + qtd + "|" + (foto && foto.id || ""));
+    let nome = (e.produto || "").trim(), preco = numero(e.preco);
+    const qtdDita = lerQtd(e.quantidade), mais = lerQtd(e.mais);
+    const entrada = qtdDita === null && mais > 0;
+    let qtd = entrada ? mais : qtdDita;
+    if (!nome || (!preco && !entrada) || qtd === null) return null;
+    const acharEste = async () => {
+      if (!entrada) return produtoComNome(nome);
+      const lista = await estoque.todos();
+      const p = (await produtoComNome(nome)) || acharProduto(lista, nome);
+      if (p) return p;
+      // "jogo de copos" acha "Jogo de 6 copos de vidro 250 ml" se for o único com todas as palavras
+      const sing = w => w.replace(/s$/, "");
+      const pal = nomeComparavel(nome).split(" ").filter(Boolean).map(sing);
+      const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").map(sing); return pal.every(w => px.includes(w)); });
+      return cands.length === 1 ? cands[0] : null;
+    };
+    const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + (entrada ? "+" : "") + qtd + "|" + (foto && foto.id || ""));
     const estado = decisaoEstq.get(chave);
     if (estado === "nao") return null;
     const card = document.createElement("div"); card.className = "estq-card";
@@ -2671,17 +2686,21 @@
     if (foto && foto.url) { const im = document.createElement("img"); im.src = foto.url; im.alt = ""; topo.append(im); }
     const info = document.createElement("div"); topo.append(info); card.append(topo);
     const escrever = (titulo, extra) => {
-      info.innerHTML = titulo + "<br><b></b><br>" + reais(preco) + " · " + textoQtd(qtd) + (extra ? "<br><small></small>" : "");
+      const q = entrada ? `+${textoQtd(mais)}` + (qtd !== mais || entradaPronta ? ` · fica com ${textoQtd(qtd)}` : "") : textoQtd(qtd);
+      info.innerHTML = titulo + "<br><b></b><br>" + (preco ? reais(preco) + " · " : "") + q + (extra ? "<br><small></small>" : "");
       info.querySelector("b").textContent = nome;
       if (extra) info.querySelector("small").textContent = extra;
     };
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    let entradaPronta = false;
 
     // guarda e devolve como era antes (para o Desfazer)
     async function guardarAgora() {
-      const existente = await produtoComNome(nome);
+      const existente = await acharEste();
       const antes = existente ? { preco: existente.preco, qtd: existente.qtd, foto: existente.foto } : null;
       const item = existente || { nome };
+      if (entrada) { qtd = (existente ? existente.qtd || 0 : 0) + mais; entradaPronta = true; if (!preco && existente) preco = existente.preco; }
+      if (!preco) throw new Error("sem preço");
       item.preco = preco; item.qtd = qtd;
       if (foto && foto.guardar) item.foto = foto.guardar;
       await estoque.salvar(item);
@@ -2709,15 +2728,20 @@
     }
 
     if (estado === "sim") { mostrarGuardado(null, false); return card; }
+    if (!entrada) entradaPronta = true;
 
     // confere com o que ela escreveu: preço entre os números dela (ou o mesmo que já está no estoque) e a quantidade escrita por ela
     escrever("📦 Estoque…");
-    produtoComNome(nome).then(existente => {
-      if (existente && comAnuncio && existente.qtd === qtd) { card.remove(); return; } // só um anúncio novo: não recadastra
+    acharEste().then(existente => {
+      if (!entrada && existente && comAnuncio && existente.qtd === qtd) { card.remove(); return; } // só um anúncio novo: não recadastra
+      if (entrada) {
+        if (existente) { nome = existente.nome; qtd = (existente.qtd || 0) + mais; if (!preco) preco = existente.preco; }
+        if (!preco) { card.remove(); return; } // produto novo sem preço: o Sonnet pergunta o preço
+      }
       const alertas = [];
       const precoDela = numerosDela(textoDela).some(n => Math.abs(n - preco) < 0.011);
       if (!precoDela && !(existente && Math.abs(existente.preco - preco) < 0.011)) alertas.push(`Confira o preço: ficou ${reais(preco)}.`);
-      if (!(String(textoDela || "").match(/\d+/g) || []).map(Number).includes(qtd)) alertas.push(`Confira a quantidade: ficou ${textoQtd(qtd)}.`);
+      if (!(String(textoDela || "").match(/\d+/g) || []).map(Number).includes(entrada ? mais : qtd)) alertas.push(entrada ? `Confira a quantidade: entram ${textoQtd(mais)}.` : `Confira a quantidade: ficou ${textoQtd(qtd)}.`);
       // tudo batendo e a resposta acabou de chegar: guarda sem perguntar (com Desfazer)
       if (nova && !alertas.length) {
         escrever("📦 Guardando no estoque…");
@@ -2735,11 +2759,11 @@
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Guardar";
       const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
       acoes.append(sim, nao); card.append(acoes);
-      produtoComNome(nome).then(p => {
+      acharEste().then(p => {
         if (p && sim.isConnected) {
-          sim.textContent = "Atualizar estoque";
+          sim.textContent = entrada ? "Somar ao estoque" : "Atualizar estoque";
           const a = document.createElement("div"); a.className = "alerta-e";
-          a.textContent = `Já está no estoque com ${textoQtd(p.qtd)}. Vai ficar com ${textoQtd(qtd)}.`;
+          a.textContent = `Já está no estoque com ${textoQtd(p.qtd)}. Vai ficar com ${textoQtd(entrada ? (p.qtd || 0) + mais : qtd)}.`;
           acoes.before(a);
         }
       });
