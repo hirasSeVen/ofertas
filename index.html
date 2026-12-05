@@ -387,6 +387,8 @@
   .hist-botoes button { flex: 1; font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px 8px; cursor: pointer; }
   .hist-botoes .h-enviar { background: var(--wa); color: #fff; }
   .hist-botoes .h-editar { background: #b8550c; color: #fff; }
+  .h-estoque { display: block; width: 100%; margin-top: 10px; font: inherit; font-size: 17px; font-weight: 700; color: #1e3a5f; background: #eef4fc;
+    border: 1px solid #cfd6e4; border-radius: 14px; padding: 13px 8px; cursor: pointer; }
   .hist-botoes .h-stories { background: linear-gradient(90deg, #d9631a, #dd2a7b 50%, #8134af); color: #fff; }
   #histOnde { animation: surgir .2s ease-out; }
   @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
@@ -712,6 +714,7 @@
       <button class="h-enviar" id="histEnviar">Enviar</button>
       <button class="h-editar" id="histEditar">Editar</button>
     </div>
+    <button class="h-estoque" id="histEstoque" type="button">📦 Pôr no estoque</button>
     <div class="hist-botoes hidden" id="histOnde">
       <button class="h-enviar" id="histWa">WhatsApp</button>
       <button class="h-stories" id="histSt">Stories</button>
@@ -2677,17 +2680,28 @@
   $("histEnviar").onclick = () => { $("histBotoes").classList.add("hidden"); $("histOnde").classList.remove("hidden"); };
   $("histWa").onclick = async () => { const a = noPopup; if (a) await compartilhar(a.texto, arquivoDe(a.imagem), a.original); };
   $("histSt").onclick = async () => { const a = noPopup; if (a && a.imagem) await postarStories(arquivoDe(a.imagem), a.texto, a.original); };
-  $("histEditar").onclick = async () => {
-    const a = noPopup; if (!a) return;
+  // leva a foto original e o texto do anúncio para a caixa do chat; o cursor fica em "onde" (posição no texto)
+  async function anuncioParaChat(a, texto, onde, dica) {
     $("histPopup").classList.remove("aberto"); noPopup = null;
     history.replaceState("app", "", "#anuncio"); dispatchEvent(new PopStateEvent("popstate"));
     if (a.original) {
-      try { fotoAtual = await prepararFoto(arquivoDe(a.original)); $("fotoMini").src = fotoAtual.url; $("fotoEscolhida").classList.remove("hidden"); } catch {}
+      try { fotoAtual = await prepararFotoDoChat(arquivoDe(a.original)); $("fotoMini").src = fotoAtual.url; $("fotoEscolhida").classList.remove("hidden"); } catch {}
     }
-    $("texto").value = "Quero mudar este anúncio:\n" + a.texto + "\n\nMudar: ";
+    $("texto").value = texto;
     ajustarAltura();
-    const t = $("texto"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight;
-    toast("Escreva o que quer mudar (ex.: o preço) e toque em Enviar");
+    const t = $("texto"), pos = onde === undefined ? texto.length : onde;
+    t.focus(); t.setSelectionRange(pos, pos); if (onde === undefined) t.scrollTop = t.scrollHeight;
+    toast(dica);
+  }
+  $("histEditar").onclick = async () => {
+    const a = noPopup; if (!a) return;
+    await anuncioParaChat(a, "Quero mudar este anúncio:\n" + a.texto + "\n\nMudar: ", undefined, "Escreva o que quer mudar (ex.: o preço) e toque em Enviar");
+  };
+  // produto que só tem anúncio: vai para o chat pronto para o Sonnet escrever a linha ESTOQUE (com a foto do anúncio)
+  $("histEstoque").onclick = async () => {
+    const a = noPopup; if (!a) return;
+    const inicio = "Coloca no estoque o produto deste anúncio. Tenho ";
+    await anuncioParaChat(a, inicio + " unidades.\n\nAnúncio:\n" + a.texto, inicio.length, "Escreva quantas unidades você tem e toque em Enviar");
   };
 
   // ---------- Ver o cartão em tamanho real (toque na imagem do chat) ----------
