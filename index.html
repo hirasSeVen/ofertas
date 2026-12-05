@@ -114,7 +114,8 @@
   .tela-corpo { flex: 1; overflow-y: auto; width: 100%; max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 20px 20px; }
   .tela-topo { text-align: center; color: #33415c; font-size: 15px; margin: 0 0 18px; }
   .tela h2 { font-size: 34px; line-height: 1.1; color: #1e3a5f; margin: 0 0 20px; letter-spacing: -.5px; }
-  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .grade .bloco { min-width: 0; overflow-wrap: anywhere; }
   .bloco { aspect-ratio: 1 / .86; border: 0; border-radius: 18px; color: #fff; font: inherit; font-weight: 700; font-size: 19px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px 6px;
     cursor: pointer; box-shadow: 0 6px 14px rgba(30, 40, 70, .18); transition: transform .12s; -webkit-tap-highlight-color: transparent; }
@@ -122,6 +123,13 @@
   .preco-envio { display: inline-block; margin-top: 4px; padding: 4px 10px; border: 1px dashed #b9a48f; border-radius: 8px; background: #fffaf3; color: #3b2418; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
   .preco-envio.mudou { border-style: solid; border-color: #c2410c; background: #fdecdf; color: #c2410c; }
   .preco-envio-in { margin-top: 4px; width: 110px; padding: 6px 8px; font: inherit; font-size: 16px; border: 2px solid #c2410c; border-radius: 8px; }
+  .b-falar { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: #f3ebe1; font-size: 22px; cursor: pointer; }
+  .b-falar.ouvindo { background: #c2410c; color: #fff; animation: pulsar 1s infinite; }
+  @keyframes pulsar { 50% { transform: scale(1.08); } }
+  html.letra-grande body { zoom: 1.18; }
+  .pf-mais { margin-top: 14px; color: #5b6b80; font-size: 14px; } .pf-mais summary { cursor: pointer; padding: 6px 0; }
+  .pf-pin { width: 100%; font-size: 22px; letter-spacing: 6px; text-align: center; padding: 10px; margin: 10px 0 4px; border: 2px solid #c9d3e0; border-radius: 12px; }
+  .cx-vermais { display: block; margin: 18px auto 4px; }
   .notas-box { margin-top: 14px; }
   .nota-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee4d8; }
   .notas-box .nota-linha img { width: 46px !important; height: 60px !important; max-width: none; max-height: none !important; flex: none !important; aspect-ratio: auto !important; margin: 0; object-fit: cover; border-radius: 6px; border: 1px solid #e6d9ca; cursor: zoom-in; flex: none; }
@@ -215,7 +223,7 @@
   .titulo-sub { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 12px; }
   .titulo-sub .voltar { justify-self: start; }
   .titulo-sub h2 { margin: 0; font-size: 26px; text-align: center; }
-  .hist-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+  .hist-grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 8px; }
   .hist-q { background: #fff; border: 0; border-radius: 14px; padding: 0; overflow: hidden; cursor: pointer; text-align: left; font: inherit;
     box-shadow: 0 2px 10px rgba(30, 40, 70, .12); -webkit-tap-highlight-color: transparent; transition: transform .12s; }
   .hist-q:active { transform: scale(.97); }
@@ -295,7 +303,7 @@
   .kit-prod .passo span { min-width: 18px; text-align: center; font-weight: 800; color: #1e3a5f; }
   .kit-prod.on { background: #eef6f1; border-radius: 10px; }
   .colab-sub { font-size: 16px; color: #1e3a5f; margin: 16px 4px 6px; }
-  .colab-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .colab-acoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 14px; }
   .colab-acoes button { font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 8px; cursor: pointer; background: #eef3fb; color: #1e3a5f; }
   .colab-acoes button.forte { background: #3d7fcf; color: #fff; }
   .colab-mov .desf { display: block; margin-top: 4px; font: inherit; font-size: 13px; color: #b4232a; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -382,23 +390,27 @@
 <div id="telaCaixa" class="tela hidden">
   <div class="tela-corpo">
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Caixa</h2></div>
-    <div class="cx-card cx-destaque"><span>Total em mercadoria (preço de venda)</span><strong id="cxMercadoria">…</strong><small id="cxMercadoriaInfo"></small></div>
-    <h3 class="cx-sub">Por tipo de mercadoria</h3>
-    <div class="cx-card" id="cxTipos"></div>
     <h3 class="cx-sub">Vendas</h3>
     <div class="cx-duas">
       <div class="cx-card"><span>Hoje</span><strong id="cxHoje">…</strong><small id="cxHojeInfo"></small></div>
       <div class="cx-card"><span id="cxMesNome">Este mês</span><strong id="cxMes">…</strong><small id="cxMesInfo"></small></div>
     </div>
-    <div class="cx-card" id="cxTop"></div>
     <h3 class="cx-sub">Fiado <button class="cx-mais" id="cxNovoFiado">+ Anotar</button></h3>
     <div id="cxFiado"></div>
     <div id="cxColabBloco" hidden>
       <h3 class="cx-sub">Vendedoras</h3>
       <button class="cx-card" id="cxColab" data-ir="colaboradores" style="display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer"></button>
     </div>
-    <h3 class="cx-sub">Últimas vendas</h3>
-    <div class="cx-card" id="cxVendas"></div>
+    <button class="k-link cx-vermais" id="cxVerMais" type="button">Ver mais ▾ (estoque, mais vendidos, últimas vendas)</button>
+    <div id="cxMais" hidden>
+      <div class="cx-card cx-destaque"><span>Total em mercadoria (preço de venda)</span><strong id="cxMercadoria">…</strong><small id="cxMercadoriaInfo"></small></div>
+      <h3 class="cx-sub">Por tipo de mercadoria</h3>
+      <div class="cx-card" id="cxTipos"></div>
+      <h3 class="cx-sub">Mais vendidos do mês</h3>
+      <div class="cx-card" id="cxTop"></div>
+      <h3 class="cx-sub">Últimas vendas</h3>
+      <div class="cx-card" id="cxVendas"></div>
+    </div>
   </div>
 </div>
 <div id="telaColab" class="tela hidden">
@@ -413,15 +425,27 @@
   <div class="tela-corpo">
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Perfil</h2></div>
     <div class="pf-card">
-      <h3>💾 Cópia de segurança</h3>
-      <p>Guarda o estoque (com as fotos), as vendas, o fiado e o histórico num arquivo. Mande para você mesma no WhatsApp: se trocar de celular ou apagar o app, é só restaurar.</p>
-      <div class="pf-info" id="pfUltima"></div>
+      <h3>☁️ Cópia de segurança</h3>
+      <p>Você não precisa fazer nada: a cada venda, fiado ou mudança no estoque, o app atualiza sozinho a cópia na nuvem, protegida pelo seu PIN. Se trocar de celular, toque em “Restaurar da nuvem” e digite o PIN.</p>
+      <div class="pf-info" id="pfNuvem"></div>
       <div class="pf-botoes">
-        <button class="pf-salvar" id="pfSalvar">💾 Salvar cópia</button>
-        <button class="pf-restaurar" id="pfRestaurar">📂 Restaurar cópia</button>
+        <button class="pf-restaurar" id="pfNuvemRestaurar">☁️ Restaurar da nuvem</button>
+        <button class="pf-salvar" id="pfNuvemSalvar" hidden>Não, manter este celular</button>
       </div>
-      <input type="file" id="pfArquivo" accept=".json,application/json" hidden>
       <div class="pf-confirma" id="pfConfirma" hidden></div>
+      <details class="pf-mais"><summary>Outras opções (arquivo)</summary>
+        <div class="pf-info" id="pfUltima"></div>
+        <div class="pf-botoes">
+          <button class="pf-salvar" id="pfSalvar">💾 Salvar num arquivo</button>
+          <button class="pf-restaurar" id="pfRestaurar">📂 Abrir arquivo</button>
+        </div>
+      </details>
+      <input type="file" id="pfArquivo" accept=".json,application/json" hidden>
+    </div>
+    <div class="pf-card">
+      <h3>🔠 Tamanho da letra</h3>
+      <p>Deixa tudo maior no app, para ler melhor.</p>
+      <div class="pf-botoes"><button class="pf-restaurar" id="pfLetra">Letra grande: desligada</button></div>
     </div>
     <div class="pf-card">
       <h3>📲 App na tela inicial</h3>
@@ -662,6 +686,7 @@
       <button class="b-foto" id="abrirCamera" title="Tirar foto" aria-label="Tirar foto">📷</button>
       <input type="file" id="foto" accept="image/*" hidden>
       <textarea id="texto" rows="1" placeholder="Escreva aqui..."></textarea>
+      <button class="b-falar" id="falar" type="button" title="Falar" aria-label="Falar" hidden>🎤</button>
       <button id="enviar">Enviar</button>
     </div>
   </div>
@@ -2164,6 +2189,28 @@
     if (!confirmar()) return;
     conversa = []; salvarConversa(); desenhar();
   });
+  // 🎤 falar em vez de digitar (reconhecimento de voz do próprio navegador)
+  (() => {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("falar");
+    if (!Rec || !b) return;
+    b.hidden = false;
+    let rec = null, antes = "";
+    const parar = () => { if (rec) { try { rec.stop(); } catch {} } };
+    b.onclick = () => {
+      if (rec) { parar(); return; }
+      rec = new Rec(); rec.lang = "pt-BR"; rec.interimResults = true; rec.continuous = false;
+      antes = $("texto").value.trim();
+      rec.onresult = e => {
+        const falado = [...e.results].map(r => r[0].transcript).join(" ").trim();
+        $("texto").value = (antes ? antes + " " : "") + falado;
+        $("texto").dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Libere o microfone para o app nas configurações do Chrome."); else if (e.error === "no-speech") toast("Não ouvi nada. Toque no 🎤 e fale."); else if (e.error === "network") toast("Para falar, precisa de internet."); };
+      rec.onend = () => { rec = null; b.classList.remove("ouvindo"); b.textContent = "🎤"; };
+      try { rec.start(); b.classList.add("ouvindo"); b.textContent = "⏹"; toast("Pode falar… toque de novo para parar"); }
+      catch { rec = null; toast("Não consegui ligar o microfone."); }
+    };
+  })();
   let tocouNova = 0;
   function confirmar() {
     // toque duplo em 3s para não apagar sem querer (sem janela de confirmação)
@@ -2683,7 +2730,7 @@
     function pedirConfirmacao(alertas) {
       limpar();
       escrever("📦 Guardar no estoque?");
-      if (alertas.length) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = alertas.map(x => "⚠️ " + x).join(" "); card.append(a); }
+      if (alertas.length) { avisar(card, alertas.map(x => "⚠️ " + x).join(" ")); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Guardar";
       const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
@@ -3256,10 +3303,10 @@
       // senão, ela confirma com um toque
       card.classList.add("problema");
       escrever("🧾 Tirar do estoque?", `${textoQtd(qtd)} · ${reais(totalVenda)} · tem ${textoQtd(p.qtd)}`, p.nome);
-      if (!valorDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o valor: ${reais(unit)} cada.`; card.append(a); }
-      if (qtd > p.qtd) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ No estoque só tem ${textoQtd(p.qtd)}. Vai ficar 0.`; card.append(a); }
-      else if (!qtdDela && prodDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira: ficou ${textoQtd(qtd)}.`; card.append(a); }
-      if (!prodDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o produto e a quantidade: ${textoQtd(qtd)} de ${p.nome}.`; card.append(a); }
+      if (!valorDela) { avisar(card, `⚠️ Confira o valor: ${reais(unit)} cada.`); }
+      if (qtd > p.qtd) { avisar(card, `⚠️ No estoque só tem ${textoQtd(p.qtd)}. Vai ficar 0.`); }
+      else if (!qtdDela && prodDela) { avisar(card, `⚠️ Confira: ficou ${textoQtd(qtd)}.`); }
+      if (!prodDela) { avisar(card, `⚠️ Confira o produto e a quantidade: ${textoQtd(qtd)} de ${p.nome}.`); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Tirar do estoque";
       const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
@@ -3319,6 +3366,20 @@
     try { await notinhas.salvar({ tipo: dono.tipo, chave: dono.chave, nome: dono.nome, oque, imagem: arquivo, nomeArquivo: arquivo.name, data: Date.now() }); }
     catch (e) { console.error(e); toast("Enviei, mas não consegui guardar a notinha no histórico."); }
   }
+  // os avisos de um cartão ficam numa caixa só ("⚠️ Confira o valor: R$ 100. Confira a data: 01/12.")
+  function avisar(card, t) {
+    const limpo = String(t).replace(/^⚠️\s*/, "").trim(); if (!limpo) return null;
+    let a = [...card.children].find(x => x.classList.contains("alerta-e"));
+    if (a) { a.textContent += " " + limpo; return a; }
+    a = document.createElement("div"); a.className = "alerta-e"; a.textContent = (/^⚠️/.test(String(t)) ? "⚠️ " : "") + limpo; card.append(a); return a;
+  }
+  // mesmo nome em palavras: "Bruna" e "Bruna Souza" sim; "Ana" e "Mariana" não
+  function nomeParecido(a, b) {
+    const pa = nomeComparavel(a).split(" ").filter(Boolean), pb = nomeComparavel(b).split(" ").filter(Boolean);
+    if (!pa.length || !pb.length) return false;
+    const [menor, maior] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+    return menor.every(w => maior.includes(w));
+  }
   const centavos = v => Math.round(v * 100) / 100;
   const doisDig = n => String(n).padStart(2, "0");
   const hojeISO = (d = new Date()) => `${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}`;
@@ -3348,8 +3409,10 @@
       card.classList.add("feito"); escrever("📒 Fiado anotado");
       // conversa reaberta: oferece a notinha de novo, gerada só quando ela pedir
       if (idMsg) loja.fiado.todos().then(todos => {
-        const reg = todos.find(x => x.msg === idMsg && x.origem === "compra");
+        const reg = todos.find(x => x.msg === idMsg);
         if (!reg) return;
+        if (reg.cliente && reg.cliente !== cliente) { cliente = reg.cliente; escrever("📒 Fiado anotado"); }
+        if (reg.origem !== "compra") return;
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const b = document.createElement("button"); b.className = "e-nao"; b.textContent = "🧾 Ver notinha";
         b.onclick = async () => {
@@ -3367,8 +3430,19 @@
       const todosFiados = await loja.fiado.todos();
       const nomes = [...new Map(todosFiados.map(x => [nomeComparavel(x.cliente), x.cliente])).entries()];
       const alvo = nomeComparavel(dito);
-      const igual = nomes.find(([n]) => n === alvo), parecidos = nomes.filter(([n]) => n.includes(alvo) || alvo.includes(n));
-      if (igual) cliente = igual[1]; else if (parecidos.length === 1) cliente = parecidos[0][1];
+      const igual = nomes.find(([n]) => n === alvo), parecidos = nomes.filter(([n, orig]) => n !== alvo && nomeParecido(orig, dito)).slice(0, 3);
+      if (igual) cliente = igual[1];
+      else if (parecidos.length) {
+        // "É a Bruna Souza?": ela escolhe antes de anotar, para não criar duas fichas da mesma pessoa
+        escrever("📒 Fiado: qual cliente?");
+        cliente = await new Promise(ok => {
+          const acoes = document.createElement("div"); acoes.className = "acoes-e";
+          parecidos.forEach(([, orig]) => { const b = document.createElement("button"); b.className = "e-sim"; b.textContent = `É a ${orig}`; b.onclick = () => ok(orig); acoes.append(b); });
+          const outra = document.createElement("button"); outra.className = "e-nao"; outra.textContent = `É outra pessoa (${dito})`; outra.onclick = () => ok(dito); acoes.append(outra);
+          card.append(acoes);
+        });
+        limpar(); escrever("📒 Fiado…");
+      }
       // produtos da compra
       const itens = []; let soma = 0, achouTodos = vendas.length > 0;
       if (vendas.length) {
@@ -3419,9 +3493,9 @@
       // algo não bateu ou faltou o valor: ela confirma (e escreve o valor se faltar)
       card.classList.add("problema");
       escrever("📒 Anotar fiado?", valor ? linha(valor) : `Quanto ficou${levou ? " (" + levou + ")" : ""}?`);
-      if (valor && !valorDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o valor: ${reais(valor)}.`; card.append(a); }
-      if (!nomeDela) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = `⚠️ Confira o nome: ${cliente}.`; card.append(a); }
-      if (vendas.length && !achouTodos) { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = "⚠️ Algum produto não está no estoque: escreva o valor total."; card.append(a); }
+      if (valor && !valorDela) { avisar(card, `⚠️ Confira o valor: ${reais(valor)}.`); }
+      if (!nomeDela) { avisar(card, `⚠️ Confira o nome: ${cliente}.`); }
+      if (vendas.length && !achouTodos) { avisar(card, "⚠️ Algum produto não está no estoque: escreva o valor total."); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       let campo = null;
       if (!valor) { campo = document.createElement("input"); campo.inputMode = "decimal"; campo.placeholder = "Valor, ex.: 80"; campo.style.cssText = "flex:1;min-width:0;font:inherit;font-size:17px;padding:9px 10px;border:1px solid #cfd6e4;border-radius:10px"; acoes.append(campo); }
@@ -3671,7 +3745,7 @@
     const alvo = nomeComparavel(cliente), abertos = lista.filter(f => !f.quitado);
     let deles = abertos.filter(f => nomeComparavel(f.cliente) === alvo);
     if (!deles.length) {
-      const nomes = [...new Set(abertos.map(f => nomeComparavel(f.cliente)).filter(n => n.includes(alvo) || alvo.includes(n)))];
+      const nomes = [...new Set(abertos.filter(f => nomeParecido(f.cliente, cliente)).map(f => nomeComparavel(f.cliente)))];
       if (nomes.length === 1) deles = abertos.filter(f => nomeComparavel(f.cliente) === nomes[0]);
     }
     return deles.sort((a, b) => (a.criado || 0) - (b.criado || 0));
@@ -3735,8 +3809,8 @@
       const a = document.createElement("div"); a.className = "alerta-e";
       a.textContent = valor > deve + 0.009 ? `⚠️ Ela só deve ${reais(deve)}. Vou anotar ${reais(deve)}.`
         : !numero(pg.valor) ? `⚠️ Ela pagou tudo (${reais(deve)})? Se foi só uma parte, toque em Agora não e diga o valor aqui.` : !valorDela ? `⚠️ Confira o valor: ${reais(valor)}.` : "";
-      if (a.textContent) card.append(a);
-      if (!nomeDela) { const b = document.createElement("div"); b.className = "alerta-e"; b.textContent = `⚠️ Confira o nome: ${nome}.`; card.append(b); }
+      if (a.textContent) avisar(card, a.textContent);
+      if (!nomeDela) { avisar(card, `⚠️ Confira o nome: ${nome}.`); }
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar pagamento";
       const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
@@ -4014,7 +4088,7 @@
       if (nova && prodDela && qtdDela && valorDela && res.montaveis >= qtd) { try { await fazer(); toast("Venda anotada ✅"); } catch { toast("Não consegui tirar do estoque. Tenta de novo."); } return; }
       card.classList.add("problema");
       escrever("🧾 Tirar o kit do estoque?", k.nome, `${qtd} kit${qtd > 1 ? "s" : ""} · ${reais(total)} · ${listaItensKit(k)}`);
-      const alerta = t => { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = t; card.append(a); };
+      const alerta = t => { avisar(card, t); };
       if (res.montaveis < qtd) alerta(`⚠️ O estoque só dá para ${res.montaveis} kit${res.montaveis === 1 ? "" : "s"}. O que faltar fica 0.`);
       if (!valorDela) alerta(`⚠️ Confira o valor: ${reais(total)}.`);
       if (!prodDela) alerta(`⚠️ Confira o kit e a quantidade: ${qtd} ${k.nome}.`);
@@ -4229,10 +4303,8 @@
     $("cxMes").textContent = reais(c.mes.total);
     $("cxMesInfo").textContent = `${c.mes.vendas} ${c.mes.vendas === 1 ? "venda" : "vendas"}` + (c.mesPassado.vendas ? ` · mês passado ${reais(c.mesPassado.total)}` : "");
     const top = $("cxTop"); top.textContent = "";
-    const tt = document.createElement("span"); tt.textContent = "Mais vendidos do mês"; top.append(tt);
-    if (!c.mes.top.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.style.marginTop = "6px"; v.textContent = "Nenhuma venda neste mês ainda. Conte em Conversar: “vendi 2 jogos de copos”."; top.append(v); }
+    if (!c.mes.top.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.textContent = "Nenhuma venda neste mês ainda. Conte em Conversar: “vendi 2 jogos de copos”."; top.append(v); }
     c.mes.top.forEach((t, i) => top.append(linhaCx(`${i + 1}. ${t.nome}`, `${t.qtd} ${t.qtd === 1 ? "unidade" : "unidades"}`, reais(t.total))));
-    if (c.mes.top.length) top.firstChild.nextSibling.style.marginTop = "6px";
     mostrarFiado(c, fiados);
     const vend = colab.todos().map(contaVendedora);
     $("cxColabBloco").hidden = !vend.length;
@@ -4459,7 +4531,9 @@
     if (vencidos.length) avisos.push({ cls: "perigo", ic: "💰", t: vencidos.length === 1 ? "Fiado para receber" : `${vencidos.length} fiados para receber`,
       s: vencidos.slice(0, 3).map(f => `${f.cliente} ${reais(faltaDo(f))} (${f.vence < hoje ? "venceu dia " + dataCurta(f.vence) : "vence hoje"})`).join(", "), ir: "caixa" });
     const ult = Number(guardar.ler("ultimaCopia") || 0), dias = ult ? Math.floor((Date.now() - ult) / 864e5) : null;
-    if (prods.length && (!ult || dias >= 7)) avisos.push({ cls: "", ic: "💾", t: ult ? `Faz ${dias} dias que você não salva uma cópia` : "Salve uma cópia dos seus dados", s: "Guarde o estoque e as vendas no seu WhatsApp para não perder nada.", ir: "perfil" });
+    const nuvemRecente = Date.now() - Number(guardar.ler("ultimaNuvem") || 0) < 3 * 864e5;
+    if (guardar.ler("nuvemPendente")) avisos.push({ cls: "alerta", ic: "☁️", t: "Tem uma cópia sua na nuvem", s: "Trocou de celular? Toque aqui e depois em “Restaurar da nuvem”.", ir: "perfil" });
+    else if (false && prods.length && !nuvemRecente && (!ult || dias >= 7)) avisos.push({ cls: "", ic: "💾", t: ult ? `Faz ${dias} dias que você não salva uma cópia` : "Salve uma cópia dos seus dados", s: "Guarde o estoque e as vendas no seu WhatsApp para não perder nada.", ir: "perfil" });
     if (eventoInstalar && !instalado()) avisos.push({ cls: "", ic: "📲", t: "Instale o app na tela inicial", s: "Fica com ícone próprio e abre mais rápido.", acao: instalarApp });
     const rep = await paraRepostar(prods).catch(() => null);
     if (rep) avisos.push({ cls: "repostar", ic: "📣", t: "Que tal postar de novo?",
@@ -4488,6 +4562,11 @@
     let t = ult ? `Última cópia: ${new Date(ult).toLocaleDateString("pt-BR")}` : "Você ainda não salvou nenhuma cópia.";
     try { if (navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()) t += " · Dados protegidos neste celular ✅"; } catch {}
     $("pfUltima").textContent = t;
+    const un = Number(guardar.ler("ultimaNuvem") || 0), pend = guardar.ler("nuvemPendente");
+    $("pfNuvem").textContent = pend ? `☁️ Tem uma cópia na nuvem de ${new Date(pend).toLocaleDateString("pt-BR")}. Se este celular é novo, toque em “Restaurar da nuvem”.`
+      : un ? `☁️ Última cópia na nuvem: ${new Date(un).toLocaleDateString("pt-BR")} às ${new Date(un).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+      : guardar.ler("pin") ? "☁️ A primeira cópia na nuvem sai em instantes." : "☁️ A cópia na nuvem começa depois da sua primeira conversa (quando você digita o PIN).";
+    $("pfNuvemSalvar").hidden = !pend;
     const it = $("pfInstalarTexto"), bi = $("pfInstalar");
     bi.hidden = true;
     if (instalado()) it.textContent = "✅ O app já está instalado neste celular.";
@@ -4496,17 +4575,28 @@
     else it.textContent = "No Chrome: toque nos três pontinhos (⋮), no canto de cima, e depois em “Instalar app” ou “Adicionar à tela inicial”.";
   };
   $("pfInstalar").onclick = instalarApp;
+  // letra grande: aumenta o app todo (fica guardado neste celular)
+  const letraGrande = () => guardar.ler("letraGrande") === "1";
+  const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
+  $("pfLetra").onclick = () => { guardar.salvar("letraGrande", letraGrande() ? "0" : "1"); aplicarLetra(); };
+  aplicarLetra();
+  // Caixa: o resto fica em "Ver mais"
+  $("cxVerMais").onclick = () => { const m = $("cxMais"); m.hidden = !m.hidden; $("cxVerMais").textContent = m.hidden ? "Ver mais ▾ (estoque, mais vendidos, últimas vendas)" : "Ver menos ▴"; };
+  async function montarCopia() {
+    const [prods, vendas, fiados, hist, notas] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos(), notinhas.todos()]);
+    return {
+      app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
+      estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
+      vendas, fiado: fiados, kits: kits.todos(), colab: colab.todos(), clientes: fichas.todas(),
+      historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
+      notinhas: await Promise.all(notas.map(async n => ({ ...n, imagem: n.imagem ? await paraTexto(n.imagem) : null }))),
+    };
+  }
+  window.montarCopia = montarCopia;
   $("pfSalvar").onclick = async () => {
     const b = $("pfSalvar"); b.disabled = true; b.textContent = "💾 Preparando a cópia…";
     try {
-      const [prods, vendas, fiados, hist, notas] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos(), notinhas.todos()]);
-      const copia = {
-        app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
-        estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
-        vendas, fiado: fiados, kits: kits.todos(), colab: colab.todos(), clientes: fichas.todas(),
-        historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
-        notinhas: await Promise.all(notas.map(async n => ({ ...n, imagem: n.imagem ? await paraTexto(n.imagem) : null }))),
-      };
+      const copia = await montarCopia();
       const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
       let ok = false;
       if (navigator.canShare && navigator.canShare({ files: [arq] })) {
@@ -4681,10 +4771,11 @@
   };
 
   // Popup da vendedora: situação, ações e movimentos
+  let movsTodos = false;
   let vendAberta = null, colabEscolha = new Map(), colabUrls = [], colabPrecos = new Map();
   const telaVend = qual => ["Ver", "Acao", "Form", "Rel"].forEach(t => { $("colabTela" + t).hidden = t !== qual; });
   function abrirVendedora(id, origem) {
-    vendAberta = id; preencherVendedora();
+    vendAberta = id; movsTodos = false; preencherVendedora();
     abrirPop($("colabPopup"), origem);
   }
   function preencherVendedora() {
@@ -4704,7 +4795,7 @@
     const ml = $("colabMovs"); ml.textContent = "";
     const movs = (v.movs || []).slice().reverse();
     if (!movs.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Ainda não tem movimento."; ml.append(d); }
-    movs.slice(0, 40).forEach((m, idx) => {
+    (movsTodos ? movs : movs.slice(0, 5)).forEach((m, idx) => {
       const nomes = { envio: "📦 Mandou", devolucao: "↩️ Devolveu", saida: "🛍️ Vendeu ou ficou com ela", pagamento: "💰 Pagou" };
       const bruto = centavos((m.itens || []).reduce((s2, i) => s2 + i.bruto, 0)), liq = centavos((m.itens || []).reduce((s2, i) => s2 + i.liquido, 0));
       const sub = (m.itens ? itensTexto(m.itens) + " · " : "") + dataLonga(m.data)
@@ -4725,6 +4816,7 @@
       }
       ml.append(l);
     });
+    if (!movsTodos && movs.length > 5) { const b = document.createElement("button"); b.className = "k-link"; b.textContent = `Ver todos (${movs.length})`; b.onclick = () => { movsTodos = true; preencherVendedora(); }; ml.append(b); }
   }
   // escolher produtos com + e − (do estoque, ou do que está com ela)
   function montarEscolha(itens, max, aoMudar) {
@@ -5034,7 +5126,7 @@
     const info = document.createElement("div"); card.append(info);
     const escrever = (titulo, nome, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = nome; if (linha) info.querySelector("span").textContent = linha; };
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
-    const alerta = t => { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = t; card.append(a); };
+    const alerta = t => { avisar(card, t); };
     if (estado === "sim") { card.classList.add("feito"); escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), dito, "anotado · veja em Vendedoras"); return card; }
     escrever(titulos[acao] + "…", dito);
     filaVendChat = filaVendChat.then(() => (async () => {
@@ -5176,6 +5268,10 @@
     let copia;
     try { copia = JSON.parse(await arq.text()); } catch { copia = null; }
     if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) { toast("Esse arquivo não é uma cópia do app."); return; }
+    pedirRestaurar(copia);
+  });
+  function pedirRestaurar(copia, depois) {
+    const conf = $("pfConfirma");
     const n = (l, um, varios) => `${(l || []).length} ${(l || []).length === 1 ? um : varios}`;
     conf.hidden = false;
     conf.innerHTML = "<div></div><div class='pf-botoes'><button class='pf-salvar'>Restaurar</button><button class='pf-restaurar'>Cancelar</button></div>";
@@ -5198,9 +5294,116 @@
         if (copia.clientes && typeof copia.clientes === "object") fichas.gravar(copia.clientes);
         if (Array.isArray(copia.notinhas)) { await notinhas.limpar(); for (const n of notas) await notinhas.salvar(n); }
         conf.hidden = true; toast("Cópia restaurada ✅");
+        if (depois) depois();
+        window.mostrarPerfil(); window.atualizarAvisos?.();
       } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
     };
-  });
+    conf.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  // ---------- Cópia na nuvem (Worker + KV), protegida pelo PIN ----------
+  // Automática uma vez por dia. Num celular que nunca mandou cópia, se já existe uma na nuvem
+  // (de outro celular), não troca sozinho: avisa para ela restaurar ou tocar em "Salvar agora".
+  const NUVEM_URL = IA_URL.replace(/\/chat$/, "/backup");
+  const pedirNuvem = (corpo, pin = guardar.ler("pin")) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }) });
+  const temDados = c => c.estoque.length || c.vendas.length || c.fiado.length || c.colab.length || c.historico.length || c.notinhas.length || Object.keys(c.clientes || {}).length;
+  let nuvemOcupada = false;
+  async function salvarNaNuvem(manual) {
+    if (nuvemOcupada) return false;
+    const pin = guardar.ler("pin");
+    if (!pin) { if (manual) toast("Converse uma vez em Conversar (para digitar o PIN) e tente de novo."); return false; }
+    const ult = Number(guardar.ler("ultimaNuvem") || 0), mudou = guardar.ler("nuvemMudou") === "1";
+    if (!manual) {
+      if (!navigator.onLine) return false;
+      const desde = Date.now() - ult;
+      if (!(mudou || desde >= 20 * 3600e3)) return false;
+      // no máximo uma a cada 2 minutos: o resto entra na próxima
+      if (desde < NUVEM_INTERVALO) { agendarNuvem(NUVEM_INTERVALO - desde + 1000); return false; }
+    }
+    nuvemOcupada = true;
+    guardar.salvar("nuvemMudou", "0");
+    let enviou = false;
+    try {
+      const copia = await montarCopia();
+      if (!temDados(copia)) { if (manual) toast("Ainda não tem nada para guardar."); return false; }
+      if (!manual && !ult) {
+        const r = await pedirNuvem({ acao: "info" });
+        if (!r.ok) return false;
+        const { copias } = await r.json();
+        if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.atualizarAvisos?.(); return false; }
+      }
+      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(copia) });
+      if (!r.ok) {
+        if (manual) toast(r.status === 401 ? "🔒 PIN incorreto. Converse em Conversar para digitar de novo." : r.status === 429 ? "Muitas tentativas de PIN. Espere 15 minutos." : "Não consegui salvar na nuvem. Tenta de novo.");
+        return false;
+      }
+      guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", "");
+      if (manual) toast("Cópia salva na nuvem ✅");
+      enviou = true;
+      return true;
+    } catch (e) { if (manual) toast("Sem internet? Não consegui salvar na nuvem."); return false; }
+    finally {
+      if (!enviou && mudou) guardar.salvar("nuvemMudou", "1");
+      nuvemOcupada = false; window.mostrarPerfil?.(); window.atualizarAvisos?.();
+    }
+  }
+  // Qualquer gravação nos dados da loja marca "mudou" e agenda a cópia (30 s depois, para juntar várias)
+  const NUVEM_INTERVALO = 2 * 60e3;
+  let nuvemTimer = null;
+  function agendarNuvem(ms = 30000) { clearTimeout(nuvemTimer); nuvemTimer = setTimeout(() => salvarNaNuvem(false), ms); }
+  function marcarMudanca() { guardar.salvar("nuvemMudou", "1"); agendarNuvem(); }
+  window.marcarMudanca = marcarMudanca;
+  const BANCOS_DA_LOJA = new Set(["estoque", "loja", "historico", "notinhas"]);
+  for (const m of ["put", "add", "delete", "clear"]) {
+    const orig = IDBObjectStore.prototype[m];
+    IDBObjectStore.prototype[m] = function (...a) {
+      try { if (BANCOS_DA_LOJA.has(this.transaction.db.name)) marcarMudanca(); } catch {}
+      return orig.apply(this, a);
+    };
+  }
+  const CHAVES_DA_LOJA = new Set(["colab", "kits", "clientes"]);
+  const salvarOrig = guardar.salvar;
+  guardar.salvar = (k, v) => { salvarOrig.call(guardar, k, v); if (CHAVES_DA_LOJA.has(k)) marcarMudanca(); };
+  window.salvarNaNuvem = salvarNaNuvem;
+  // PIN digitado na hora (celular novo, sem PIN guardado)
+  function perguntarPin() {
+    return new Promise(ok => {
+      const conf = $("pfConfirma"); conf.hidden = false;
+      conf.innerHTML = "<div>Digite o seu PIN para buscar a cópia:</div><input type='password' inputmode='numeric' autocomplete='off' class='pf-pin' maxlength='12'><div class='pf-botoes'><button class='pf-salvar'>Buscar</button><button class='pf-restaurar'>Cancelar</button></div>";
+      const inp = conf.querySelector("input"), [sim, nao] = conf.querySelectorAll("button");
+      sim.onclick = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } conf.hidden = true; ok(v); };
+      inp.onkeydown = e => { if (e.key === "Enter") sim.click(); };
+      nao.onclick = () => { conf.hidden = true; ok(null); };
+      inp.focus();
+    });
+  }
+  $("pfNuvemSalvar").onclick = async () => {
+    const b = $("pfNuvemSalvar"); b.disabled = true; b.textContent = "☁️ Salvando…";
+    try { await salvarNaNuvem(true); } finally { b.disabled = false; b.textContent = "Não, manter este celular"; }
+  };
+  $("pfNuvemRestaurar").onclick = async () => {
+    const b = $("pfNuvemRestaurar");
+    const guardado = guardar.ler("pin");
+    const pin = guardado || await perguntarPin();
+    if (!pin) return;
+    b.disabled = true; b.textContent = "☁️ Buscando…";
+    try {
+      const r = await pedirNuvem({ acao: "baixar" }, pin);
+      if (r.status === 401) { if (guardado) guardar.salvar("pin", ""); toast("🔒 PIN incorreto. Tente de novo."); return; }
+      if (r.status === 404) { toast("Ainda não tem cópia na nuvem."); return; }
+      if (r.status === 429) { toast("Muitas tentativas de PIN. Espere 15 minutos."); return; }
+      if (!r.ok) throw new Error("falhou");
+      const copia = await r.json();
+      if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) throw new Error("cópia estranha");
+      if (!guardado) { guardar.salvar("pin", pin); window.mostrarPerfil(); }
+      pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); });
+    } catch (e) { console.error(e); toast("Não consegui buscar a cópia. Confira a internet e tente de novo."); }
+    finally { b.disabled = false; b.textContent = "☁️ Restaurar da nuvem"; }
+  };
+  setTimeout(() => salvarNaNuvem(false), 15000);
+  setInterval(() => salvarNaNuvem(false), 3600e3);
+  // ao sair do app (trocar para o WhatsApp), manda o que estiver pendente
+  document.addEventListener("visibilitychange", () => { if (document.hidden && guardar.ler("nuvemMudou") === "1") salvarNaNuvem(false); });
 
   let tTimer;
   function toast(msg) {
