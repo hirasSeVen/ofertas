@@ -43,21 +43,23 @@ self.addEventListener("fetch", e => {
     // rede primeiro, mas com prazo: com sinal fraco, depois de 4 s abre a cópia guardada
     // (a versão nova continua baixando e fica para a próxima abertura)
     // o prazo conta até a página chegar inteira, não só o começo da resposta
+    let gravando = Promise.resolve();
     const daRede = fetch(req).then(async r => {
       // servidor com erro (404/503): se tem a cópia guardada, abre ela no lugar da página de erro
       if (!r.ok) { const guardada = await caches.match("index.html"); if (guardada) return guardada; }
       const corpo = await r.arrayBuffer();
       const pronta = new Response(corpo, { status: r.status, statusText: r.statusText, headers: r.headers });
-      if (r.ok) { const copia = pronta.clone(); caches.open(CACHE).then(c => c.put("index.html", copia)); }
+      if (r.ok) { const copia = pronta.clone(); gravando = caches.open(CACHE).then(c => c.put("index.html", copia)); }
       return pronta;
     });
-    e.waitUntil(daRede.catch(() => {}));
+    // o service worker só pode parar depois de guardar a versão nova (sem atrasar a tela)
+    e.waitUntil(daRede.then(() => gravando).catch(() => {}));
     const prazo = new Promise(ok => setTimeout(ok, 4000)).then(() => caches.match("index.html")).then(c => c || daRede);
     e.respondWith(Promise.race([daRede, prazo]).catch(() => caches.match("index.html")).then(r => r || daRede).then(isolar));
     return;
   }
   // outras páginas (ex.: decifrar.html) não trocam a cópia guardada do app
-  if (req.mode === "navigate") { e.respondWith(fetch(req).catch(() => caches.match(req))); return; }
+  if (req.mode === "navigate") { e.respondWith(fetch(req).catch(async () => (await caches.match(req)) || new Response("Sem internet. Conecte e abra de novo.", { headers: { "content-type": "text/plain; charset=utf-8" } }))); return; }
 
   // arquivos da IA: usa a cópia guardada e só baixa se não tiver (o nome do arquivo muda quando o modelo muda)
   if (url.pathname.includes("/ia/")) {
