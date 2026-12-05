@@ -127,6 +127,9 @@
   .b-falar.ouvindo { background: #c2410c; color: #fff; animation: pulsar 1s infinite; }
   @keyframes pulsar { 50% { transform: scale(1.08); } }
   html.letra-grande body { zoom: 1.18; }
+  .engrenagem { display: block; margin: 18px 0 0 auto; background: none; border: 0; font-size: 20px; opacity: .45; padding: 6px; cursor: pointer; }
+  .aj-texto { font-size: 14px; color: #5b6b80; margin: 6px 0 10px; }
+  .aj-chave { font: 700 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: center; background: #f3f5fa; border-radius: 12px; padding: 12px 6px; margin-bottom: 10px; user-select: all; word-break: break-all; }
   .pf-mais { margin-top: 14px; color: #5b6b80; font-size: 14px; } .pf-mais summary { cursor: pointer; padding: 6px 0; }
   .pf-pin { width: 100%; font-size: 22px; letter-spacing: 6px; text-align: center; padding: 10px; margin: 10px 0 4px; border: 2px solid #c9d3e0; border-radius: 12px; }
   .cx-vermais { display: block; margin: 18px auto 4px; }
@@ -375,6 +378,7 @@
       <span class="lamp">💡</span>
       <div><strong>Dicas Rápidas</strong><span id="dicaTexto">Comece criando seu primeiro anúncio!</span></div>
     </div>
+    <button class="engrenagem" id="abrirAjustes" aria-label="Ajustes">⚙️</button>
   </div>
   <nav class="barra-baixo">
     <button class="ativo" data-ir="" aria-label="Início"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg></button>
@@ -426,7 +430,7 @@
     <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Perfil</h2></div>
     <div class="pf-card">
       <h3>☁️ Cópia de segurança</h3>
-      <p>Você não precisa fazer nada: a cada venda, fiado ou mudança no estoque, o app atualiza sozinho a cópia na nuvem, protegida pelo seu PIN. Se trocar de celular, toque em “Restaurar da nuvem” e digite o PIN.</p>
+      <p>Você não precisa fazer nada: a cada venda, fiado ou mudança no estoque, o app atualiza sozinho a cópia na nuvem, trancada com a chave da ⚙️ (na tela inicial). Se trocar de celular, toque em “Restaurar da nuvem” e digite o PIN e a chave.</p>
       <div class="pf-info" id="pfNuvem"></div>
       <div class="pf-botoes">
         <button class="pf-restaurar" id="pfNuvemRestaurar">☁️ Restaurar da nuvem</button>
@@ -443,12 +447,6 @@
       <input type="file" id="pfArquivo" accept=".json,application/json" hidden>
     </div>
     <div class="pf-card">
-      <h3>🔗 Link do WhatsApp nos Stories</h3>
-      <p>Coloque o seu número. Ao postar nos Stories, o app copia um link que abre uma conversa com você já escrito “Olá! Tenho interesse em …” com o nome do produto. No Stories, toque no adesivo 🔗 Link e cole.</p>
-      <input type="tel" id="pfZap" class="pf-pin" style="letter-spacing:1px;font-size:20px" placeholder="(11) 91234-5678" autocomplete="off">
-      <div class="pf-info" id="pfZapInfo"></div>
-    </div>
-    <div class="pf-card">
       <h3>🔠 Tamanho da letra</h3>
       <p>Deixa tudo maior no app, para ler melhor.</p>
       <div class="pf-botoes"><button class="pf-restaurar" id="pfLetra">Letra grande: desligada</button></div>
@@ -458,6 +456,19 @@
       <p id="pfInstalarTexto"></p>
       <div class="pf-botoes"><button class="pf-instalar" id="pfInstalar" hidden>📲 Instalar na tela inicial</button></div>
     </div>
+  </div>
+</div>
+<div id="ajustesPopup" class="popup-centro">
+  <div class="hist-folha estq-form" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3>⚙️ Ajustes</h3>
+    <label>📱 Seu WhatsApp (para o link dos Stories)<input type="tel" id="ajZap" placeholder="(11) 91234-5678" autocomplete="off"></label>
+    <div class="pf-info" id="ajZapInfo"></div>
+    <p class="aj-texto">Fica só neste celular. Ao postar nos Stories, o app copia um link que abre conversa com você escrito “Olá! Tenho interesse em …”; no Stories, toque no adesivo 🔗 Link e cole.</p>
+    <h4 class="colab-sub">🔑 Chave da cópia de segurança</h4>
+    <p class="aj-texto">A cópia na nuvem vai trancada com esta chave. Sem ela, a cópia não abre em outro celular. Mande para alguém de confiança.</p>
+    <div class="aj-chave" id="ajChave"></div>
+    <div class="pf-botoes"><button class="pf-salvar" id="ajChaveEnviar">📤 Enviar a chave</button><button class="pf-restaurar" id="ajChaveCopiar">Copiar</button></div>
   </div>
 </div>
 <div id="contaPopup" class="popup-centro">
@@ -4574,6 +4585,7 @@
       s: vencidos.slice(0, 3).map(f => `${f.cliente} ${reais(faltaDo(f))} (${f.vence < hoje ? "venceu dia " + dataCurta(f.vence) : "vence hoje"})`).join(", "), ir: "caixa" });
     const ult = Number(guardar.ler("ultimaCopia") || 0), dias = ult ? Math.floor((Date.now() - ult) / 864e5) : null;
     const nuvemRecente = Date.now() - Number(guardar.ler("ultimaNuvem") || 0) < 3 * 864e5;
+    if (guardar.ler("ultimaNuvem") && guardar.ler("chaveEnviada") !== "1") avisos.push({ cls: "alerta", ic: "🔑", t: "Mande a chave da sua cópia", s: "Para alguém de confiança. Sem ela, a cópia não abre num celular novo.", acao: () => window.abrirAjustes() });
     if (guardar.ler("nuvemPendente")) avisos.push({ cls: "alerta", ic: "☁️", t: "Tem uma cópia sua na nuvem", s: "Trocou de celular? Toque aqui e depois em “Restaurar da nuvem”.", ir: "perfil" });
     else if (false && prods.length && !nuvemRecente && (!ult || dias >= 7)) avisos.push({ cls: "", ic: "💾", t: ult ? `Faz ${dias} dias que você não salva uma cópia` : "Salve uma cópia dos seus dados", s: "Guarde o estoque e as vendas no seu WhatsApp para não perder nada.", ir: "perfil" });
     if (eventoInstalar && !instalado()) avisos.push({ cls: "", ic: "📲", t: "Instale o app na tela inicial", s: "Fica com ícone próprio e abre mais rápido.", acao: instalarApp });
@@ -4618,10 +4630,18 @@
   };
   $("pfInstalar").onclick = instalarApp;
   // número dela para o link dos Stories
-  const mostrarZap = () => { const n = meuZap(); $("pfZapInfo").textContent = n ? "✅ Link pronto: " + `wa.me/${n}` : guardar.ler("meuZap") ? "Confira o número: com DDD, ex.: (11) 91234-5678" : ""; };
-  $("pfZap").value = guardar.ler("meuZap") || "";
-  $("pfZap").addEventListener("input", () => { guardar.salvar("meuZap", $("pfZap").value.trim()); mostrarZap(); });
-  mostrarZap();
+  // ⚙️ Ajustes (tela inicial): número para o link dos Stories (só neste celular) e a chave da cópia
+  const mostrarZap = () => { const n = meuZap(); $("ajZapInfo").textContent = n ? "✅ Link pronto: " + `wa.me/${n}` : guardar.ler("meuZap") ? "Confira o número: com DDD, ex.: (11) 91234-5678" : ""; };
+  $("ajZap").addEventListener("input", () => { guardar.salvar("meuZap", $("ajZap").value.trim()); mostrarZap(); });
+  $("abrirAjustes").onclick = e => { $("ajZap").value = guardar.ler("meuZap") || ""; mostrarZap(); $("ajChave").textContent = chaveCopia(); abrirPop($("ajustesPopup"), e.currentTarget); };
+  const textoChave = () => `Chave da cópia de segurança do app Claudia Enxovais: ${chaveCopia()}\nGuarde. Ela serve para abrir a cópia num celular novo.`;
+  const chaveGuardada = () => { guardar.salvar("chaveEnviada", "1"); window.atualizarAvisos?.(); };
+  $("ajChaveEnviar").onclick = async () => {
+    if (navigator.share) { try { await navigator.share({ text: textoChave() }); chaveGuardada(); return; } catch (e) { if (e.name === "AbortError") return; } }
+    location.href = "https://wa.me/?text=" + encodeURIComponent(textoChave()); chaveGuardada();
+  };
+  $("ajChaveCopiar").onclick = async () => { await copiar(chaveCopia()); chaveGuardada(); toast("Chave copiada ✅"); };
+  window.abrirAjustes = () => $("abrirAjustes").click();
   // letra grande: aumenta o app todo (fica guardado neste celular)
   const letraGrande = () => guardar.ler("letraGrande") === "1";
   const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
@@ -4629,6 +4649,49 @@
   aplicarLetra();
   // Caixa: o resto fica em "Ver mais"
   $("cxVerMais").onclick = () => { const m = $("cxMais"); m.hidden = !m.hidden; $("cxVerMais").textContent = m.hidden ? "Ver mais ▾ (estoque, mais vendidos, últimas vendas)" : "Ver menos ▴"; };
+  // ---------- Cópia trancada (AES-GCM 256, chave derivada da "chave de recuperação" com PBKDF2) ----------
+  // A chave fica só neste celular (e com quem ela mandar). Formato aberto: dá para decifrar fora do app (decifrar.html).
+  const ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  function chaveCopia() {
+    let c = guardar.ler("chaveCopia");
+    if (!c) {
+      const b = crypto.getRandomValues(new Uint8Array(20)); let t = "";
+      for (const x of b) t += ALFA[x % 32];
+      c = t.match(/.{4}/g).join("-"); guardar.salvar("chaveCopia", c);
+    }
+    return c;
+  }
+  const normChave = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const paraB64 = buf => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.readAsDataURL(new Blob([buf])); });
+  const deB64 = async b => new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b)).arrayBuffer());
+  async function chaveAes(chave, sal, iter) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normChave(chave)), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: sal, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function trancar(copia, chave = chaveCopia()) {
+    const sal = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 200000;
+    const k = await chaveAes(chave, sal, iter);
+    const dados = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(JSON.stringify(copia)));
+    return { app: "claudia-enxovais-vendas", versao: 2, criado: copia.criado, cripto: "AES-GCM-256", kdf: "PBKDF2-SHA256", iteracoes: iter, sal: await paraB64(sal), iv: await paraB64(iv), dados: await paraB64(dados) };
+  }
+  async function destrancar(env, chave) {
+    const k = await chaveAes(chave, await deB64(env.sal), env.iteracoes || 200000);
+    const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: await deB64(env.iv) }, k, await deB64(env.dados));
+    return JSON.parse(new TextDecoder().decode(claro));
+  }
+  window.trancar = trancar; window.destrancar = destrancar;
+  // Abre uma cópia (trancada ou antiga, sem tranca). Tenta a chave deste celular; se não abrir, pede a chave.
+  async function abrirCopia(obj) {
+    if (!obj || obj.app !== "claudia-enxovais-vendas") return null;
+    if (!obj.cripto) return obj;
+    try { return await destrancar(obj, chaveCopia()); } catch {}
+    for (let tent = 0; tent < 3; tent++) {
+      const c = await perguntar(tent ? "Essa chave não abriu a cópia. Confira e digite de novo:" : "Digite a chave da cópia (ex.: ABCD-EFGH-…):", { senha: false, botao: "Abrir" });
+      if (!c) return undefined;
+      try { const r = await destrancar(obj, c); guardar.salvar("chaveCopia", c.toUpperCase().trim()); guardar.salvar("chaveEnviada", "1"); return r; } catch {}
+    }
+    toast("Chave errada. Peça a chave para quem você mandou."); return undefined;
+  }
   async function montarCopia() {
     const [prods, vendas, fiados, hist, notas] = await Promise.all([estoque.todos(), loja.vendas.todos(), loja.fiado.todos(), historico.todos(), notinhas.todos()]);
     return {
@@ -4644,7 +4707,7 @@
     const b = $("pfSalvar"); b.disabled = true; b.textContent = "💾 Preparando a cópia…";
     try {
       const copia = await montarCopia();
-      const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
+      const arq = new File([JSON.stringify(await trancar(copia))], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
       let ok = false;
       if (navigator.canShare && navigator.canShare({ files: [arq] })) {
         try { await navigator.share({ files: [arq], text: "Cópia de segurança do app de vendas" }); ok = true; }
@@ -5324,7 +5387,8 @@
     if (!arq) return;
     const conf = $("pfConfirma");
     let copia;
-    try { copia = JSON.parse(await arq.text()); } catch { copia = null; }
+    try { copia = await abrirCopia(JSON.parse(await arq.text())); } catch { copia = null; }
+    if (copia === undefined) return; // cancelou ou errou a chave
     if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) { toast("Esse arquivo não é uma cópia do app."); return; }
     pedirRestaurar(copia);
   });
@@ -5390,7 +5454,7 @@
         const { copias } = await r.json();
         if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.atualizarAvisos?.(); return false; }
       }
-      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(copia) });
+      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)) });
       if (!r.ok) {
         if (manual) toast(r.status === 401 ? "🔒 PIN incorreto. Converse em Conversar para digitar de novo." : r.status === 429 ? "Muitas tentativas de PIN. Espere 15 minutos." : "Não consegui salvar na nuvem. Tenta de novo.");
         return false;
@@ -5424,10 +5488,13 @@
   guardar.salvar = (k, v) => { salvarOrig.call(guardar, k, v); if (CHAVES_DA_LOJA.has(k)) marcarMudanca(); };
   window.salvarNaNuvem = salvarNaNuvem;
   // PIN digitado na hora (celular novo, sem PIN guardado)
-  function perguntarPin() {
+  function perguntarPin() { return perguntar("Digite o seu PIN para buscar a cópia:", { senha: true, botao: "Buscar" }); }
+  function perguntar(msg, { senha, botao }) {
     return new Promise(ok => {
       const conf = $("pfConfirma"); conf.hidden = false;
-      conf.innerHTML = "<div>Digite o seu PIN para buscar a cópia:</div><input type='password' inputmode='numeric' autocomplete='off' class='pf-pin' maxlength='12'><div class='pf-botoes'><button class='pf-salvar'>Buscar</button><button class='pf-restaurar'>Cancelar</button></div>";
+      conf.innerHTML = `<div></div><input type='${senha ? "password" : "text"}' ${senha ? "inputmode='numeric' maxlength='12'" : "autocapitalize='characters' spellcheck='false' style='letter-spacing:1px;font-size:18px'"} autocomplete='off' class='pf-pin'><div class='pf-botoes'><button class='pf-salvar'></button><button class='pf-restaurar'>Cancelar</button></div>`;
+      conf.firstChild.textContent = msg; conf.querySelector(".pf-salvar").textContent = botao;
+      conf.scrollIntoView({ block: "center" });
       const inp = conf.querySelector("input"), [sim, nao] = conf.querySelectorAll("button");
       sim.onclick = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } conf.hidden = true; ok(v); };
       inp.onkeydown = e => { if (e.key === "Enter") sim.click(); };
@@ -5451,7 +5518,8 @@
       if (r.status === 404) { toast("Ainda não tem cópia na nuvem."); return; }
       if (r.status === 429) { toast("Muitas tentativas de PIN. Espere 15 minutos."); return; }
       if (!r.ok) throw new Error("falhou");
-      const copia = await r.json();
+      const copia = await abrirCopia(await r.json());
+      if (copia === undefined) return;
       if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) throw new Error("cópia estranha");
       if (!guardado) { guardar.salvar("pin", pin); window.mostrarPerfil(); }
       pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); });

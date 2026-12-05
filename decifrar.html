@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Abrir cópia trancada</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 30px auto; padding: 0 18px; color: #1e2a3a; background: #f6f7fb; }
+  h1 { font-size: 22px; }
+  p, li { color: #4a5468; line-height: 1.45; }
+  label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  input[type=text] { width: 100%; box-sizing: border-box; font: 700 18px ui-monospace, Consolas, monospace; letter-spacing: 1px; padding: 10px; border: 2px solid #c9d3e0; border-radius: 10px; }
+  button { margin-top: 18px; width: 100%; padding: 14px; font: 700 16px system-ui, sans-serif; color: #fff; background: #2f6fbf; border: 0; border-radius: 12px; cursor: pointer; }
+  #saida { margin-top: 18px; padding: 12px; border-radius: 10px; background: #fff; white-space: pre-line; }
+  .erro { color: #b4232a; }
+</style>
+</head>
+<body>
+<h1>🔑 Abrir cópia trancada</h1>
+<p>Abre a cópia de segurança do app de vendas (arquivo <code>.json</code> salvo pelo app ou baixado da nuvem) e gera o arquivo aberto, para levar para outro programa. Tudo acontece neste navegador: nada é enviado para a internet.</p>
+<label for="arq">Arquivo da cópia</label>
+<input type="file" id="arq" accept=".json,application/json">
+<label for="chave">Chave da cópia</label>
+<input type="text" id="chave" placeholder="ABCD-EFGH-JKLM-NPQR-STUV" autocomplete="off" spellcheck="false" autocapitalize="characters">
+<button id="abrir">Abrir</button>
+<div id="saida" hidden></div>
+<details style="margin-top:22px"><summary>Como a cópia é trancada</summary>
+<ul>
+  <li>Formato: JSON com <code>cripto: "AES-GCM-256"</code>, <code>kdf: "PBKDF2-SHA256"</code>, <code>iteracoes</code>, <code>sal</code>, <code>iv</code> e <code>dados</code> (Base64).</li>
+  <li>A chave de 256 bits sai do PBKDF2-SHA256 sobre a chave de recuperação em maiúsculas, sem traços nem espaços.</li>
+  <li><code>dados</code> é o JSON da cópia cifrado com AES-GCM (a etiqueta de 16 bytes vem no fim, como no Web Crypto).</li>
+  <li>Dentro: <code>estoque</code>, <code>vendas</code>, <code>fiado</code>, <code>kits</code>, <code>colab</code> (vendedoras), <code>clientes</code> (fichas), <code>historico</code> e <code>notinhas</code>. Fotos e imagens vêm como data URL.</li>
+</ul>
+</details>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const norm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const deB64 = async b => new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b)).arrayBuffer());
+  const mostrar = (t, erro) => { const s = $("saida"); s.hidden = false; s.className = erro ? "erro" : ""; s.textContent = t; };
+  $("abrir").onclick = async () => {
+    const f = $("arq").files[0];
+    if (!f) return mostrar("Escolha o arquivo da cópia.", true);
+    let env;
+    try { env = JSON.parse(await f.text()); } catch { return mostrar("Esse arquivo não é uma cópia do app.", true); }
+    if (!env || env.app !== "claudia-enxovais-vendas") return mostrar("Esse arquivo não é uma cópia do app.", true);
+    let copia = env;
+    if (env.cripto) {
+      try {
+        const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(norm($("chave").value)), "PBKDF2", false, ["deriveKey"]);
+        const k = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: await deB64(env.sal), iterations: env.iteracoes || 200000 }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: await deB64(env.iv) }, k, await deB64(env.dados));
+        copia = JSON.parse(new TextDecoder().decode(claro));
+      } catch { return mostrar("A chave não abriu essa cópia. Confira as letras e os números.", true); }
+    }
+    const n = l => (Array.isArray(l) ? l.length : 0);
+    const nome = "Copia aberta " + String(copia.criado || "").slice(0, 10) + ".json";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }));
+    a.download = nome; a.textContent = "⬇️ Baixar " + nome;
+    mostrar(`✅ Cópia de ${new Date(copia.criado).toLocaleString("pt-BR")}\n${n(copia.estoque)} produtos · ${n(copia.vendas)} vendas · ${n(copia.fiado)} fiados · ${n(copia.colab)} vendedoras · ${Object.keys(copia.clientes || {}).length} fichas de clientes\n\nO arquivo aberto tem tudo sem tranca: guarde com cuidado.\n`);
+    $("saida").append(a);
+  };
+})();
+</script>
+</body>
+</html>
