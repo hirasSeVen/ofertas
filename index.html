@@ -3495,6 +3495,7 @@
     }));
     const tabela = nome => ({
       todos: () => pedir(nome, "readonly", st => st.getAll()).then(l => l || []).catch(() => []),
+      todosOuErro: () => pedir(nome, "readonly", st => st.getAll()).catch(() => pedir(nome, "readonly", st => st.getAll())).then(l => l || []),
       salvar: item => pedir(nome, "readwrite", st => st.put(item)).then(id => { item.id = id; return item; }),
       apagar: id => pedir(nome, "readwrite", st => st.delete(id)),
       limpar: () => pedir(nome, "readwrite", st => st.clear()),
@@ -3911,9 +3912,13 @@
     return deles.sort((a, b) => (a.criado || 0) - (b.criado || 0));
   }
   // Recebe um valor (abate dos fiados mais antigos primeiro); devolve como era antes, para o Desfazer
-  async function receber(fiados, valor) {
+  // Lê os fiados de novo dentro da fila: um cartão antigo do chat não apaga pagamentos feitos no Caixa depois
+  function receber(fiados, valor) { return emFila(() => receberAgora(fiados, valor)); }
+  async function receberAgora(fiadosVistos, valor) {
     const feitos = []; // {id, pid, usa}: desfazer tira só estes pagamentos, sem mexer nos feitos depois
     const pid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const atuais = await loja.fiado.todosOuErro();
+    const fiados = fiadosVistos.map(v => atuais.find(x => x.id === v.id)).filter(f => f && !f.quitado);
     let resto = valor;
     for (const f of fiados) {
       if (resto <= 0.009) break;
@@ -3925,8 +3930,8 @@
       await loja.fiado.salvar(f);
       feitos.push({ id: f.id, usa });
     }
-    return async () => {
-      const todos = await loja.fiado.todos();
+    return () => emFila(async () => {
+      const todos = await loja.fiado.todosOuErro();
       for (const fe of feitos) {
         const f = todos.find(x => x.id === fe.id);
         if (!f) continue;
@@ -3937,7 +3942,7 @@
         if (faltaDo(f) >= 0.009) { f.quitado = false; delete f.quitadoEm; }
         await loja.fiado.salvar(f);
       }
-    };
+    });
   }
 
   // Pagamento pelo chat: "PAGO: cliente=...; valor=..." (sem valor: pagou tudo o que devia)
@@ -3959,11 +3964,16 @@
       const nome = deles[0].cliente, deve = centavos(deles.reduce((s, f) => s + faltaDo(f), 0));
       const valor = numero(pg.valor) || deve;
       const fazer = async () => {
-        const desfazer = await receber(deles, Math.min(valor, deve));
+        // a conta pode ter mudado no Caixa desde que o cartão apareceu: usa a dívida de agora
+        const agoraDeles = abertosDe(await loja.fiado.todos(), cliente);
+        const deveAgora = centavos(agoraDeles.reduce((s, f) => s + faltaDo(f), 0));
+        const vai = Math.min(numero(pg.valor) || deveAgora, deveAgora);
+        if (vai <= 0.009) { decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito"); escrever("✅ Já estava pago", "Não tinha mais nada em aberto.", nome); return; }
+        const desfazer = await receber(agoraDeles, vai);
         decisaoEstq.set(chave, "sim");
-        const sobra = centavos(deles.reduce((s, f) => s + faltaDo(f), 0));
+        const sobra = centavos(abertosDe(await loja.fiado.todos(), nome).reduce((s, f) => s + faltaDo(f), 0));
         limpar(); card.classList.remove("problema"); card.classList.add("feito");
-        escrever("✅ Pagamento recebido", `${reais(Math.min(valor, deve))} · ${sobra > 0.009 ? "ainda deve " + reais(sobra) : "pagou tudo"}`, nome);
+        escrever("✅ Pagamento recebido", `${reais(vai)} · ${sobra > 0.009 ? "ainda deve " + reais(sobra) : "pagou tudo"}`, nome);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
         const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
         desf.onclick = async () => {
@@ -5376,7 +5386,7 @@
     if (!alvo) return null;
     const igual = todas.find(v => nomeComparavel(v.nome) === alvo);
     if (igual) return igual;
-    const parecidas = todas.filter(v => { const n = nomeComparavel(v.nome); return nomeParecido(v.nome, nome) || n.split(" ")[0] === alvo.split(" ")[0]; }); // palavras inteiras: "Ana" não acha "Mariana"
+    const parecidas = todas.filter(v => { const n = nomeComparavel(v.nome); return nomeParecido(v.nome, nome) || (!alvo.includes(" ") && n.split(" ")[0] === alvo); }); // palavras inteiras: "Ana" não acha "Mariana"; "Ana Clara" não acha "Ana Paula"
     return parecidas.length === 1 ? parecidas[0] : null;
   }
   const lerItensVend = t => String(t || "").split(/\s*\+\s*/).map(x => x.trim()).filter(Boolean).map(x => {
@@ -5492,7 +5502,7 @@
           if (!escolha.size) return { erro: alertas[0] ? alertas[0].replace(/^⚠️\s*/, "") : "Nada para anotar." };
           plano = { escolha };
         }
-        if (!nomeDela) alertas.unshift(`⚠️ Confira a vendedora: ${v.nome}.`);
+        if (!nomeDela || nomeComparavel(v.nome) !== nomeComparavel(dito)) { alertas.unshift(`⚠️ Confira a vendedora: ${v.nome}.`); tudoDela = false; }
         const dt = dataDoChat(vd.data);
         if (dt && dt.erro) { alertas.push(dt.erro === "futuro" ? "⚠️ Essa data ainda não chegou: vou anotar com a data de hoje." : "⚠️ Não entendi a data: vou anotar com a data de hoje."); tudoDela = false; }
         else if (dt && dt.ts) {
@@ -5600,6 +5610,8 @@
   const pedirNuvem = (corpo, pin = guardar.ler("pin")) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }), signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined });
   const temDados = c => c.estoque.length || c.vendas.length || c.fiado.length || c.colab.length || c.historico.length || c.notinhas.length || Object.keys(c.clientes || {}).length;
   let nuvemOcupada = false, versaoMudanca = 0, ultimaMudanca = 0;
+  // identifica este celular na nuvem: uma cópia que ele mesmo mandou (e cuja resposta se perdeu) não o bloqueia
+  const meuAparelho = () => { let a = guardar.ler("aparelho"); if (!a) { a = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join(""); guardar.salvar("aparelho", a); } return a; };
   async function salvarNaNuvem(manual, saindo) {
     if (nuvemOcupada) { if (!manual) agendarNuvem(); return false; }
     if (!manual && guardar.ler("nuvemTravada")) return false; // restauração que não terminou
@@ -5629,7 +5641,7 @@
       }
       // automática: manda a base; se outro celular mandou cópia depois, o Worker recusa (409) e o app avisa
       const base = !manual && guardar.ler("nuvemBase");
-      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)), ...(base ? { base } : {}) });
+      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)), aparelho: meuAparelho(), ...(base ? { base } : {}) });
       if (r.status === 409) {
         const { copias } = await r.json().catch(() => ({}));
         guardar.salvar("nuvemPendente", (copias && copias[0] && copias[0].criado) || new Date().toISOString()); guardar.salvar("ultimaNuvem", "");
