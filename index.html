@@ -443,6 +443,12 @@
       <input type="file" id="pfArquivo" accept=".json,application/json" hidden>
     </div>
     <div class="pf-card">
+      <h3>🔗 Link do WhatsApp nos Stories</h3>
+      <p>Coloque o seu número. Ao postar nos Stories, o app copia um link que abre uma conversa com você já escrito “Olá! Tenho interesse em …” com o nome do produto. No Stories, toque no adesivo 🔗 Link e cole.</p>
+      <input type="tel" id="pfZap" class="pf-pin" style="letter-spacing:1px;font-size:20px" placeholder="(11) 91234-5678" autocomplete="off">
+      <div class="pf-info" id="pfZapInfo"></div>
+    </div>
+    <div class="pf-card">
       <h3>🔠 Tamanho da letra</h3>
       <p>Deixa tudo maior no app, para ler melhor.</p>
       <div class="pf-botoes"><button class="pf-restaurar" id="pfLetra">Letra grande: desligada</button></div>
@@ -2239,11 +2245,23 @@
     setTimeout(() => { location.href = "https://wa.me/?text=" + encodeURIComponent(texto); }, foto ? 1500 : 0);
   }
 
+  // Link "Tenho interesse em …" para o adesivo de link dos Stories (número dela no Perfil)
+  const meuZap = () => { const d = String(guardar.ler("meuZap") || "").replace(/\D/g, ""); return d.length === 10 || d.length === 11 ? "55" + d : d.length >= 12 ? d : ""; };
+  function nomeDoAnuncio(texto) {
+    const negritos = [...String(texto || "").matchAll(/\*([^*\n]{2,60})\*/g)].map(m => m[1].trim()).filter(x => !/^R\$|^\d/.test(x));
+    if (negritos.length) return negritos[0];
+    const l = String(texto || "").split("\n").map(x => x.replace(/[*_~]/g, "").trim()).find(x => x && !/^R\$/.test(x));
+    return l ? l.slice(0, 60) : "";
+  }
+  const linkInteresse = nome => { const n = meuZap(); return n ? `https://wa.me/${n}?text=${encodeURIComponent(nome ? `Olá! Tenho interesse em ${nome}` : "Olá! Tenho interesse")}` : ""; };
+  window.linkInteresse = linkInteresse; window.nomeDoAnuncio = nomeDoAnuncio;
   // Stories: manda só a imagem; no menu do celular ela escolhe Instagram ou Facebook (Stories)
   async function postarStories(arquivo, texto, original) {
     if (!arquivo) { toast("A imagem ainda está carregando. Tenta de novo."); return; }
+    const link = linkInteresse(nomeDoAnuncio(texto));
+    if (link) await copiar(link);
     if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-      toast("Escolha Instagram ou Facebook e toque em Stories");
+      toast(link ? "Link copiado ✅ Escolha Instagram > Stories e toque no adesivo 🔗 Link para colar" : "Escolha Instagram ou Facebook e toque em Stories");
       try { await navigator.share({ files: [arquivo] }); historico.registrar(texto, arquivo, "st", original); return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
@@ -2251,7 +2269,7 @@
     // sem menu de compartilhar: baixa a imagem para ela postar pelo app
     const a = document.createElement("a");
     a.href = URL.createObjectURL(arquivo); a.download = "oferta.jpg"; document.body.append(a); a.click(); a.remove();
-    toast("Imagem salva. Abra o Instagram ou Facebook e poste nos Stories.");
+    toast(link ? "Imagem salva e link copiado. No Stories, toque no adesivo 🔗 Link e cole." : "Imagem salva. Abra o Instagram ou Facebook e poste nos Stories.");
   }
 
   // ---------- Histórico: anúncios que ela enviou (WhatsApp ou Stories), para reenviar ----------
@@ -4599,6 +4617,11 @@
     else it.textContent = "No Chrome: toque nos três pontinhos (⋮), no canto de cima, e depois em “Instalar app” ou “Adicionar à tela inicial”.";
   };
   $("pfInstalar").onclick = instalarApp;
+  // número dela para o link dos Stories
+  const mostrarZap = () => { const n = meuZap(); $("pfZapInfo").textContent = n ? "✅ Link pronto: " + `wa.me/${n}` : guardar.ler("meuZap") ? "Confira o número: com DDD, ex.: (11) 91234-5678" : ""; };
+  $("pfZap").value = guardar.ler("meuZap") || "";
+  $("pfZap").addEventListener("input", () => { guardar.salvar("meuZap", $("pfZap").value.trim()); mostrarZap(); });
+  mostrarZap();
   // letra grande: aumenta o app todo (fica guardado neste celular)
   const letraGrande = () => guardar.ler("letraGrande") === "1";
   const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
