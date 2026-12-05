@@ -4703,7 +4703,7 @@
       .sort((a, b) => a.produto.localeCompare(b.produto, "pt-BR"));
     const pagamentos = (v.movs || []).filter(m => m.tipo === "pagamento").sort((a, b) => a.data - b.data);
     const taxas = [...new Set((v.movs || []).filter(m => m.tipo === "envio").map(m => m.comissao))];
-    const nomeComissao = taxas.length === 1 ? `Comissão (${pct(taxas[0])})` : "Comissão";
+    const nomeComissao = taxas.length === 1 ? `Comissão da loja (${pct(taxas[0])})` : "Comissão da loja";
     const W = 1080, M = 60, LH = 40, ALT = 84, LARG = 470, C_QTD = 640, C_PRECO = 830;
     const cv = document.createElement("canvas"); cv.width = W;
     let g = cv.getContext("2d");
@@ -4724,14 +4724,14 @@
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
     if (logo) { const lh = 160, lw = logo.width * lh / logo.height; g.drawImage(logo, M, 40, lw, lh); }
-    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "72px Anton, Impact, sans-serif"; g.fillText("ACERTO DE CONTAS", W - M, 126);
-    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("Atualizado em " + dataLonga(Date.now()), W - M, 180);
+    g.textAlign = "right"; g.fillStyle = "#3b2418"; g.font = "72px Anton, Impact, sans-serif"; g.fillText("PRESTAÇÃO DE CONTAS", W - M, 126);
+    g.font = "600 30px system-ui, sans-serif"; g.fillStyle = "#8a6a55"; g.fillText("Emitido em " + dataLonga(Date.now()), W - M, 180);
     g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 46px system-ui, sans-serif";
     const cortar = (t, w) => { let x = t; while (x.length > 1 && g.measureText(x).width > w) x = x.slice(0, -1); return x === t ? t : x.trimEnd() + "…"; };
     g.fillText(cortar("Vendedora: " + v.nome, W - 2 * M), M, 272);
     g.fillStyle = "#c2410c"; g.fillRect(M, 306, W - 2 * M, 5);
     g.fillStyle = "#8a6a55"; g.font = "600 26px system-ui, sans-serif";
-    g.fillText("Produto", M, 364); g.textAlign = "right"; g.fillText("Qtd", C_QTD, 364); g.fillText("Preço", C_PRECO, 364); g.fillText("Total", W - M, 364);
+    g.fillText("Produto", M, 364); g.textAlign = "right"; g.fillText("Quantidade", C_QTD, 364); g.fillText("Preço unitário", C_PRECO, 364); g.fillText("Total", W - M, 364);
     let y0 = TOPO;
     if (!itens.length) { g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Nenhuma mercadoria anotada.", M, y0 + 50); y0 += ALT; }
     itens.forEach((it, i) => {
@@ -4749,18 +4749,18 @@
       g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = (forte ? "800" : "600") + " 32px system-ui, sans-serif"; g.fillText(t, M, y0 + 40);
       g.textAlign = "right"; g.fillStyle = cor; g.fillText(val, W - M, y0 + 40); y0 += 60;
     };
-    linhaValor("Valor total", reais(c.enviado), "#3b2418", true);
+    linhaValor("Total das vendas", reais(c.enviado), "#3b2418", true);
     linhaValor(nomeComissao, "− " + reais(c.comissao), "#2e8b57");
     g.fillStyle = "#e6d9ca"; g.fillRect(M, y0 + 4, W - 2 * M, 3);
-    linhaValor("Valor a enviar", reais(c.liquido), "#3b2418", true);
+    linhaValor("Valor a repassar", reais(c.liquido), "#3b2418", true);
     // pagamentos, abatendo
     y0 += 40;
-    g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 36px system-ui, sans-serif"; g.fillText("Pagamentos", M, y0 + 40);
+    g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 36px system-ui, sans-serif"; g.fillText("Repasses realizados", M, y0 + 40);
     g.fillStyle = "#c2410c"; g.fillRect(M, y0 + 62, W - 2 * M, 4);
-    g.fillStyle = "#8a6a55"; g.font = "600 24px system-ui, sans-serif"; g.textAlign = "right"; g.fillText("Falta depois", W - M, y0 + 40);
+    g.fillStyle = "#8a6a55"; g.font = "600 24px system-ui, sans-serif"; g.textAlign = "right"; g.fillText("Saldo restante", W - M, y0 + 40);
     y0 += 90;
     let saldo = c.liquido;
-    if (!pagamentos.length) { g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Nenhum pagamento ainda.", M, y0 + 42); y0 += 64; }
+    if (!pagamentos.length) { g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Nenhum repasse ainda.", M, y0 + 42); y0 += 64; }
     pagamentos.forEach((pg, i) => {
       saldo = centavos(saldo - pg.valor);
       if (i % 2 === 0) { g.fillStyle = "#f3ebe1"; g.fillRect(M - 16, y0, W - 2 * M + 32, 64); }
@@ -4772,13 +4772,13 @@
     // quanto falta
     const yb = y0 + 40, falta = c.falta;
     g.fillStyle = falta > 0.009 ? "#fdecec" : "#eaf6ee"; caixaArredondada(g, M - 16, yb, W - 2 * M + 32, 170, 26); g.fill();
-    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(falta > 0.009 ? "Falta enviar" : "Situação", M + 14, yb + 70);
+    g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(falta > 0.009 ? "Total a repassar" : "Situação", M + 14, yb + 70);
     g.textAlign = "right"; g.fillStyle = falta > 0.009 ? "#b4232a" : "#2e8b57"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
     g.fillText(falta > 0.009 ? reais(falta) : falta < -0.009 ? "Pagou a mais" : "Tudo pago ✓", W - M - 14, yb + 112);
-    if (c.pecas) { g.textAlign = "center"; g.fillStyle = "#5b4636"; g.font = "600 28px system-ui, sans-serif"; g.fillText(`Ainda com você: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"} (${reais(c.valorComEla)})`, W / 2, yb + 170 + 50); }
-    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Obrigada pela parceria!", W / 2, H - 50);
+    if (c.pecas) { g.textAlign = "center"; g.fillStyle = "#5b4636"; g.font = "600 28px system-ui, sans-serif"; g.fillText(`Produtos ainda em posse da vendedora: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"} (${reais(c.valorComEla)})`, W / 2, yb + 170 + 50); }
+    g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Obrigada pela parceria e confiança!", W / 2, H - 50);
     const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
-    return { arquivo: new File([blob], `Acerto ${v.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), falta };
+    return { arquivo: new File([blob], `Prestação de contas ${v.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), falta };
   }
   // mostra o relatório num cartão (chat) com o botão de enviar
   async function mostrarRelatorio(card, v) {
@@ -4861,7 +4861,7 @@
           const r = await mostrarRelatorio(card, v);
           card.classList.add("feito"); info.innerHTML = "📄 <b></b><br><span></span>";
           info.querySelector("b").textContent = `Relatório de ${v.nome}`;
-          info.querySelector("span").textContent = r.falta > 0.009 ? `Falta enviar: ${reais(r.falta)}` : "Tudo pago";
+          info.querySelector("span").textContent = r.falta > 0.009 ? `Total a repassar: ${reais(r.falta)}` : "Tudo pago";
         } catch { card.classList.add("problema"); info.textContent = "Não consegui montar o relatório."; }
       })();
       return card;
