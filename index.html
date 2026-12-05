@@ -1733,6 +1733,7 @@
         g.globalCompositeOperation = "source-in";
         g.drawImage(img, 0, 0, w, h);
         g.globalCompositeOperation = "source-over";
+        try { tirarSombra(g, img, w, h); } catch (e) { console.error(e); }
         // caixa do produto e conferência se o recorte faz sentido
         const d = g.getImageData(0, 0, w, h).data;
         let x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0, algum = 0, meio = 0;
@@ -1767,6 +1768,104 @@
     }
     return cacheRecorte.get(chave);
   }
+
+  // Sombra da foto que veio junto no recorte (a mancha cinza da mesa ao lado do produto): sai do recorte.
+  // Sombra = o fundo da foto mais escuro, com a mesma cor, e que se mistura devagar com o fundo em volta.
+  // Só tira o que encosta na borda do recorte por uma passagem suave (borda nítida é o produto: não mexe)
+  // e desiste se a mancha passar de 40% do recorte (aí pode ser o próprio produto, de cor parecida com o fundo).
+  function tirarSombra(g, img, w, h) {
+    const cut = g.getImageData(0, 0, w, h), D = cut.data;
+    const oc = document.createElement("canvas"); oc.width = w; oc.height = h;
+    const og = oc.getContext("2d", { willReadFrequently: true }); og.drawImage(img, 0, 0, w, h);
+    const O = og.getImageData(0, 0, w, h).data, N = w * h;
+    const lum = i => O[i * 4] * 0.3 + O[i * 4 + 1] * 0.59 + O[i * 4 + 2] * 0.11;
+    const fora = i => D[i * 4 + 3] < 16;
+    // cor do fundo por região (grade 24x24, só com os pixels fora do recorte); regiões vazias pegam a do vizinho.
+    // Usa a parte mais clara de cada região: a sombra também se espalha um pouco para fora do recorte.
+    const G = 24, soma = new Float64Array(G * G * 4), claro = new Float32Array(G * G);
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const i = y * w + x; if (!fora(i)) continue;
+      const k = Math.min(G - 1, (y * G / h) | 0) * G + Math.min(G - 1, (x * G / w) | 0);
+      if (lum(i) > claro[k]) claro[k] = lum(i);
+    }
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const i = y * w + x; if (!fora(i)) continue;
+      const k = Math.min(G - 1, (y * G / h) | 0) * G + Math.min(G - 1, (x * G / w) | 0);
+      if (lum(i) < claro[k] - 12) continue; // só os pixels perto do mais claro da região
+      soma[k * 4] += O[i * 4]; soma[k * 4 + 1] += O[i * 4 + 1]; soma[k * 4 + 2] += O[i * 4 + 2]; soma[k * 4 + 3]++;
+    }
+    let bg = new Float32Array(G * G * 4);
+    for (let k = 0; k < G * G; k++) if (soma[k * 4 + 3] > 3) { for (let c = 0; c < 3; c++) bg[k * 4 + c] = soma[k * 4 + c] / soma[k * 4 + 3]; bg[k * 4 + 3] = 1; }
+    if (!bg.some((v, i) => i % 4 === 3 && v)) return;
+    for (let passo = 0; passo < G && bg.some((v, i) => i % 4 === 3 && !v); passo++) {
+      const nb = bg.slice();
+      for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+        const k = (r * G + c) * 4; if (bg[k + 3]) continue;
+        let n = 0, s0 = 0, s1 = 0, s2 = 0;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= G || cc >= G) continue;
+          const q = (rr * G + cc) * 4; if (!bg[q + 3]) continue;
+          s0 += bg[q]; s1 += bg[q + 1]; s2 += bg[q + 2]; n++;
+        }
+        if (n) { nb[k] = s0 / n; nb[k + 1] = s1 / n; nb[k + 2] = s2 / n; nb[k + 3] = 1; }
+      }
+      bg = nb;
+    }
+    { // região só com a borda da sombra: vale o fundo mais claro entre as vizinhas
+      const v = bg.slice(), L = q => v[q] * 0.3 + v[q + 1] * 0.59 + v[q + 2] * 0.11;
+      for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) {
+        let m = (r * G + c) * 4;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= G || cc >= G) continue;
+          const q = (rr * G + cc) * 4; if (L(q) > L(m)) m = q;
+        }
+        const k = (r * G + c) * 4; bg[k] = v[m]; bg[k + 1] = v[m + 1]; bg[k + 2] = v[m + 2];
+      }
+    }
+    // parece sombra: mesma cor do fundo dali (proporção r:g:b), entre 25% e 93% da luz do fundo, fundo não escuro
+    const sombra = new Uint8Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (fora(i)) continue;
+      const k = (Math.min(G - 1, (y * G / h) | 0) * G + Math.min(G - 1, (x * G / w) | 0)) * 4;
+      const br = bg[k], bgg = bg[k + 1], bb = bg[k + 2], bl = br * 0.3 + bgg * 0.59 + bb * 0.11;
+      if (bl < 70) continue;
+      const r = O[i * 4], gg = O[i * 4 + 1], b = O[i * 4 + 2], s = r + gg + b + 1, bs = br + bgg + bb + 1;
+      const razao = lum(i) / bl;
+      if (razao < 0.25 || razao > 0.93) continue;
+      if (Math.abs(r / s - br / bs) + Math.abs(gg / s - bgg / bs) + Math.abs(b / s - bb / bs) > 0.07) continue;
+      sombra[i] = 1;
+    }
+    // sementes: sombra na borda do recorte, com passagem suave para o fundo de fora (sem degrau de luz)
+    const fila = new Int32Array(N); let ini = 0, fim = 0;
+    const tirar = new Uint8Array(N);
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+      const i = y * w + x; if (!sombra[i]) continue;
+      for (const v of [-2, 2, -2 * w, 2 * w]) {
+        const q = i + v; if (!fora(q)) continue;
+        if (Math.abs(lum(i) - lum(q)) < 22) { tirar[i] = 1; fila[fim++] = i; break; }
+      }
+    }
+    if (!fim) return;
+    while (ini < fim) {
+      const i = fila[ini++], x = i % w;
+      for (const q of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (q < 0 || q >= N || tirar[q] || !sombra[q]) continue;
+        // dentro da sombra a luz muda devagar; um degrau é a borda do produto
+        if (Math.abs(lum(q) - lum(i)) > 14) continue;
+        tirar[q] = 1; fila[fim++] = q;
+      }
+    }
+    let opacos = 0; for (let i = 0; i < N; i++) if (D[i * 4 + 3] > 128) opacos++;
+    if (fim > opacos * 0.4 || fim < opacos * 0.004) return;
+    // tira, com a borda que sobra levemente suavizada
+    for (let i = 0; i < N; i++) if (tirar[i]) D[i * 4 + 3] = 0;
+    for (let i = w; i < N - w; i++) {
+      if (tirar[i] || !D[i * 4 + 3]) continue;
+      if (tirar[i - 1] || tirar[i + 1] || tirar[i - w] || tirar[i + w]) D[i * 4 + 3] = Math.round(D[i * 4 + 3] * 0.55);
+    }
+    g.putImageData(cut, 0, 0);
+  }
+  if (/[?&]teste=/.test(location.search)) window.__teste = { tirarSombra }; // só para os testes automáticos
 
   // Brilho automático: mede a luz média do produto (pixels visíveis) e corrige foto escura ou clara demais.
   // centro = true para foto sem recorte (mede só o meio, onde costuma estar o produto)
