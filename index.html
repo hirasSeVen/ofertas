@@ -2030,7 +2030,7 @@
     return box;
   }
 
-  function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima, textoAcao = textoDela) {
+  function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima, textoAcao = textoDela, fotoHerdada = null) {
     const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato, kit, cobrar, vendedoras } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
@@ -2062,7 +2062,8 @@
     if (est) {
       // desenha depois que o app terminou de carregar (o módulo do estoque fica mais abaixo no código)
       const vaga = document.createElement("div"); el.append(vaga);
-      const f = fotoDoPedido || null; // só a foto do próprio pedido; sem foto, mantém a que o produto já tem
+      // a foto do próprio pedido; ou a de antes de uma pergunta ou anúncio ("herdada": não troca a foto que o produto já tem)
+      const f = fotoDoPedido || fotoHerdada || null;
       const nova = bruto === respostaNova;
       setTimeout(() => {
         let c = null;
@@ -2173,6 +2174,9 @@
     }
     let fotoAntes = null; // cada resposta usa a foto enviada antes dela
     let fotoDoPedido = null; // foto mandada desde a última resposta (para o estoque)
+    // foto que ainda não foi para o estoque: vale para a linha ESTOQUE das próximas respostas
+    // (o Sonnet perguntou o preço, ou fez o anúncio antes), por até 3 mensagens dela sem foto
+    let fotoSobra = null, msgsDesdeFoto = 0;
     const dela = []; // o que ela escreveu (para conferir os preços)
     // o que ela escreveu depois da última resposta que anotou venda, fiado ou pagamento (para conferir essas linhas)
     const delaAcao = [];
@@ -2180,12 +2184,15 @@
       const d = document.createElement("div");
       d.className = "msg " + (m.role === "user" ? "eu" : "ia");
       if (m.role === "user") {
-        if (m.foto || m.temFoto) fotoAntes = fotoDoPedido = m.foto || null;
+        if (m.foto || m.temFoto) { fotoAntes = fotoDoPedido = m.foto || null; fotoSobra = null; msgsDesdeFoto = 0; }
+        else if (m.texto) msgsDesdeFoto++;
         if (m.foto) { const im = document.createElement("img"); im.src = m.foto.url; im.alt = "Foto enviada"; d.append(im); }
         else if (m.temFoto) { const s = document.createElement("div"); s.className = "semfoto"; s.textContent = "📷 foto"; d.append(s); }
         if (m.texto) { d.append(document.createTextNode(m.texto)); dela.push(m.texto); delaAcao.push(m.texto); }
       } else {
-        desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "), fotoDoPedido, m.id, idx === conversa.length - 1, delaAcao.join(" \n "));
+        const herdada = !fotoDoPedido && fotoSobra && msgsDesdeFoto <= 3 ? { ...fotoSobra, herdada: true } : null;
+        desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "), fotoDoPedido, m.id, idx === conversa.length - 1, delaAcao.join(" \n "), herdada);
+        if (/^\s*ESTOQUE:/im.test(m.texto || "")) fotoSobra = null; else if (fotoDoPedido) fotoSobra = fotoDoPedido;
         if (/^\s*(VENDA|FIADO|PAGO|VENDEDORA):/im.test(m.texto || "")) delaAcao.length = 0;
         fotoDoPedido = null;
         if (/TEXTO PRONTO/i.test(m.texto || "")) dela.length = 0; // o próximo pedido começa do zero
@@ -2877,7 +2884,7 @@
       if (entrada) { qtd = (existente ? existente.qtd || 0 : 0) + mais; entradaPronta = true; if (!preco && existente) preco = existente.preco; }
       if (!preco) throw new Error("sem preço");
       item.preco = preco; item.qtd = qtd;
-      if (foto && foto.guardar) item.foto = foto.guardar;
+      if (foto && foto.guardar && !(foto.herdada && existente && existente.foto)) item.foto = foto.guardar;
       await estoque.salvar(item);
       decisaoEstq.set(chave, "sim");
       return { item, antes };
