@@ -4749,7 +4749,7 @@
       g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = (forte ? "800" : "600") + " 32px system-ui, sans-serif"; g.fillText(t, M, y0 + 40);
       g.textAlign = "right"; g.fillStyle = cor; g.fillText(val, W - M, y0 + 40); y0 += 60;
     };
-    linhaValor("Total das vendas", reais(c.enviado), "#3b2418", true);
+    linhaValor("Total em mercadoria", reais(c.enviado), "#3b2418", true);
     linhaValor(nomeComissao, "− " + reais(c.comissao), "#2e8b57");
     g.fillStyle = "#e6d9ca"; g.fillRect(M, y0 + 4, W - 2 * M, 3);
     linhaValor("Valor a repassar", reais(c.liquido), "#3b2418", true);
