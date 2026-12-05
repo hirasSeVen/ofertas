@@ -286,6 +286,13 @@
   .kit-prod .passo button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cfd6e4; background: #fff; font-size: 20px; font-weight: 700; color: #3d7fcf; cursor: pointer; line-height: 1; }
   .kit-prod .passo span { min-width: 18px; text-align: center; font-weight: 800; color: #1e3a5f; }
   .kit-prod.on { background: #eef6f1; border-radius: 10px; }
+  .colab-sub { font-size: 16px; color: #1e3a5f; margin: 16px 4px 6px; }
+  .colab-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .colab-acoes button { font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 8px; cursor: pointer; background: #eef3fb; color: #1e3a5f; }
+  .colab-acoes button.forte { background: #3d7fcf; color: #fff; }
+  .colab-mov .desf { display: block; margin-top: 4px; font: inherit; font-size: 13px; color: #b4232a; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+  .colab-mov .desf.certeza { font-weight: 700; }
+  #colabPopup [hidden] { display: none !important; }
   .k-link { display: block; margin: 10px auto 0; font: inherit; font-size: 15px; color: #3d7fcf; background: none; border: 0; text-decoration: underline; cursor: pointer; }
   .lembrete-box textarea, .estq-card textarea.lembrete { width: 100%; box-sizing: border-box; min-height: 150px; font: inherit; font-size: 15px; line-height: 1.4; padding: 10px; border: 1px solid #cfd6e4; border-radius: 10px; margin-top: 8px; resize: vertical; }
   .lembrete-box small { display: block; color: #6b7385; font-size: 13px; margin-top: 4px; }
@@ -383,8 +390,20 @@
     <div class="cx-card" id="cxTop"></div>
     <h3 class="cx-sub">Fiado <button class="cx-mais" id="cxNovoFiado">+ Anotar</button></h3>
     <div id="cxFiado"></div>
+    <div id="cxColabBloco" hidden>
+      <h3 class="cx-sub">Vendedoras</h3>
+      <button class="cx-card" id="cxColab" data-ir="colaboradores" style="display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer"></button>
+    </div>
     <h3 class="cx-sub">Últimas vendas</h3>
     <div class="cx-card" id="cxVendas"></div>
+  </div>
+</div>
+<div id="telaColab" class="tela hidden">
+  <div class="tela-corpo">
+    <div class="titulo-sub"><button class="voltar" data-ir="">‹ Início</button><h2>Colaboradores</h2></div>
+    <div class="cx-card cx-destaque"><span>A receber das vendedoras</span><strong id="colabTotal">…</strong><small id="colabTotalInfo"></small></div>
+    <h3 class="cx-sub">Vendedoras <button class="cx-mais" id="colabNovaBtn">+ Nova</button></h3>
+    <div id="colabLista"></div>
   </div>
 </div>
 <div id="telaPerfil" class="tela hidden">
@@ -451,6 +470,46 @@
       <div class="hist-botoes"><button class="h-enviar" id="kitEnviar">Enviar no WhatsApp</button></div>
       <button class="b-stories" id="kitStories">📲 Postar nos Stories</button>
       <button class="k-link" id="kitVoltar">‹ Voltar aos kits</button>
+    </div>
+  </div>
+</div>
+<div id="colabPopup" class="popup-centro">
+  <div class="hist-folha estq-form" role="dialog" aria-modal="true">
+    <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
+    <h3 id="colabNome"></h3>
+    <div class="hist-quando" id="colabInfo"></div>
+    <div id="colabTelaVer">
+      <div class="cx-card cx-conta"><span>Falta ela pagar</span><strong id="colabFalta"></strong><small id="colabResumo"></small></div>
+      <div class="colab-acoes">
+        <button class="forte" id="colabEnviar">📦 Mandei mercadoria</button>
+        <button class="forte" id="colabReceber">💰 Recebi dinheiro</button>
+        <button id="colabDevolveu">↩️ Devolveu</button>
+        <button id="colabVendeu">🛍️ Vendeu ou ficou com ela</button>
+      </div>
+      <h4 class="colab-sub">Com ela agora</h4>
+      <div class="cx-card" id="colabComEla"></div>
+      <button class="b-lembrete" id="colabAcerto">💬 Mandar o acerto para ela</button>
+      <h4 class="colab-sub">Movimentos</h4>
+      <div class="cx-card" id="colabMovs"></div>
+      <button class="k-link" id="colabEditar">✏️ Mudar nome, telefone ou comissão</button>
+    </div>
+    <div id="colabTelaAcao" hidden>
+      <div class="hist-quando" id="colabAcaoDica"></div>
+      <div id="colabProdutos"></div>
+      <label id="colabValorL" hidden>Valor recebido (R$)<input id="colabValor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 500"></label>
+      <div class="hist-quando" id="colabAcaoSoma"></div>
+      <button class="estq-salvar" id="colabAcaoOk">Confirmar</button>
+      <button class="k-link" id="colabAcaoVoltar">‹ Voltar</button>
+    </div>
+    <div id="colabTelaForm" hidden>
+      <label>Nome da vendedora<input id="colabFNome" type="text" autocomplete="off" maxlength="40" placeholder="Ex.: Joana"></label>
+      <div class="estq-duas">
+        <label>Telefone (opcional)<input id="colabFTel" type="tel" autocomplete="off" placeholder="(11) 99999-9999"></label>
+        <label>Comissão (%)<input id="colabFCom" inputmode="decimal" autocomplete="off" placeholder="20"></label>
+      </div>
+      <div class="hist-quando">A comissão nova vale para a mercadoria que você mandar daqui para frente.</div>
+      <button class="estq-salvar" id="colabFSalvar">Salvar</button>
+      <button class="k-link" id="colabFApagar" hidden>Apagar vendedora</button>
     </div>
   </div>
 </div>
@@ -4090,6 +4149,13 @@
     c.mes.top.forEach((t, i) => top.append(linhaCx(`${i + 1}. ${t.nome}`, `${t.qtd} ${t.qtd === 1 ? "unidade" : "unidades"}`, reais(t.total))));
     if (c.mes.top.length) top.firstChild.nextSibling.style.marginTop = "6px";
     mostrarFiado(c, fiados);
+    const vend = colab.todos().map(contaVendedora);
+    $("cxColabBloco").hidden = !vend.length;
+    if (vend.length) {
+      const bx = $("cxColab"); bx.innerHTML = "<span>A receber das vendedoras</span><strong></strong><small></small>";
+      bx.querySelector("strong").textContent = reais(centavos(vend.reduce((s2, x) => s2 + x.falta, 0)));
+      bx.querySelector("small").textContent = `${reais(centavos(vend.reduce((s2, x) => s2 + x.valorComEla, 0)))} em mercadoria com elas · toque para ver`;
+    }
     // últimas vendas (desfazer devolve ao estoque; precisa tocar duas vezes)
     const lv = $("cxVendas"); lv.textContent = "";
     const ult = vendas.sort((a, b) => b.data - a.data).slice(0, 15);
@@ -4323,7 +4389,7 @@
       const copia = {
         app: "claudia-enxovais-vendas", versao: 1, criado: new Date().toISOString(),
         estoque: await Promise.all(prods.map(async p => ({ ...p, foto: p.foto ? await paraTexto(p.foto) : null }))),
-        vendas, fiado: fiados, kits: kits.todos(),
+        vendas, fiado: fiados, kits: kits.todos(), colab: colab.todos(),
         historico: await Promise.all(hist.map(async a => ({ ...a, imagem: a.imagem ? await paraTexto(a.imagem) : null, original: a.original ? await paraTexto(a.original) : null }))),
       };
       const arq = new File([JSON.stringify(copia)], `Copia vendas ${hojeISO()}.json`, { type: "application/json" });
@@ -4340,6 +4406,286 @@
     } catch (e) { console.error(e); toast("Não consegui fazer a cópia. Tenta de novo."); }
     finally { b.disabled = false; b.textContent = "💾 Salvar cópia"; window.mostrarPerfil(); }
   };
+
+  // ---------- Colaboradores: vendedoras com mercadoria em consignado ----------
+  // Ela manda mercadoria a preço de venda e a vendedora fica com a comissão (%), mandando o resto em dinheiro.
+  // Deve = (mandado − devolvido) × (1 − comissão) − o que já pagou. "Vendeu ou ficou com ela" só tira o
+  // produto do que ainda está com ela: o que fica para a vendedora conta como venda (a comissão vale também).
+  // A mercadoria mandada sai do estoque da loja; a devolvida volta.
+  const colab = {
+    todos() { try { const l = JSON.parse(guardar.ler("colab") || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } },
+    gravar(l) { guardar.salvar("colab", JSON.stringify(l)); },
+    salvar(v) { const l = this.todos(), i = l.findIndex(x => x.id === v.id); if (i >= 0) l[i] = v; else l.push(v); this.gravar(l); return v; },
+    apagar(id) { this.gravar(this.todos().filter(x => x.id !== id)); },
+  };
+  const novoIdColab = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const chaveItem = i => i.produtoId != null ? "id" + i.produtoId : "n" + nomeComparavel(i.produto);
+  // situação de uma vendedora, calculada a partir dos movimentos
+  function contaVendedora(v) {
+    const com = new Map();
+    let enviado = 0, liquido = 0, pago = 0, vendido = 0;
+    for (const m of v.movs || []) {
+      if (m.tipo === "pagamento") { pago += m.valor; continue; }
+      for (const i of m.itens || []) {
+        const k = chaveItem(i), c = com.get(k) || { chave: k, produtoId: i.produtoId, produto: i.produto, qtd: 0, bruto: 0, liquido: 0 };
+        if (m.tipo === "envio") { c.qtd += i.qtd; c.bruto += i.bruto; c.liquido += i.liquido; enviado += i.bruto; liquido += i.liquido; }
+        else {
+          c.qtd -= i.qtd; c.bruto -= i.bruto; c.liquido -= i.liquido;
+          if (m.tipo === "devolucao") { enviado -= i.bruto; liquido -= i.liquido; } else vendido += i.bruto;
+        }
+        c.produto = i.produto; com.set(k, c);
+      }
+    }
+    const comEla = [...com.values()].filter(c => c.qtd > 0).map(c => ({ ...c, bruto: centavos(c.bruto), liquido: centavos(c.liquido) }))
+      .sort((a, b) => a.produto.localeCompare(b.produto, "pt-BR"));
+    return {
+      comEla, enviado: centavos(enviado), liquido: centavos(liquido), comissao: centavos(enviado - liquido), pago: centavos(pago),
+      falta: centavos(liquido - pago), vendido: centavos(vendido),
+      pecas: comEla.reduce((s2, c) => s2 + c.qtd, 0), valorComEla: centavos(comEla.reduce((s2, c) => s2 + c.bruto, 0)),
+    };
+  }
+  const pct = n => String(Math.round(n * 10) / 10).replace(".", ",") + "%"; // n já vem em % (20 = 20%)
+  const itensTexto = itens => itens.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ");
+
+  // Movimentos (mexem no estoque dentro da fila de gravação, junto com as vendas)
+  async function colabMandar(id, escolha) {
+    return emFila(async () => {
+      const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
+      const prods = await estoque.todos(), itens = [], mexidos = [];
+      try {
+        for (const [pid, q] of escolha) {
+          const p = prods.find(x => x.id === pid); if (!p || !q) continue;
+          const preco = numero(p.preco) || 0, bruto = centavos(preco * q);
+          itens.push({ produtoId: p.id, produto: p.nome, qtd: q, preco, bruto, liquido: centavos(bruto * (1 - v.comissao / 100)) });
+          mexidos.push({ p, antes: p.qtd || 0 }); p.qtd = Math.max(0, (p.qtd || 0) - q); await estoque.salvar(p);
+        }
+      } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
+      if (!itens.length) return null;
+      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "envio", data: Date.now(), comissao: v.comissao, itens }];
+      colab.salvar(v); return v;
+    });
+  }
+  // devolução ou "vendeu/ficou com ela": vale o preço médio do que está com ela (a última peça leva o resto dos centavos)
+  async function colabTirar(id, tipo, escolha) {
+    return emFila(async () => {
+      const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
+      const com = new Map(contaVendedora(v).comEla.map(c => [c.chave, c])), itens = [];
+      for (const [k, q] of escolha) {
+        const c = com.get(k); if (!c || !q) continue;
+        const n = Math.min(q, c.qtd), bruto = n === c.qtd ? c.bruto : centavos(c.bruto / c.qtd * n), liq = n === c.qtd ? c.liquido : centavos(c.liquido / c.qtd * n);
+        itens.push({ produtoId: c.produtoId, produto: c.produto, qtd: n, preco: centavos(bruto / n), bruto, liquido: liq });
+      }
+      if (!itens.length) return null;
+      const mexidos = [];
+      if (tipo === "devolucao") {
+        const prods = await estoque.todos();
+        try {
+          for (const i of itens) {
+            const p = prods.find(x => x.id === i.produtoId) || acharProduto(prods, i.produto);
+            if (p) { mexidos.push({ p, antes: p.qtd || 0 }); p.qtd = (p.qtd || 0) + i.qtd; await estoque.salvar(p); }
+            else i.foraDoEstoque = true;
+          }
+        } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
+      }
+      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo, data: Date.now(), itens }];
+      colab.salvar(v); return v;
+    });
+  }
+  function colabReceber(id, valor) {
+    const v = colab.todos().find(x => x.id === id); if (!v) return null;
+    v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "pagamento", data: Date.now(), valor: centavos(valor) }];
+    return colab.salvar(v);
+  }
+  // desfaz o último movimento (devolve ou tira do estoque o que ele tinha mexido)
+  async function colabDesfazer(id) {
+    return emFila(async () => {
+      const v = colab.todos().find(x => x.id === id); if (!v || !(v.movs || []).length) return null;
+      const m = v.movs[v.movs.length - 1];
+      if (m.tipo === "envio" || m.tipo === "devolucao") {
+        const prods = await estoque.todos();
+        for (const i of m.itens) {
+          if (i.foraDoEstoque) continue;
+          const p = prods.find(x => x.id === i.produtoId) || acharProduto(prods, i.produto); if (!p) continue;
+          p.qtd = Math.max(0, (p.qtd || 0) + (m.tipo === "envio" ? i.qtd : -i.qtd)); await estoque.salvar(p);
+        }
+      }
+      v.movs = v.movs.slice(0, -1); colab.salvar(v); return m;
+    });
+  }
+
+  // Tela "Colaboradores": total a receber e uma linha por vendedora
+  window.mostrarColab = () => {
+    const lista = colab.todos().map(v => ({ v, c: contaVendedora(v) }));
+    const total = centavos(lista.reduce((s2, x) => s2 + x.c.falta, 0)), comElas = centavos(lista.reduce((s2, x) => s2 + x.c.valorComEla, 0));
+    $("colabTotal").textContent = reais(total);
+    $("colabTotalInfo").textContent = lista.length ? `${reais(comElas)} em mercadoria com ${lista.length === 1 ? "a vendedora" : "as vendedoras"} (preço de venda)` : "";
+    const caixa = $("colabLista"); caixa.textContent = "";
+    if (!lista.length) { const d = document.createElement("div"); d.className = "cx-card cx-vazio"; d.textContent = "Cadastre quem vende para você em “+ Nova”. Depois é só anotar a mercadoria que mandou, o dinheiro que recebeu e o que voltou."; caixa.append(d); return; }
+    lista.sort((a, b) => b.c.falta - a.c.falta || a.v.nome.localeCompare(b.v.nome, "pt-BR")).forEach(({ v, c }) => {
+      const d = document.createElement("button"); d.className = "fiado-i";
+      d.style.cssText = "display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer";
+      d.innerHTML = '<div class="topo-f"><strong></strong><b></b></div><div class="info-f"></div>';
+      d.querySelector("strong").textContent = v.nome; d.querySelector("b").textContent = c.falta > 0.009 ? reais(c.falta) : "em dia";
+      d.querySelector(".info-f").textContent = `comissão ${pct(v.comissao)} · com ela: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"}${c.pecas ? " (" + reais(c.valorComEla) + ")" : ""}`;
+      d.onclick = () => abrirVendedora(v.id, d);
+      caixa.append(d);
+    });
+  };
+
+  // Popup da vendedora: situação, ações e movimentos
+  let vendAberta = null, colabEscolha = new Map(), colabUrls = [];
+  const telaVend = qual => ["Ver", "Acao", "Form"].forEach(t => { $("colabTela" + t).hidden = t !== qual; });
+  function abrirVendedora(id, origem) {
+    vendAberta = id; preencherVendedora();
+    abrirPop($("colabPopup"), origem);
+  }
+  function preencherVendedora() {
+    const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
+    const c = contaVendedora(v);
+    telaVend("Ver");
+    $("colabNome").textContent = v.nome;
+    $("colabInfo").textContent = `Comissão ${pct(v.comissao)}` + (v.telefone ? ` · ${v.telefone}` : "");
+    $("colabFalta").textContent = c.falta > 0.009 ? reais(c.falta) : c.falta < -0.009 ? `Pagou ${reais(-c.falta)} a mais` : "Tudo pago ✅";
+    $("colabResumo").textContent = `Mercadoria ${reais(c.enviado)} − comissão dela ${reais(c.comissao)} − já pagou ${reais(c.pago)}`;
+    const ce = $("colabComEla"); ce.textContent = "";
+    if (!c.comEla.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Nenhuma peça com ela agora."; ce.append(d); }
+    c.comEla.forEach(i => ce.append(linhaCx(i.produto, `${i.qtd} ${i.qtd === 1 ? "peça" : "peças"}`, reais(i.bruto))));
+    $("colabDevolveu").disabled = $("colabVendeu").disabled = !c.comEla.length;
+    const ml = $("colabMovs"); ml.textContent = "";
+    const movs = (v.movs || []).slice().reverse();
+    if (!movs.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Ainda não tem movimento."; ml.append(d); }
+    movs.slice(0, 40).forEach((m, idx) => {
+      const nomes = { envio: "📦 Mandou", devolucao: "↩️ Devolveu", saida: "🛍️ Vendeu ou ficou com ela", pagamento: "💰 Pagou" };
+      const bruto = centavos((m.itens || []).reduce((s2, i) => s2 + i.bruto, 0)), liq = centavos((m.itens || []).reduce((s2, i) => s2 + i.liquido, 0));
+      const sub = (m.itens ? itensTexto(m.itens) + " · " : "") + dataLonga(m.data)
+        + (m.tipo === "envio" ? ` · fica devendo ${reais(liq)}` : m.tipo === "devolucao" ? ` · abate ${reais(liq)}` : "");
+      const valor = m.tipo === "pagamento" ? "− " + reais(m.valor) : m.tipo === "devolucao" ? "− " + reais(bruto) : reais(bruto);
+      const l = linhaCx(nomes[m.tipo] || m.tipo, sub, valor); l.classList.add("colab-mov");
+      if (m.tipo === "pagamento" || m.tipo === "devolucao") l.querySelector("b").style.color = "#2e8b57";
+      if (idx === 0) {
+        const b = document.createElement("button"); b.className = "desf"; b.textContent = "Desfazer";
+        let certeza = 0;
+        b.onclick = async () => {
+          if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = "Toque de novo para desfazer"; return; }
+          b.disabled = true;
+          try { await colabDesfazer(v.id); toast("Desfeito"); } catch { toast("Não consegui desfazer. Tenta de novo."); }
+          preencherVendedora(); window.mostrarColab();
+        };
+        l.firstChild.append(b);
+      }
+      ml.append(l);
+    });
+  }
+  // escolher produtos com + e − (do estoque, ou do que está com ela)
+  function montarEscolha(itens, max, aoMudar) {
+    colabEscolha = new Map(); colabUrls.forEach(u => URL.revokeObjectURL(u)); colabUrls = [];
+    const caixa = $("colabProdutos"); caixa.textContent = "";
+    if (!itens.length) { caixa.textContent = "Não tem produto para escolher."; return; }
+    for (const it of itens) {
+      const d = document.createElement("div"); d.className = "kit-prod";
+      if (it.foto) { const im = document.createElement("img"); const u = URL.createObjectURL(it.foto); colabUrls.push(u); im.src = u; im.alt = ""; d.append(im); } else { const s2 = document.createElement("div"); s2.className = "sem"; d.append(s2); }
+      const n = document.createElement("div"); n.className = "n"; n.textContent = it.nome;
+      const sm = document.createElement("small"); sm.textContent = it.sub; n.append(sm); d.append(n);
+      const passo = document.createElement("div"); passo.className = "passo";
+      const menos = document.createElement("button"); menos.type = "button"; menos.textContent = "−"; menos.setAttribute("aria-label", "Menos");
+      const q = document.createElement("span"); q.textContent = "0";
+      const mais = document.createElement("button"); mais.type = "button"; mais.textContent = "+"; mais.setAttribute("aria-label", "Mais");
+      const mudar = dv => { const val = Math.max(0, Math.min(max(it), (colabEscolha.get(it.chave) || 0) + dv)); if (val) colabEscolha.set(it.chave, val); else colabEscolha.delete(it.chave); q.textContent = val; d.classList.toggle("on", val > 0); aoMudar(); };
+      menos.onclick = () => mudar(-1); mais.onclick = () => mudar(1);
+      passo.append(menos, q, mais); d.append(passo); caixa.append(d);
+    }
+    aoMudar();
+  }
+  let acaoColab = null;
+  async function abrirAcaoColab(tipo) {
+    const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
+    acaoColab = tipo; telaVend("Acao");
+    $("colabValorL").hidden = tipo !== "pagamento"; $("colabProdutos").hidden = tipo === "pagamento";
+    $("colabAcaoSoma").textContent = ""; $("colabValor").value = "";
+    const c = contaVendedora(v), fator = 1 - v.comissao / 100;
+    if (tipo === "pagamento") {
+      $("colabAcaoDica").textContent = c.falta > 0.009 ? `Ela deve ${reais(c.falta)}. Quanto ela mandou?` : "Ela não está devendo nada agora.";
+      $("colabAcaoOk").textContent = "Anotar pagamento"; setTimeout(() => $("colabValor").focus(), 50);
+      return;
+    }
+    if (tipo === "envio") {
+      $("colabAcaoDica").textContent = `Toque no + do que você mandou para ${v.nome}. Sai do seu estoque.`;
+      $("colabAcaoOk").textContent = "Anotar mercadoria";
+      const prods = (await estoque.todos()).filter(p => p.nome && (p.qtd || 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      const itens = prods.map(p => ({ chave: p.id, nome: p.nome, foto: p.foto, sub: `${reais(numero(p.preco) || 0)} · tem ${p.qtd}`, preco: numero(p.preco) || 0, qtd: p.qtd }));
+      montarEscolha(itens, it => it.qtd, () => {
+        const bruto = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.preco, 0));
+        $("colabAcaoSoma").textContent = bruto ? `${reais(bruto)} em mercadoria · ela fica devendo ${reais(centavos(bruto * fator))} (comissão de ${reais(centavos(bruto - centavos(bruto * fator)))})` : "";
+      });
+      return;
+    }
+    $("colabAcaoDica").textContent = tipo === "devolucao" ? `O que ${v.nome} devolveu? Volta para o seu estoque.` : `O que ${v.nome} vendeu ou ficou para ela? Conta como venda: a dívida não muda, só sai do que está com ela.`;
+    $("colabAcaoOk").textContent = tipo === "devolucao" ? "Anotar devolução" : "Anotar";
+    const fotos = new Map((await estoque.todos()).map(p => [p.id, p.foto]));
+    const itens = c.comEla.map(i => ({ chave: i.chave, nome: i.produto, foto: fotos.get(i.produtoId), sub: `com ela: ${i.qtd}`, qtd: i.qtd, unit: i.bruto / i.qtd, unitL: i.liquido / i.qtd }));
+    montarEscolha(itens, it => it.qtd, () => {
+      const bruto = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.unit, 0)), liq = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.unitL, 0));
+      $("colabAcaoSoma").textContent = !bruto ? "" : tipo === "devolucao" ? `${reais(bruto)} em mercadoria · a dívida dela diminui ${reais(liq)}` : `${reais(bruto)} em mercadoria`;
+    });
+  }
+  $("colabEnviar").onclick = () => abrirAcaoColab("envio");
+  $("colabReceber").onclick = () => abrirAcaoColab("pagamento");
+  $("colabDevolveu").onclick = () => abrirAcaoColab("devolucao");
+  $("colabVendeu").onclick = () => abrirAcaoColab("saida");
+  $("colabAcaoVoltar").onclick = preencherVendedora;
+  $("colabAcaoOk").onclick = async () => {
+    const b = $("colabAcaoOk"), id = vendAberta;
+    if (acaoColab === "pagamento") {
+      const val = numero($("colabValor").value);
+      if (!val) { toast("Escreva o valor (ex.: 500 ou 499,90)"); $("colabValor").focus(); return; }
+      colabReceber(id, val); toast("Pagamento anotado 💰");
+    } else {
+      if (!colabEscolha.size) { toast("Toque no + dos produtos"); return; }
+      b.disabled = true;
+      try {
+        const r = acaoColab === "envio" ? await colabMandar(id, colabEscolha) : await colabTirar(id, acaoColab, colabEscolha);
+        if (r) toast(acaoColab === "envio" ? "Mercadoria anotada 📦" : acaoColab === "devolucao" ? "Devolução anotada: voltou para o estoque" : "Anotado 🛍️");
+      } catch { toast("Não consegui anotar. Tenta de novo."); }
+      finally { b.disabled = false; }
+    }
+    preencherVendedora(); window.mostrarColab();
+  };
+  // acerto em texto, para mandar à vendedora no WhatsApp
+  $("colabAcerto").onclick = () => {
+    const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
+    const c = contaVendedora(v);
+    const texto = [`*Acerto · ${LOJA}*`, `Vendedora: ${v.nome}`, "",
+      `Mercadoria: ${reais(c.enviado)}`, `Sua comissão: ${reais(c.comissao)}`, `Já pago: ${reais(c.pago)}`,
+      `*${c.falta > 0.009 ? "Falta pagar: " + reais(c.falta) : "Tudo pago ✅"}*`,
+      ...(c.comEla.length ? ["", `Com você agora: ${itensTexto(c.comEla)} (${reais(c.valorComEla)})`] : [])].join("\n");
+    const tel = String(v.telefone || "").replace(/\D/g, "");
+    const num = tel.length >= 10 && tel.length <= 11 ? "55" + tel : tel.length >= 12 ? tel : "";
+    location.href = "https://wa.me/" + num + "?text=" + encodeURIComponent(texto);
+  };
+  // cadastro e edição
+  let formColabId = null;
+  function abrirFormColab(v) {
+    formColabId = v ? v.id : null; telaVend("Form");
+    $("colabNome").textContent = v ? "Mudar dados" : "Nova vendedora"; $("colabInfo").textContent = "";
+    $("colabFNome").value = v ? v.nome : ""; $("colabFTel").value = v ? v.telefone || "" : "";
+    $("colabFCom").value = v ? String(v.comissao).replace(".", ",") : "20";
+    $("colabFApagar").hidden = !v || (v.movs || []).length > 0;
+  }
+  $("colabNovaBtn").addEventListener("click", e => { abrirFormColab(null); abrirPop($("colabPopup"), e.currentTarget); setTimeout(() => $("colabFNome").focus(), 300); });
+  $("colabEditar").onclick = () => abrirFormColab(colab.todos().find(x => x.id === vendAberta));
+  $("colabFSalvar").onclick = () => {
+    const nome = $("colabFNome").value.replace(/\s+/g, " ").trim().slice(0, 40), com = numero($("colabFCom").value);
+    if (!nome) { toast("Escreva o nome"); $("colabFNome").focus(); return; }
+    if (!com || com >= 100) { toast("Escreva a comissão em %, ex.: 20"); $("colabFCom").focus(); return; }
+    const todas = colab.todos();
+    if (todas.some(x => x.id !== formColabId && nomeComparavel(x.nome) === nomeComparavel(nome))) { toast("Já tem uma vendedora com esse nome"); return; }
+    const v = todas.find(x => x.id === formColabId) || { id: novoIdColab(), movs: [], criado: Date.now() };
+    Object.assign(v, { nome, telefone: $("colabFTel").value.trim().slice(0, 20), comissao: com });
+    colab.salvar(v); vendAberta = v.id; preencherVendedora(); window.mostrarColab();
+    toast(formColabId ? "Dados salvos" : "Vendedora cadastrada ✅");
+  };
+  $("colabFApagar").onclick = () => { if (!formColabId) return; colab.apagar(formColabId); fecharPop(); window.mostrarColab(); toast("Vendedora apagada"); };
+
   $("pfRestaurar").onclick = () => $("pfArquivo").click();
   $("pfArquivo").addEventListener("change", async e => {
     const arq = e.target.files[0]; e.target.value = "";
@@ -4365,6 +4711,7 @@
         await loja.fiado.limpar(); for (const f of copia.fiado || []) await loja.fiado.salvar(f);
         await historico.limpar(); for (const a of hist) await historico.colocar(a);
         if (Array.isArray(copia.kits)) kits.gravar(copia.kits);
+        if (Array.isArray(copia.colab)) colab.gravar(copia.colab);
         conf.hidden = true; toast("Cópia restaurada ✅");
       } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
     };
@@ -4381,7 +4728,7 @@
   // Usa o #endereço para o botão "voltar" do celular funcionar
   (() => {
     const $ = id => document.getElementById(id);
-    const outras = { loja: ["Minha loja", "🏪"], colaboradores: ["Colaboradores", "👥"] };
+    const outras = { loja: ["Minha loja", "🏪"] };
     const dicas = [
       "Comece criando seu primeiro anúncio!",
       "Fotografe o produto inteiro, com um espaço em volta.",
@@ -4391,6 +4738,7 @@
       "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
       "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”. O app faz a notinha com cada produto e o total para você enviar a ela.",
       "No Caixa você vê quanto tem em mercadoria e quanto vendeu no mês.",
+      "Tem vendedora? Em Colaboradores você anota o que mandou para ela, o que ela pagou e o que voltou.",
       "Monte kits no Estoque: “faz um kit com o jogo de cama e a toalha por 189,90”.",
       "Fiado atrasado? Na conta da cliente, toque em “Lembrar de pagar”.",
     ];
@@ -4405,6 +4753,8 @@
       $("telaEstoque").classList.toggle("hidden", tela !== "estoque");
       $("telaCaixa").classList.toggle("hidden", tela !== "caixa");
       $("telaPerfil").classList.toggle("hidden", tela !== "perfil");
+      $("telaColab").classList.toggle("hidden", tela !== "colaboradores");
+      if (tela === "colaboradores" && window.mostrarColab) window.mostrarColab();
       if (tela === "caixa" && window.mostrarCaixa) window.mostrarCaixa();
       if (tela === "perfil" && window.mostrarPerfil) window.mostrarPerfil();
       if (tela === "" && window.atualizarAvisos) window.atualizarAvisos();
@@ -4428,7 +4778,7 @@
     addEventListener("popstate", mostrar);
     addEventListener("hashchange", mostrar);
     if (["popup", "popup2", "ver"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
-    if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque", "#caixa", "#perfil"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+    if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque", "#caixa", "#perfil", "#colaboradores"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     mostrar();
   })();
 
