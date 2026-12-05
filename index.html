@@ -492,7 +492,8 @@
     <div id="colabTelaAcao" hidden>
       <div class="hist-quando" id="colabAcaoDica"></div>
       <div id="colabProdutos"></div>
-      <label id="colabValorL" hidden>Valor recebido (R$)<input id="colabValor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 500"></label>
+      <button class="k-link" id="colabSoValor" type="button" hidden>Não sabe os produtos? Anotar só o valor</button>
+      <label id="colabValorL" hidden><span id="colabValorT">Valor recebido (R$)</span><input id="colabValor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 500"></label>
       <div class="hist-quando" id="colabAcaoSoma"></div>
       <label>Data<input id="colabData" type="date"></label>
       <button class="estq-salvar" id="colabAcaoOk">Confirmar</button>
@@ -4442,7 +4443,7 @@
     for (const m of v.movs || []) {
       if (m.tipo === "pagamento") { pago += m.valor; continue; }
       for (const i of m.itens || []) {
-        const k = chaveItem(i), c = com.get(k) || { chave: k, produtoId: i.produtoId, produto: i.produto, qtd: 0, bruto: 0, liquido: 0 };
+        const k = chaveItem(i), c = com.get(k) || { chave: k, produtoId: i.produtoId, produto: i.produto, qtd: 0, bruto: 0, liquido: 0, avulso: !!i.avulso };
         if (m.tipo === "envio") { c.qtd += i.qtd; c.bruto += i.bruto; c.liquido += i.liquido; enviado += i.bruto; liquido += i.liquido; }
         else {
           c.qtd -= i.qtd; c.bruto -= i.bruto; c.liquido -= i.liquido;
@@ -4456,7 +4457,7 @@
     return {
       comEla, enviado: centavos(enviado), liquido: centavos(liquido), comissao: centavos(enviado - liquido), pago: centavos(pago),
       falta: centavos(liquido - pago), vendido: centavos(vendido),
-      pecas: comEla.reduce((s2, c) => s2 + c.qtd, 0), valorComEla: centavos(comEla.reduce((s2, c) => s2 + c.bruto, 0)),
+      pecas: comEla.reduce((s2, c) => s2 + (c.avulso ? 0 : c.qtd), 0), temAvulso: comEla.some(c => c.avulso), valorComEla: centavos(comEla.reduce((s2, c) => s2 + c.bruto, 0)),
     };
   }
   const pct = n => String(Math.round(n * 10) / 10).replace(".", ",") + "%"; // n já vem em % (20 = 20%)
@@ -4469,7 +4470,7 @@
     if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) return { erro: "invalida" };
     if (diaIso(t) === diaIso(Date.now())) return { ts: null };
     if (t.getTime() > Date.now()) return { erro: "futuro" };
-    if (Date.now() - t.getTime() > 400 * 864e5) return { erro: "antiga" };
+    if (Date.now() - t.getTime() > 1100 * 864e5) return { erro: "antiga" };
     return { ts: t.getTime() };
   }
   // data= da linha do chat: 28/11, 28/11/2026 ou 2026-11-28 (sem ano: o último 28/11 que já passou)
@@ -4483,8 +4484,9 @@
     const r = quandoDoDia(y, +m[2], +m[1]);
     return !m[3] && r.erro === "futuro" ? quandoDoDia(y - 1, +m[2], +m[1]) : r;
   }
+  const valorNoTexto = (val, texto) => numerosDela(texto).some(n => Math.abs(n - val) < 0.011 || Math.abs(n * 1000 - val) < 0.011 && new RegExp("\\b" + String(n).replace(".", "[.,]") + "\\s*mil\\b", "i").test(texto));
   // ela falou de data? (ontem, dia 28, 28/11, sexta, semana passada...)
-  const DATA_NO_TEXTO = /\b(ontem|anteontem|dia\s+\d|\d{1,2}\s*\/\s*\d{1,2}|\d{1,2}\s+de\s+[a-zç]{3,}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|semana|m[eê]s\s+passado)/i;
+  const DATA_NO_TEXTO = /\b(ontem|anteontem|dia\s+\d|\d{1,2}\s*\/\s*\d{1,2}|\d{1,2}\s+do\s+\d{1,2}|\d{1,2}\s+de\s+[a-zç]{3,}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|semana|m[eê]s\s+passado)/i;
 
   // Movimentos (mexem no estoque dentro da fila de gravação, junto com as vendas)
   async function colabMandar(id, escolha, quando) {
@@ -4530,6 +4532,14 @@
       colab.salvar(v); return v;
     });
   }
+  // mercadoria anotada só pelo valor (ex.: o que ela mandou antes do app): não mexe no estoque
+  function colabMandarValor(id, valor, quando) {
+    const v = colab.todos().find(x => x.id === id); if (!v) return null;
+    const data = quando || Date.now(), bruto = centavos(valor);
+    const itens = [{ produtoId: null, produto: `Mercadoria enviada em ${dataLonga(data)}`, qtd: 1, preco: bruto, bruto, liquido: centavos(bruto * (1 - v.comissao / 100)), avulso: true, foraDoEstoque: true }];
+    v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "envio", data, comissao: v.comissao, itens }];
+    return colab.salvar(v);
+  }
   function colabReceber(id, valor, quando) {
     const v = colab.todos().find(x => x.id === id); if (!v) return null;
     v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "pagamento", data: quando || Date.now(), valor: centavos(valor) }];
@@ -4565,7 +4575,7 @@
       d.style.cssText = "display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer";
       d.innerHTML = '<div class="topo-f"><strong></strong><b></b></div><div class="info-f"></div>';
       d.querySelector("strong").textContent = v.nome; d.querySelector("b").textContent = c.falta > 0.009 ? reais(c.falta) : "em dia";
-      d.querySelector(".info-f").textContent = `comissão ${pct(v.comissao)} · com ela: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"}${c.pecas ? " (" + reais(c.valorComEla) + ")" : ""}`;
+      d.querySelector(".info-f").textContent = `comissão ${pct(v.comissao)} · com ela: ${c.temAvulso && !c.pecas ? "mercadoria" : c.pecas + " " + (c.pecas === 1 ? "peça" : "peças")}${c.valorComEla > 0.009 ? " (" + reais(c.valorComEla) + ")" : ""}`;
       d.onclick = () => abrirVendedora(v.id, d);
       caixa.append(d);
     });
@@ -4588,7 +4598,7 @@
     $("colabResumo").textContent = `Mercadoria ${reais(c.enviado)} − comissão dela ${reais(c.comissao)} − já pagou ${reais(c.pago)}`;
     const ce = $("colabComEla"); ce.textContent = "";
     if (!c.comEla.length) { const d = document.createElement("div"); d.className = "cx-vazio"; d.textContent = "Nenhuma peça com ela agora."; ce.append(d); }
-    c.comEla.forEach(i => ce.append(linhaCx(i.produto, `${i.qtd} ${i.qtd === 1 ? "peça" : "peças"}`, reais(i.bruto))));
+    c.comEla.forEach(i => ce.append(linhaCx(i.produto, i.avulso ? "sem detalhar os produtos" : `${i.qtd} ${i.qtd === 1 ? "peça" : "peças"}`, reais(i.bruto))));
     $("colabDevolveu").disabled = $("colabVendeu").disabled = !c.comEla.length;
     const ml = $("colabMovs"); ml.textContent = "";
     const movs = (v.movs || []).slice().reverse();
@@ -4640,6 +4650,7 @@
     const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
     acaoColab = tipo; telaVend("Acao");
     $("colabValorL").hidden = tipo !== "pagamento"; $("colabProdutos").hidden = tipo === "pagamento";
+    $("colabSoValor").hidden = tipo !== "envio"; $("colabValorT").textContent = "Valor recebido (R$)";
     $("colabAcaoSoma").textContent = ""; $("colabValor").value = "";
     $("colabData").value = $("colabData").max = diaIso(Date.now());
     const c = contaVendedora(v), fator = 1 - v.comissao / 100;
@@ -4662,7 +4673,7 @@
     $("colabAcaoDica").textContent = tipo === "devolucao" ? `O que ${v.nome} devolveu? Volta para o seu estoque.` : `O que ${v.nome} vendeu ou ficou para ela? Conta como venda: a dívida não muda, só sai do que está com ela.`;
     $("colabAcaoOk").textContent = tipo === "devolucao" ? "Anotar devolução" : "Anotar";
     const fotos = new Map((await estoque.todos()).map(p => [p.id, p.foto]));
-    const itens = c.comEla.map(i => ({ chave: i.chave, nome: i.produto, foto: fotos.get(i.produtoId), sub: `com ela: ${i.qtd}`, qtd: i.qtd, unit: i.bruto / i.qtd, unitL: i.liquido / i.qtd }));
+    const itens = c.comEla.map(i => ({ chave: i.chave, nome: i.produto, foto: fotos.get(i.produtoId), sub: i.avulso ? `valor ${reais(i.bruto)} (volta tudo)` : `com ela: ${i.qtd}`, qtd: i.qtd, unit: i.bruto / i.qtd, unitL: i.liquido / i.qtd }));
     montarEscolha(itens, it => it.qtd, () => {
       const bruto = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.unit, 0)), liq = centavos(itens.reduce((s2, it) => s2 + (colabEscolha.get(it.chave) || 0) * it.unitL, 0));
       $("colabAcaoSoma").textContent = !bruto ? "" : tipo === "devolucao" ? `${reais(bruto)} em mercadoria · a dívida dela diminui ${reais(liq)}` : `${reais(bruto)} em mercadoria`;
@@ -4673,6 +4684,13 @@
   $("colabDevolveu").onclick = () => abrirAcaoColab("devolucao");
   $("colabVendeu").onclick = () => abrirAcaoColab("saida");
   $("colabAcaoVoltar").onclick = preencherVendedora;
+  $("colabSoValor").onclick = () => {
+    const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
+    acaoColab = "envioValor"; $("colabSoValor").hidden = true; $("colabProdutos").hidden = true; $("colabAcaoSoma").textContent = "";
+    $("colabValorL").hidden = false; $("colabValorT").textContent = "Valor da mercadoria (R$)";
+    $("colabAcaoDica").textContent = `Quanto deu a mercadoria que você mandou para ${v.nome}? Não mexe no seu estoque (bom para o que foi antes do app).`;
+    $("colabAcaoOk").textContent = "Anotar mercadoria"; setTimeout(() => $("colabValor").focus(), 50);
+  };
   let relAberto = null;
   $("colabRelatorio").onclick = async () => {
     const v = colab.todos().find(x => x.id === vendAberta); if (!v) return;
@@ -4696,10 +4714,11 @@
       if (q.erro) { toast(q.erro === "futuro" ? "Essa data ainda não chegou." : q.erro === "antiga" ? "Data muito antiga: confira." : "Confira a data."); return; }
       quando = q.ts;
     }
-    if (acaoColab === "pagamento") {
+    if (acaoColab === "pagamento" || acaoColab === "envioValor") {
       const val = numero($("colabValor").value);
       if (!val) { toast("Escreva o valor (ex.: 500 ou 499,90)"); $("colabValor").focus(); return; }
-      colabReceber(id, val, quando); toast("Pagamento anotado 💰");
+      if (acaoColab === "pagamento") { colabReceber(id, val, quando); toast("Pagamento anotado 💰"); }
+      else { colabMandarValor(id, val, quando); toast("Mercadoria anotada 📦"); }
     } else {
       if (!colabEscolha.size) { toast("Toque no + dos produtos"); return; }
       b.disabled = true;
@@ -4723,7 +4742,7 @@
       if (m.tipo !== "envio" && m.tipo !== "devolucao") continue;
       const sinal = m.tipo === "envio" ? 1 : -1;
       for (const i of m.itens || []) {
-        const k = chaveItem(i), x = mapa.get(k) || { produto: i.produto, qtd: 0, bruto: 0 };
+        const k = chaveItem(i), x = mapa.get(k) || { produto: i.produto, qtd: 0, bruto: 0, avulso: !!i.avulso };
         x.qtd += sinal * i.qtd; x.bruto += sinal * i.bruto; x.produto = i.produto; mapa.set(k, x);
       }
     }
@@ -4747,7 +4766,7 @@
     const hItens = itens.length ? alturas.reduce((a, b) => a + b, 0) : ALT;
     const hPag = pagamentos.length ? pagamentos.length * 64 : 64;
     const TOPO = 400;
-    const H = TOPO + hItens + 30 + 3 * 60 + 40 + 90 + hPag + 40 + 170 + (c.pecas ? 60 : 0) + 110;
+    const H = TOPO + hItens + 30 + 3 * 60 + 40 + 90 + hPag + 40 + 170 + (c.valorComEla > 0.009 ? 60 : 0) + 110;
     cv.height = H; g = cv.getContext("2d");
     g.fillStyle = "#fbf6ef"; g.fillRect(0, 0, W, H);
     const logo = R.img && R.img.logo;
@@ -4768,7 +4787,7 @@
       y0 += alturas[i];
       g.textAlign = "left"; g.fillStyle = "#3b2418"; g.font = "700 30px system-ui, sans-serif"; partes[i].forEach((t, k) => g.fillText(t, M, y + k * LH));
       g.textAlign = "right"; g.font = "600 28px system-ui, sans-serif"; g.fillStyle = "#5b4636";
-      g.fillText(it.qtd + "x", C_QTD, y); g.fillText(reais(it.preco), C_PRECO, y);
+      g.fillText(it.avulso ? "—" : it.qtd + "x", C_QTD, y); g.fillText(it.avulso ? "—" : reais(it.preco), C_PRECO, y);
       g.font = "800 30px system-ui, sans-serif"; g.fillStyle = "#3b2418"; g.fillText(reais(it.bruto), W - M, y);
     });
     // total, comissão e quanto ela tem que mandar
@@ -4803,7 +4822,10 @@
     g.textAlign = "left"; g.fillStyle = "#5b4636"; g.font = "600 34px system-ui, sans-serif"; g.fillText(falta > 0.009 ? "Total a repassar" : "Situação", M + 14, yb + 70);
     g.textAlign = "right"; g.fillStyle = falta > 0.009 ? "#b4232a" : "#2e8b57"; g.font = 'italic 900 64px MontBlack, "Arial Black", sans-serif';
     g.fillText(falta > 0.009 ? reais(falta) : falta < -0.009 ? "Pagou a mais" : "Tudo pago ✓", W - M - 14, yb + 112);
-    if (c.pecas) { g.textAlign = "center"; g.fillStyle = "#5b4636"; g.font = "600 28px system-ui, sans-serif"; g.fillText(`Produtos ainda em posse da vendedora: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"} (${reais(c.valorComEla)})`, W / 2, yb + 170 + 50); }
+    if (c.valorComEla > 0.009) {
+      const t = c.pecas ? `Produtos ainda em posse da vendedora: ${c.pecas} ${c.pecas === 1 ? "peça" : "peças"}${c.temAvulso ? " e mercadoria anterior" : ""} (${reais(c.valorComEla)})` : `Mercadoria ainda em posse da vendedora: ${reais(c.valorComEla)}`;
+      g.textAlign = "center"; g.fillStyle = "#5b4636"; g.font = "600 28px system-ui, sans-serif"; g.fillText(cortar(t, W - 2 * M), W / 2, yb + 170 + 50);
+    }
     g.textAlign = "center"; g.fillStyle = "#8a6a55"; g.font = "600 30px system-ui, sans-serif"; g.fillText("Obrigada pela parceria e confiança!", W / 2, H - 50);
     const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
     return { arquivo: new File([blob], `Prestação de contas ${v.nome}.jpg`, { type: "image/jpeg" }), url: URL.createObjectURL(blob), falta };
@@ -4861,6 +4883,7 @@
     const m = x.match(/^(\d+)\s*(?:x\s+)?(.+)$/i);
     return m ? { qtd: parseInt(m[1], 10), nome: m[2].trim() } : { qtd: 1, nome: x };
   }).filter(i => i.qtd > 0 && i.nome);
+  let filaVendChat = Promise.resolve();
   function cartaoVendedora(vd, textoDela, nova, idMsg, idx) {
     const acao = String(vd.acao || "").toLowerCase().trim(), dito = String(vd.nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
     if (!dito || !["mandou", "pagou", "devolveu", "vendeu", "nova", "relatorio"].includes(acao)) return null;
@@ -4890,7 +4913,7 @@
     const alerta = t => { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = t; card.append(a); };
     if (estado === "sim") { card.classList.add("feito"); escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), dito, "anotado · veja em Vendedoras"); return card; }
     escrever(titulos[acao] + "…", dito);
-    (async () => {
+    filaVendChat = filaVendChat.then(() => (async () => {
       const nomeDela = nomeNoTexto(dito, textoDela);
       // cadastro
       if (acao === "nova") {
@@ -4922,16 +4945,19 @@
       const preparar = async () => {
         const c = contaVendedora(v), alertas = [];
         let plano = null, linha = "", tudoDela = nomeDela;
-        if (acao === "pagou") {
+        if (acao === "mandou" && !lerItensVend(vd.itens).length && numero(vd.valor)) {
+          const val = numero(vd.valor);
+          if (!valorNoTexto(val, textoDela)) { alertas.push(`⚠️ Confira o valor: ${reais(val)}.`); tudoDela = false; }
+          plano = { valorMerc: val }; linha = `${reais(val)} em mercadoria (sem detalhar os produtos) · fica devendo mais ${reais(centavos(val * (1 - v.comissao / 100)))}`;
+        } else if (acao === "pagou") {
           const val = numero(vd.valor);
           if (!val) return { erro: "Faltou o valor. Diga quanto ela mandou." };
-          const valDela = numerosDela(textoDela).some(n => Math.abs(n - val) < 0.011);
-          if (!valDela) { alertas.push(`⚠️ Confira o valor: ${reais(val)}.`); tudoDela = false; }
+          if (!valorNoTexto(val, textoDela)) { alertas.push(`⚠️ Confira o valor: ${reais(val)}.`); tudoDela = false; }
           if (val > c.falta + 0.009) { alertas.push(c.falta > 0.009 ? `⚠️ Ela só deve ${reais(c.falta)}.` : "⚠️ Ela não está devendo nada."); tudoDela = false; }
           plano = { val }; linha = `${reais(val)} · deve ${reais(c.falta)}`;
         } else {
           const itens = lerItensVend(vd.itens);
-          if (!itens.length) return { erro: "Faltou dizer os produtos e as quantidades." };
+          if (!itens.length) return { erro: acao === "mandou" ? "Faltou dizer os produtos e as quantidades (ou o valor da mercadoria)." : "Faltou dizer os produtos e as quantidades." };
           const escolha = new Map(), partes = [];
           let soma = 0;
           if (acao === "mandou") {
@@ -4969,11 +4995,11 @@
         else if (dt && dt.ts) {
           plano.quando = dt.ts; linha += ` · dia ${dataLonga(dt.ts)}`;
           if (!DATA_NO_TEXTO.test(textoDela)) { alertas.push(`⚠️ Confira a data: ${dataLonga(dt.ts)}.`); tudoDela = false; }
-        }
+        } else if (!dt && DATA_NO_TEXTO.test(textoDela)) { alertas.push("⚠️ Sem data: vai com a data de hoje."); tudoDela = false; }
         return { plano, linha, alertas, tudoDela };
       };
       const fazer = async plano => {
-        const r = acao === "pagou" ? colabReceber(v.id, plano.val, plano.quando) : acao === "mandou" ? await colabMandar(v.id, plano.escolha, plano.quando) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha, plano.quando);
+        const r = plano.valorMerc ? colabMandarValor(v.id, plano.valorMerc, plano.quando) : acao === "pagou" ? colabReceber(v.id, plano.val, plano.quando) : acao === "mandou" ? await colabMandar(v.id, plano.escolha, plano.quando) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha, plano.quando);
         if (!r) throw new Error("nada");
         const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
         decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
@@ -5014,7 +5040,7 @@
       sim.onclick = async () => { v = colab.salvar({ id: novoIdColab(), nome: dito, telefone: "", comissao: 20, movs: [], criado: Date.now() }); limpar(); card.classList.remove("problema"); toast("Vendedora cadastrada ✅"); nova = false; await mostrarConfirmar(); };
       nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
       acoes.append(sim, nao); card.append(acoes);
-    })();
+    })()).catch(() => {});
     return card;
   }
 
