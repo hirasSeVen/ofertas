@@ -2794,8 +2794,9 @@
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
     let entradaPronta = false;
 
-    // guarda e devolve como era antes (para o Desfazer)
-    async function guardarAgora() {
+    // guarda e devolve como era antes (para o Desfazer); na fila, para não brigar com uma venda da mesma mensagem
+    function guardarAgora() { return emFila(guardarNaFila); }
+    async function guardarNaFila() {
       const existente = await acharEste();
       const antes = existente ? { preco: existente.preco, qtd: existente.qtd, foto: existente.foto } : null;
       const item = existente || { nome };
@@ -2816,7 +2817,7 @@
       const desf = document.createElement("button"); desf.className = "e-nao"; desf.textContent = "↩️ Desfazer";
       desf.onclick = async () => {
         desf.disabled = true;
-        try {
+        try { await emFila(async () => {
           const agora = (await produtoAtual(res.item.id)) || res.item;
           if (res.antes) {
             // entrada: tira só o que entrou; quantidade nova: volta à antiga só se ninguém mexeu depois
@@ -2828,7 +2829,7 @@
             await estoque.salvar(agora); Object.assign(res.item, agora);
           }
           else await estoque.apagar(res.item.id);
-        } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
+        }); } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
         decisaoEstq.set(chave, "nao");
         limpar(); card.classList.remove("feito");
         escrever("↩️ Desfeito: o estoque ficou como estava");
