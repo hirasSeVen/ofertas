@@ -696,16 +696,43 @@
   // ---------- câmera inteligente: orienta e tira a foto sozinha quando o produto está bem enquadrado ----------
   const camera = (() => {
     let stream = null, rodando = false, ultimoCinza = null, picoNitidez = 0;
+    // fechar e abrir de novo rápido não pode deixar dois laços (e duas análises da IA) rodando juntos
+    let geracao = 0, filaIA = Promise.resolve();
     let destino = null; // {foto(arquivo), galeria()} quando a foto não é para o chat
     const video = $("camVideo"), dica = $("camDica"), caixa = $("camera");
     const N = 512; // tamanho da análise (menor que isso a IA não enxerga bem); a foto final sai na resolução da câmera
 
     function mostrarDica(t, estado) { dica.textContent = t; caixa.dataset.estado = estado || ""; }
 
+    // O app instalado fica travado em pé: se ela vira o celular de lado (caixa deitada), a imagem da câmera
+    // continua "em pé" e o produto sai girado. O sensor de inclinação diz para que lado o celular está,
+    // e a foto é girada na hora de tirar (como a câmera normal do celular faz).
+    let giro = 0; // graus (sentido horário) para endireitar a foto, pela posição do celular
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    function sentirGiro(e) {
+      const a = e.accelerationIncludingGravity;
+      if (!a || a.x == null || a.y == null) return;
+      let x = a.x, y = a.y;
+      if (ios) { x = -x; y = -y; } // o iPhone dá os valores com o sinal trocado
+      if (Math.hypot(x, y) < 3) return; // celular quase deitado (foto de cima): mantém a última posição
+      if (Math.abs(x) > Math.abs(y) * 1.3) giro = x > 0 ? 270 : 90;
+      else if (Math.abs(y) > Math.abs(x) * 1.3) giro = y > 0 ? 0 : 180;
+    }
+    // se a tela girou junto (navegador sem trava), a imagem já vem certa: desconta o giro da tela
+    function giroDaFoto() {
+      const tela = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle
+        : typeof window.orientation === "number" ? (window.orientation + 360) % 360 : 0;
+      return (giro + tela) % 360;
+    }
+
     const galeria = () => destino ? destino.galeria() : $("foto").click();
     async function abrir(para) {
       destino = para && para.foto ? para : null;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { galeria(); return; }
+      giro = 0;
+      // iPhone pede licença para o sensor (tem que ser logo no toque); Android libera direto
+      if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") DeviceMotionEvent.requestPermission().catch(() => {});
+      window.addEventListener("devicemotion", sentirGiro);
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
@@ -719,10 +746,11 @@
       setTimeout(() => {
         if (rodando && !video.videoWidth) mostrarDica("A câmera está ocupada por outro app ou aba. Feche e tente de novo, ou use a Galeria.", "ajuste");
       }, 5000);
-      laco();
+      laco(++geracao);
     }
     function fechar() {
       rodando = false;
+      window.removeEventListener("devicemotion", sentirGiro);
       if (stream) stream.getTracks().forEach(t => t.stop());
       stream = null; video.srcObject = null;
       caixa.classList.add("hidden");
@@ -730,8 +758,10 @@
 
     async function tirar() {
       if (!stream || !video.videoWidth) return;
-      const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
-      c.getContext("2d").drawImage(video, 0, 0);
+      const vw = video.videoWidth, vh = video.videoHeight, rot = giroDaFoto();
+      const c = document.createElement("canvas"); c.width = rot % 180 ? vh : vw; c.height = rot % 180 ? vw : vh;
+      const cg = c.getContext("2d");
+      cg.translate(c.width / 2, c.height / 2); cg.rotate(rot * Math.PI / 180); cg.drawImage(video, -vw / 2, -vh / 2);
       caixa.classList.add("flash");
       const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
       fechar(); caixa.classList.remove("flash");
@@ -816,30 +846,40 @@
       return r;
     }
 
-    // depois que a IA aprovou o enquadramento: confere rapidinho se o celular fica parado por ~0,9 s
+    // depois que o enquadramento foi aprovado: confere se o celular fica parado por ~0,5 s.
+    // Tremidinha de mão não zera a contagem (só atrasa um quadro); só um movimento de verdade recomeça.
     async function ficouParado(simples) {
       const p = document.createElement("canvas"); p.width = 96; p.height = 96;
       const pg = p.getContext("2d", { willReadFrequently: true });
-      if (simples) { pg.drawImage(video, 0, 0, 96, 96); picoNitidez = nitidezEMovimento(pg).nit; }
-      for (let i = 0; i < (simples ? 10 : 6); i++) {
-        await new Promise(r => setTimeout(r, 150));
+      // quadro de referência agora (o anterior pode ser de quase 1 s atrás, antes da análise da IA)
+      pg.drawImage(video, 0, 0, 96, 96);
+      const ref = nitidezEMovimento(pg);
+      if (simples || !picoNitidez) picoNitidez = ref.nit;
+      const precisa = simples ? 5 : 4;
+      let bons = 0;
+      for (let i = 0; i < 16; i++) {
+        await new Promise(r => setTimeout(r, 120));
         if (!rodando) return false;
         pg.drawImage(video, 0, 0, 96, 96);
         const { nit, mov } = nitidezEMovimento(pg);
-        if (mov > 7 || nit < picoNitidez * 0.55) { mostrarDica("Segure firme…", "quase"); return false; }
+        if (mov > 24) { mostrarDica("Segure firme…", "quase"); return null; } // mexeu de verdade (null: enquadrar de novo)
+        if (nit > picoNitidez) picoNitidez = nit;
+        if (mov > 10 || nit < picoNitidez * 0.45) { bons = Math.max(0, bons - 1); mostrarDica("Segure firme…", "quase"); continue; }
+        bons++;
+        if (bons >= precisa) return true;
       }
-      return true;
+      return false;
     }
 
-    async function laco() {
-      while (rodando) {
+    async function laco(minha) {
+      while (rodando && minha === geracao) {
         const t0 = performance.now();
         let r = null;
         if (!sessaoIA) carregarIA().catch(() => {}); // começa a preparar a IA (se ainda não começou)
         if (!iaPronta || iaRapida === false) { // IA ainda baixando, ou celular mais simples: modo sem IA ao vivo
           const baixando = progressoIA !== null && iaRapida !== false ? ` (baixando a IA: ${Math.round(progressoIA * 100)}%)` : "";
           if (video.videoWidth) mostrarDica("Coloque o produto inteiro dentro da moldura" + baixando, "ajuste");
-          await new Promise(res => setTimeout(res, 1200));
+          await new Promise(res => setTimeout(res, 500));
           if (rodando && video.videoWidth) {
             const pq = document.createElement("canvas"); pq.width = 96; pq.height = 96;
             const pqg = pq.getContext("2d", { willReadFrequently: true }); pqg.drawImage(video, 0, 0, 96, 96);
@@ -849,8 +889,8 @@
           if (rodando && video.videoWidth) { picoNitidez = 0; mostrarDica("Segure firme…", "quase"); if (await ficouParado(true)) { mostrarDica("📸", "bom"); await tirar(); break; } }
           continue;
         }
-        try { if (video.videoWidth && iaRapida) r = await analisar(); } catch { r = null; }
-        if (!rodando) break;
+        try { if (video.videoWidth && iaRapida) { const vez = filaIA.then(analisar); filaIA = vez.catch(() => {}); r = await vez; } } catch { r = null; }
+        if (!rodando || minha !== geracao) break;
         let ok = false;
         if (!r) { if (video.videoWidth) mostrarDica("Preparando a câmera…"); }
         else if (r.macio > 0.3 || r.area < 0.03) mostrarDica("Aponte para o produto", "ajuste");
@@ -858,9 +898,19 @@
         else if (r.area < 0.1) mostrarDica("Chegue um pouco mais perto", "ajuste");
         else if (Math.abs((r.x0 + r.x1) / 2 - 0.5) > 0.17 || Math.abs((r.y0 + r.y1) / 2 - 0.5) > 0.2) mostrarDica("Deixe o produto no meio", "ajuste");
         else if (r.luz) mostrarDica("💡 " + r.luz, "ajuste");
-        else if (r.mov > 9) mostrarDica("Segure firme…", "quase");
+        else if (r.mov > 30) mostrarDica("Segure firme…", "quase"); // (o quadro anterior é de antes da análise: só barra movimento grande)
         else { ok = true; picoNitidez = r.nit; mostrarDica("Perfeito, segure assim…", "bom"); }
-        if (ok && await ficouParado()) { mostrarDica("📸", "bom"); await tirar(); break; }
+        // enquadramento aprovado: até 3 tentativas de "segure firme" antes de analisar tudo de novo
+        if (ok) {
+          let tirou = false;
+          for (let k = 0; k < 3 && rodando && !tirou; k++) {
+            const parado = await ficouParado();
+            if (parado) { mostrarDica("📸", "bom"); await tirar(); tirou = true; }
+            else if (parado === null) break;
+            else if (k < 2) mostrarDica("Perfeito, segure assim…", "bom");
+          }
+          if (tirou) break;
+        }
         // dá um respiro para o celular entre uma análise e outra
         await new Promise(res => setTimeout(res, Math.max(150, 450 - (performance.now() - t0))));
       }
