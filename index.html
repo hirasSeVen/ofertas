@@ -997,6 +997,8 @@
   function lerCartao(texto) {
     const est = texto.match(/^\s*ESTOQUE:\s*(.+)$/im);
     if (est) texto = texto.replace(est[0], "").trimEnd();
+    const vends = [...texto.matchAll(/^\s*VENDEDORA:\s*(.+)$/gim)];
+    vends.forEach(m => { texto = texto.replace(m[0], ""); });
     const vens = [...texto.matchAll(/^\s*VENDA:\s*(.+)$/gim)];
     vens.forEach(m => { texto = texto.replace(m[0], ""); });
     if (vens.length) texto = texto.replace(/\n{3,}/g, "\n\n").trimEnd();
@@ -1026,6 +1028,7 @@
       r.vendas = vens.map(m => { const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); }); return d; });
       r.venda = r.vendas[0];
     }
+    if (vends.length) r.vendedoras = vends.map(m => { const d = {}; m[1].split(";").forEach(p => { const [k, ...v] = p.split("="); if (k && v.length) d[k.trim().toLowerCase()] = v.join("=").trim(); }); return d; });
     if (opc) r.opcoes = opc[1].split("|").map(x => x.trim()).filter(Boolean).slice(0, 6);
     if (est) {
       r.estoque = {};
@@ -1884,7 +1887,7 @@
   }
 
   function desenharResposta(el, bruto, foto, textoDela, fotoDoPedido, idMsg, ultima, textoAcao = textoDela) {
-    const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato, kit, cobrar } = lerCartao(bruto);
+    const { texto, dados, estoque: est, vendas, opcoes, catalogo, novidades, fiado, pago, extrato, kit, cobrar, vendedoras } = lerCartao(bruto);
     const partes = texto.split(/-{2,}\s*TEXTO PRONTO\s*-{2,}|-{2,}\s*FIM\s*-{2,}/i);
     partes.forEach((p, i) => {
       const t = p.replace(/^\s*\n+|\n+\s*$/g, "");
@@ -1959,6 +1962,15 @@
         if (ok.length) vaga.replaceWith(...ok); else vaga.remove();
       }, 0);
     }
+    (vendedoras || []).forEach((vd, i) => {
+      const vaga = document.createElement("div"); el.append(vaga);
+      const nova = bruto === respostaNova;
+      setTimeout(() => {
+        let c = null;
+        try { c = cartaoVendedora(vd, textoAcao, nova, idMsg, i); } catch (e) { console.error(e); }
+        if (c) vaga.replaceWith(c); else vaga.remove();
+      }, 0);
+    });
     if (catalogo) {
       const vaga = document.createElement("div"); el.append(vaga);
       const nova = bruto === respostaNova;
@@ -2013,7 +2025,7 @@
         if (m.texto) { d.append(document.createTextNode(m.texto)); dela.push(m.texto); delaAcao.push(m.texto); }
       } else {
         desenharResposta(d, m.texto, fotoAntes, dela.join(" \n "), fotoDoPedido, m.id, idx === conversa.length - 1, delaAcao.join(" \n "));
-        if (/^\s*(VENDA|FIADO|PAGO):/im.test(m.texto || "")) delaAcao.length = 0;
+        if (/^\s*(VENDA|FIADO|PAGO|VENDEDORA):/im.test(m.texto || "")) delaAcao.length = 0;
         fotoDoPedido = null;
         if (/TEXTO PRONTO/i.test(m.texto || "")) dela.length = 0; // o próximo pedido começa do zero
       }
@@ -3696,6 +3708,7 @@
     const c = contasDoCaixa(prods, vendas, fiados);
     return {
       caixa: { mercadoria: c.mercadoria, unidades: c.unidades, porTipo: c.porTipo, hoje: c.hoje, mes: c.mes, mesPassado: c.mesPassado, aReceber: c.aReceber, recebidoMes: c.recebidoMes },
+      vendedoras: colab.todos().slice(0, 30).map(v => { const c = contaVendedora(v); return { nome: v.nome, comissao: v.comissao, falta: c.falta, comEla: itensTexto(c.comEla).slice(0, 300) }; }),
       fiado: clientesEmAberto(fiados).slice(0, 60).map(cl => ({ cliente: cl.nome, falta: cl.falta, vence: cl.vence || "", levou: cl.fiados.filter(f => !f.quitado).map(f => f.levou || "dívida anterior").join("; ").slice(0, 120) })),
     };
   }
@@ -4685,6 +4698,157 @@
     toast(formColabId ? "Dados salvos" : "Vendedora cadastrada ✅");
   };
   $("colabFApagar").onclick = () => { if (!formColabId) return; colab.apagar(formColabId); fecharPop(); window.mostrarColab(); toast("Vendedora apagada"); };
+
+
+  // Pelo chat: "VENDEDORA: nome=...; acao=mandou|pagou|devolveu|vendeu|nova; itens=2 Toalha + 1 Jogo; valor=...; comissao=..."
+  // Anota sozinho só quando a resposta acabou de chegar e o nome, as quantidades, os produtos e o valor estão no texto dela.
+  function acharVendedora(nome) {
+    const alvo = nomeComparavel(nome), todas = colab.todos();
+    if (!alvo) return null;
+    const igual = todas.find(v => nomeComparavel(v.nome) === alvo);
+    if (igual) return igual;
+    const parecidas = todas.filter(v => { const n = nomeComparavel(v.nome); return n.includes(alvo) || alvo.includes(n) || n.split(" ")[0] === alvo.split(" ")[0]; });
+    return parecidas.length === 1 ? parecidas[0] : null;
+  }
+  const lerItensVend = t => String(t || "").split(/\s*\+\s*/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^(\d+)\s*(?:x\s+)?(.+)$/i);
+    return m ? { qtd: parseInt(m[1], 10), nome: m[2].trim() } : { qtd: 1, nome: x };
+  }).filter(i => i.qtd > 0 && i.nome);
+  function cartaoVendedora(vd, textoDela, nova, idMsg, idx) {
+    const acao = String(vd.acao || "").toLowerCase().trim(), dito = String(vd.nome || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!dito || !["mandou", "pagou", "devolveu", "vendeu", "nova"].includes(acao)) return null;
+    const chave = "vend|" + (idMsg ? idMsg + "|" + (idx || 0) : nomeComparavel(dito) + "|" + acao);
+    const estado = decisaoEstq.get(chave);
+    if (estado === "nao") return null;
+    const titulos = { mandou: "📦 Mercadoria para a vendedora", pagou: "💰 Pagamento da vendedora", devolveu: "↩️ Devolução da vendedora", vendeu: "🛍️ Vendeu ou ficou com ela", nova: "👥 Nova vendedora" };
+    const card = document.createElement("div"); card.className = "estq-card";
+    const info = document.createElement("div"); card.append(info);
+    const escrever = (titulo, nome, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = nome; if (linha) info.querySelector("span").textContent = linha; };
+    const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
+    const alerta = t => { const a = document.createElement("div"); a.className = "alerta-e"; a.textContent = t; card.append(a); };
+    if (estado === "sim") { card.classList.add("feito"); escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), dito, "anotado · veja em Colaboradores"); return card; }
+    escrever(titulos[acao] + "…", dito);
+    (async () => {
+      const nomeDela = nomeNoTexto(dito, textoDela);
+      // cadastro
+      if (acao === "nova") {
+        if (acharVendedora(dito) && nomeComparavel(acharVendedora(dito).nome) === nomeComparavel(dito)) { card.classList.add("feito"); escrever("👥 Já está cadastrada", acharVendedora(dito).nome, `comissão ${pct(acharVendedora(dito).comissao)}`); return; }
+        const com = numero(vd.comissao) && numero(vd.comissao) < 100 ? numero(vd.comissao) : 20;
+        const comDela = !numero(vd.comissao) || numerosDela(textoDela).some(n => Math.abs(n - com) < 0.011) || new RegExp("\\b" + com + "\\s*%").test(textoDela);
+        const cadastrar = () => {
+          const v = colab.salvar({ id: novoIdColab(), nome: dito, telefone: "", comissao: com, movs: [], criado: Date.now() });
+          decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
+          escrever("✅ Vendedora cadastrada", v.nome, `comissão ${pct(com)} · veja em Colaboradores`);
+          const acoes = document.createElement("div"); acoes.className = "acoes-e";
+          const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
+          d.onclick = () => { const atual = colab.todos().find(x => x.id === v.id); if (atual && (atual.movs || []).length) { toast("Ela já tem movimentos: apague em Colaboradores."); return; } colab.apagar(v.id); decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: não foi cadastrada", dito); };
+          acoes.append(d); card.append(acoes);
+        };
+        if (nova && nomeDela && comDela) { cadastrar(); toast("Vendedora cadastrada ✅"); return; }
+        card.classList.add("problema"); escrever("👥 Cadastrar vendedora?", dito, `comissão ${pct(com)}`);
+        if (!nomeDela) alerta(`⚠️ Confira o nome: ${dito}.`);
+        if (!comDela) alerta(`⚠️ Confira a comissão: ${pct(com)}.`);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Cadastrar";
+        const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+        sim.onclick = cadastrar; nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+        acoes.append(sim, nao); card.append(acoes);
+        return;
+      }
+      let v = acharVendedora(dito);
+      // monta o que vai ser anotado e confere com o texto dela
+      const preparar = async () => {
+        const c = contaVendedora(v), alertas = [];
+        let plano = null, linha = "", tudoDela = nomeDela;
+        if (acao === "pagou") {
+          const val = numero(vd.valor);
+          if (!val) return { erro: "Faltou o valor. Diga quanto ela mandou." };
+          const valDela = numerosDela(textoDela).some(n => Math.abs(n - val) < 0.011);
+          if (!valDela) { alertas.push(`⚠️ Confira o valor: ${reais(val)}.`); tudoDela = false; }
+          if (val > c.falta + 0.009) { alertas.push(c.falta > 0.009 ? `⚠️ Ela só deve ${reais(c.falta)}.` : "⚠️ Ela não está devendo nada."); tudoDela = false; }
+          plano = { val }; linha = `${reais(val)} · deve ${reais(c.falta)}`;
+        } else {
+          const itens = lerItensVend(vd.itens);
+          if (!itens.length) return { erro: "Faltou dizer os produtos e as quantidades." };
+          const escolha = new Map(), partes = [];
+          let soma = 0;
+          if (acao === "mandou") {
+            const prods = await estoque.todos();
+            for (const i of itens) {
+              const pr = acharProduto(prods, i.nome);
+              if (!pr) { alertas.push(`⚠️ Não achei no estoque: ${i.nome}.`); tudoDela = false; continue; }
+              let q = (escolha.get(pr.id) || 0) + i.qtd;
+              if (q > (pr.qtd || 0)) { alertas.push(`⚠️ No estoque só tem ${pr.qtd || 0} de ${pr.nome}.`); q = pr.qtd || 0; tudoDela = false; }
+              if (!q) continue;
+              if (!produtoDela(pr.nome, textoDela) && !produtoDela(i.nome, textoDela) || !qtdDoTexto(i.qtd, pr.nome, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${pr.nome}.`); tudoDela = false; }
+              escolha.set(pr.id, q); partes.push(`${q} ${pr.nome}`); soma += q * (numero(pr.preco) || 0);
+            }
+            soma = centavos(soma);
+            linha = `${partes.join(", ")} · ${reais(soma)} · fica devendo mais ${reais(centavos(soma * (1 - v.comissao / 100)))}`;
+          } else {
+            const comEla = c.comEla.map(x => ({ ...x, nome: x.produto }));
+            for (const i of itens) {
+              const x = acharProduto(comEla, i.nome);
+              if (!x) { alertas.push(`⚠️ Não está com ela: ${i.nome}.`); tudoDela = false; continue; }
+              let q = (escolha.get(x.chave) || 0) + i.qtd;
+              if (q > x.qtd) { alertas.push(`⚠️ Com ela só tem ${x.qtd} de ${x.produto}.`); q = x.qtd; tudoDela = false; }
+              if (!produtoDela(x.produto, textoDela) && !produtoDela(i.nome, textoDela) || !qtdDoTexto(i.qtd, x.produto, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${x.produto}.`); tudoDela = false; }
+              escolha.set(x.chave, q); partes.push(`${q} ${x.produto}`); soma += q * x.bruto / x.qtd;
+            }
+            soma = centavos(soma);
+            linha = `${partes.join(", ")} · ${reais(soma)}` + (acao === "devolveu" ? " · volta para o estoque" : " · conta como venda");
+          }
+          if (!escolha.size) return { erro: alertas[0] ? alertas[0].replace(/^⚠️\s*/, "") : "Nada para anotar." };
+          plano = { escolha };
+        }
+        if (!nomeDela) alertas.unshift(`⚠️ Confira a vendedora: ${v.nome}.`);
+        return { plano, linha, alertas, tudoDela };
+      };
+      const fazer = async plano => {
+        const r = acao === "pagou" ? colabReceber(v.id, plano.val) : acao === "mandou" ? await colabMandar(v.id, plano.escolha) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha);
+        if (!r) throw new Error("nada");
+        const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
+        decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), r.nome, `${linhaFeita} · falta pagar ${reais(c.falta)}`);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const d = document.createElement("button"); d.className = "e-nao"; d.textContent = "↩️ Desfazer";
+        d.onclick = async () => {
+          const atual = colab.todos().find(x => x.id === r.id), ult = atual && atual.movs[atual.movs.length - 1];
+          if (!ult || ult.id !== movId) { toast("Já tem outro movimento depois: desfaça em Colaboradores."); return; }
+          d.disabled = true;
+          try { await colabDesfazer(r.id); } catch { d.disabled = false; toast("Não consegui desfazer."); return; }
+          decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: não foi anotado", r.nome);
+        };
+        acoes.append(d); card.append(acoes);
+        if (window.mostrarColab) window.mostrarColab();
+      };
+      let linhaFeita = "";
+      const mostrarConfirmar = async () => {
+        const pr = await preparar();
+        if (pr.erro) { card.classList.add("problema"); escrever("⚠️ " + titulos[acao].replace(/^\S+\s/, ""), v.nome, pr.erro); return; }
+        linhaFeita = pr.linha;
+        if (nova && pr.tudoDela && !pr.alertas.length) { try { await fazer(pr.plano); toast("Anotado ✅"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
+        card.classList.add("problema"); escrever(titulos[acao] + ": anotar?", v.nome, pr.linha);
+        pr.alertas.forEach(alerta);
+        const acoes = document.createElement("div"); acoes.className = "acoes-e";
+        const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Anotar";
+        const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+        sim.onclick = async () => { sim.disabled = true; try { await fazer(pr.plano); toast("Anotado ✅"); } catch { sim.disabled = false; toast("Não consegui anotar. Tenta de novo."); } };
+        nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+        acoes.append(sim, nao); card.append(acoes);
+      };
+      if (v) { await mostrarConfirmar(); return; }
+      // vendedora que não está cadastrada: oferece cadastrar com 20% e seguir
+      card.classList.add("problema"); escrever("👥 Vendedora não cadastrada", dito, "Cadastrar com comissão de 20%? Dá para mudar depois em Colaboradores.");
+      const acoes = document.createElement("div"); acoes.className = "acoes-e";
+      const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Cadastrar";
+      const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
+      sim.onclick = async () => { v = colab.salvar({ id: novoIdColab(), nome: dito, telefone: "", comissao: 20, movs: [], criado: Date.now() }); limpar(); card.classList.remove("problema"); toast("Vendedora cadastrada ✅"); nova = false; await mostrarConfirmar(); };
+      nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
+      acoes.append(sim, nao); card.append(acoes);
+    })();
+    return card;
+  }
 
   $("pfRestaurar").onclick = () => $("pfArquivo").click();
   $("pfArquivo").addEventListener("change", async e => {
