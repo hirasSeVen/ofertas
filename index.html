@@ -499,6 +499,7 @@
       <div id="colabProdutos"></div>
       <label id="colabValorL" hidden>Valor recebido (R$)<input id="colabValor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 500"></label>
       <div class="hist-quando" id="colabAcaoSoma"></div>
+      <label>Data<input id="colabData" type="date"></label>
       <button class="estq-salvar" id="colabAcaoOk">Confirmar</button>
       <button class="k-link" id="colabAcaoVoltar">‹ Voltar</button>
     </div>
@@ -4466,8 +4467,32 @@
   const pct = n => String(Math.round(n * 10) / 10).replace(".", ",") + "%"; // n já vem em % (20 = 20%)
   const itensTexto = itens => itens.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ");
 
+  // Data de um movimento: hoje usa a hora de agora; outro dia vale meio-dia daquele dia
+  const diaIso = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  function quandoDoDia(y, m, d) {
+    const t = new Date(y, m - 1, d, 12);
+    if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) return { erro: "invalida" };
+    if (diaIso(t) === diaIso(Date.now())) return { ts: null };
+    if (t.getTime() > Date.now()) return { erro: "futuro" };
+    if (Date.now() - t.getTime() > 400 * 864e5) return { erro: "antiga" };
+    return { ts: t.getTime() };
+  }
+  // data= da linha do chat: 28/11, 28/11/2026 ou 2026-11-28 (sem ano: o último 28/11 que já passou)
+  function dataDoChat(txt) {
+    const t = String(txt || "").trim(); if (!t || /^hoje$/i.test(t)) return null;
+    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return quandoDoDia(+m[1], +m[2], +m[3]);
+    m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+    if (!m) return { erro: "invalida" };
+    let y = m[3] ? +m[3] : new Date().getFullYear(); if (y < 100) y += 2000;
+    const r = quandoDoDia(y, +m[2], +m[1]);
+    return !m[3] && r.erro === "futuro" ? quandoDoDia(y - 1, +m[2], +m[1]) : r;
+  }
+  // ela falou de data? (ontem, dia 28, 28/11, sexta, semana passada...)
+  const DATA_NO_TEXTO = /\b(ontem|anteontem|dia\s+\d|\d{1,2}\s*\/\s*\d{1,2}|\d{1,2}\s+de\s+[a-zç]{3,}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|semana|m[eê]s\s+passado)/i;
+
   // Movimentos (mexem no estoque dentro da fila de gravação, junto com as vendas)
-  async function colabMandar(id, escolha) {
+  async function colabMandar(id, escolha, quando) {
     return emFila(async () => {
       const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
       const prods = await estoque.todos(), itens = [], mexidos = [];
@@ -4480,12 +4505,12 @@
         }
       } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
       if (!itens.length) return null;
-      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "envio", data: Date.now(), comissao: v.comissao, itens }];
+      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "envio", data: quando || Date.now(), comissao: v.comissao, itens }];
       colab.salvar(v); return v;
     });
   }
   // devolução ou "vendeu/ficou com ela": vale o preço médio do que está com ela (a última peça leva o resto dos centavos)
-  async function colabTirar(id, tipo, escolha) {
+  async function colabTirar(id, tipo, escolha, quando) {
     return emFila(async () => {
       const v = colab.todos().find(x => x.id === id); if (!v) throw new Error("sem vendedora");
       const com = new Map(contaVendedora(v).comEla.map(c => [c.chave, c])), itens = [];
@@ -4506,13 +4531,13 @@
           }
         } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
       }
-      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo, data: Date.now(), itens }];
+      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo, data: quando || Date.now(), itens }];
       colab.salvar(v); return v;
     });
   }
-  function colabReceber(id, valor) {
+  function colabReceber(id, valor, quando) {
     const v = colab.todos().find(x => x.id === id); if (!v) return null;
-    v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "pagamento", data: Date.now(), valor: centavos(valor) }];
+    v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "pagamento", data: quando || Date.now(), valor: centavos(valor) }];
     return colab.salvar(v);
   }
   // desfaz o último movimento (devolve ou tira do estoque o que ele tinha mexido)
@@ -4621,6 +4646,7 @@
     acaoColab = tipo; telaVend("Acao");
     $("colabValorL").hidden = tipo !== "pagamento"; $("colabProdutos").hidden = tipo === "pagamento";
     $("colabAcaoSoma").textContent = ""; $("colabValor").value = "";
+    $("colabData").value = $("colabData").max = diaIso(Date.now());
     const c = contaVendedora(v), fator = 1 - v.comissao / 100;
     if (tipo === "pagamento") {
       $("colabAcaoDica").textContent = c.falta > 0.009 ? `Ela deve ${reais(c.falta)}. Quanto ela mandou?` : "Ela não está devendo nada agora.";
@@ -4668,15 +4694,22 @@
   $("colabRelVoltar").onclick = preencherVendedora;
   $("colabAcaoOk").onclick = async () => {
     const b = $("colabAcaoOk"), id = vendAberta;
+    let quando = null;
+    const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec($("colabData").value);
+    if (dia) {
+      const q = quandoDoDia(+dia[1], +dia[2], +dia[3]);
+      if (q.erro) { toast(q.erro === "futuro" ? "Essa data ainda não chegou." : q.erro === "antiga" ? "Data muito antiga: confira." : "Confira a data."); return; }
+      quando = q.ts;
+    }
     if (acaoColab === "pagamento") {
       const val = numero($("colabValor").value);
       if (!val) { toast("Escreva o valor (ex.: 500 ou 499,90)"); $("colabValor").focus(); return; }
-      colabReceber(id, val); toast("Pagamento anotado 💰");
+      colabReceber(id, val, quando); toast("Pagamento anotado 💰");
     } else {
       if (!colabEscolha.size) { toast("Toque no + dos produtos"); return; }
       b.disabled = true;
       try {
-        const r = acaoColab === "envio" ? await colabMandar(id, colabEscolha) : await colabTirar(id, acaoColab, colabEscolha);
+        const r = acaoColab === "envio" ? await colabMandar(id, colabEscolha, quando) : await colabTirar(id, acaoColab, colabEscolha, quando);
         if (r) toast(acaoColab === "envio" ? "Mercadoria anotada 📦" : acaoColab === "devolucao" ? "Devolução anotada: voltou para o estoque" : "Anotado 🛍️");
       } catch { toast("Não consegui anotar. Tenta de novo."); }
       finally { b.disabled = false; }
@@ -4948,10 +4981,16 @@
           plano = { escolha };
         }
         if (!nomeDela) alertas.unshift(`⚠️ Confira a vendedora: ${v.nome}.`);
+        const dt = dataDoChat(vd.data);
+        if (dt && dt.erro) { alertas.push(dt.erro === "futuro" ? "⚠️ Essa data ainda não chegou: vou anotar com a data de hoje." : "⚠️ Não entendi a data: vou anotar com a data de hoje."); tudoDela = false; }
+        else if (dt && dt.ts) {
+          plano.quando = dt.ts; linha += ` · dia ${dataLonga(dt.ts)}`;
+          if (!DATA_NO_TEXTO.test(textoDela)) { alertas.push(`⚠️ Confira a data: ${dataLonga(dt.ts)}.`); tudoDela = false; }
+        }
         return { plano, linha, alertas, tudoDela };
       };
       const fazer = async plano => {
-        const r = acao === "pagou" ? colabReceber(v.id, plano.val) : acao === "mandou" ? await colabMandar(v.id, plano.escolha) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha);
+        const r = acao === "pagou" ? colabReceber(v.id, plano.val, plano.quando) : acao === "mandou" ? await colabMandar(v.id, plano.escolha, plano.quando) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha, plano.quando);
         if (!r) throw new Error("nada");
         const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
         decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
