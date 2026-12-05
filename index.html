@@ -19,7 +19,7 @@
     --muted: #6b6257;
     --line: #e7e0d6;
     --accent: #c2410c;
-    --wa: #128c4b;
+    --wa: #0f7a41;
     --eu: #fde7d9;
   }
   * { box-sizing: border-box; }
@@ -84,9 +84,10 @@
   .dica-stories > div { background: #fff; border-radius: 16px; padding: 18px; max-width: 360px; text-align: center; }
   .dica-stories p { margin: 0 0 14px; font-weight: 700; line-height: 1.4; }
   .dica-stories button { display: block; width: 100%; font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 12px; margin-top: 8px; cursor: pointer; }
-  .dica-stories .ds-ok { color: #fff; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
+  .dica-stories .ds-ok, .b-stories, .hist-botoes .h-stories { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  .dica-stories .ds-ok { color: #fff; background: linear-gradient(90deg, #d9631a, #dd2a7b 50%, #8134af); }
   .dica-stories .ds-nao { background: #f2f4f8; color: #4a5468; }
-  .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); }
+  .b-stories { display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: 12px; padding: 12px; cursor: pointer; background: linear-gradient(90deg, #d9631a, #dd2a7b 50%, #8134af); }
   .b-wa { background: var(--wa); color: #fff; }
 
   footer { border-top: 1px solid var(--line); background: var(--card); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
@@ -187,7 +188,7 @@
   /* tipos de mercadoria */
   .tipos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .tipos button { font: inherit; font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid #cfd6e4; background: #fff; color: #4a5468; cursor: pointer; }
-  .tipos button.sel { background: #3d7fcf; border-color: #3d7fcf; color: #fff; }
+  .tipos button.sel { background: #2f6db5; border-color: #2f6db5; color: #fff; }
   .estq-tipo { margin: 8px 2px 0; flex: none; } .estq-tipo > span { font-size: 13px; color: #5b6478; }
   /* Caixa */
   .cx-card { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(30, 40, 70, .08); margin-bottom: 12px; }
@@ -230,7 +231,7 @@
   .pf-card .pf-info { font-size: 14px; color: #6b7385; margin-bottom: 12px; }
   .pf-botoes { display: flex; flex-direction: column; gap: 10px; }
   .pf-botoes button { font: inherit; font-size: 17px; font-weight: 700; border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; }
-  .pf-salvar { background: #3d7fcf; color: #fff; } .pf-restaurar { background: #eef2f9; color: #1e3a5f; }
+  .pf-salvar { background: #2f6db5; color: #fff; } .pf-restaurar { background: #eef2f9; color: #1e3a5f; }
   .pf-instalar { background: var(--accent); color: #fff; }
   .pf-confirma { background: #fff4e5; border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 15px; color: #6b3d00; }
   .pf-confirma .pf-botoes { flex-direction: row; margin-top: 10px; } .pf-confirma .pf-botoes button { flex: 1; font-size: 16px; padding: 12px 6px; }
@@ -248,7 +249,7 @@
   .barra-baixo button { padding: 4px 22px; }
   .em-breve { text-align: center; color: #4a5468; padding: 40px 10px; font-size: 18px; }
   .em-breve .grande { font-size: 56px; display: block; margin-bottom: 10px; }
-  .voltar { font: inherit; font-weight: 700; font-size: 16px; color: #1e3a5f; background: #e9edf5; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .voltar { white-space: nowrap; font: inherit; font-weight: 700; font-size: 16px; color: #1e3a5f; background: #e9edf5; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
   header .voltar { color: var(--ink); background: #f1ece4; font-size: 14px; }
   header button { white-space: nowrap; flex: none; padding: 8px 10px !important; }
   header { padding-left: 10px; padding-right: 10px; }
@@ -263,22 +264,22 @@
   .hist-q img, .hist-q .sem-img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #eef0f5; }
   .hist-q .sem-img { display: grid; place-items: center; font-size: 40px; }
   .hist-q span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-    padding: 8px 10px 10px; font-size: 15px; font-weight: 700; color: #1e3a5f; line-height: 1.25; }
+    padding: 8px 10px 0; margin-bottom: 10px; font-size: 15px; font-weight: 700; color: #1e3a5f; line-height: 1.25; }
   .hist-vazio { grid-column: 1 / -1; }
   /* ---------- Estoque ---------- */
   .add-q { border: 3px dashed #b9c8e4; background: #f7faff; box-shadow: none; }
-  .add-q .mais { font-size: 64px; font-weight: 300; color: #3d7fcf; background: #eaf2fd; }
-  .add-q span { color: #3d7fcf; }
+  .add-q .mais { font-size: 64px; font-weight: 300; color: #2f6db5; background: #eaf2fd; }
+  .add-q span { color: #2f6db5; }
   .estq-campos { display: flex; gap: 10px; margin: 2px 0 4px; flex: none; }
   .estq-campo { flex: 1; min-width: 0; background: #f2f5fb; border-radius: 14px; padding: 10px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .estq-campo span { display: block; font-size: 13px; color: #5b6478; }
   .estq-campo strong { display: block; font-size: 23px; color: #1e3a5f; line-height: 1.25; }
   .estq-campo strong.zero { color: #c0262d; }
   .estq-campo strong[hidden] { display: none; }
-  .estq-campo input { width: 100%; font: inherit; font-size: 22px; font-weight: 700; color: #1e3a5f; border: 2px solid #3d7fcf; border-radius: 8px; padding: 1px 6px; background: #fff; }
-  .estq-foto-btn { display: block; margin: 8px auto 0; font: inherit; font-size: 14px; font-weight: 700; color: #3d7fcf; background: #eef4fc; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; flex: none; }
+  .estq-campo input { width: 100%; font: inherit; font-size: 22px; font-weight: 700; color: #1e3a5f; border: 2px solid #2f6db5; border-radius: 8px; padding: 1px 6px; background: #fff; }
+  .estq-foto-btn { display: block; margin: 8px auto 0; font: inherit; font-size: 14px; font-weight: 700; color: #2f6db5; background: #eef4fc; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; flex: none; }
   #estqNome { cursor: pointer; } #estqNome::after { content: " ✏️"; font-size: .8em; }
-  .estq-nome-inp { display: block; width: 100%; margin: 14px 0 2px; font: inherit; font-size: 18px; font-weight: 700; color: #1e3a5f; padding: 8px 10px; border: 2px solid #3d7fcf; border-radius: 10px; box-sizing: border-box; }
+  .estq-nome-inp { display: block; width: 100%; margin: 14px 0 2px; font: inherit; font-size: 18px; font-weight: 700; color: #1e3a5f; padding: 8px 10px; border: 2px solid #2f6db5; border-radius: 10px; box-sizing: border-box; }
   .aviso-i .x { flex: none; margin-left: auto; align-self: flex-start; font-style: normal; font-size: 13px; font-weight: 700; color: #6b7385; padding: 4px 8px; border-radius: 999px; background: rgba(0,0,0,.06); }
   .aviso-i.repostar { background: #f3ecfa; } .aviso-i.repostar strong { color: #6a2f91; }
   .estq-dica { text-align: center; font-size: 13px; color: #5f6778; margin: 6px 0 0; flex: none; }
@@ -290,10 +291,10 @@
   .estq-foto.com-foto { border-style: solid; border-color: #e3e6ee; color: transparent; }
   .estq-form label { display: block; font-size: 14px; color: #5b6478; margin: 12px 2px 0; }
   .estq-form label input { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 18px; color: #1e2433; padding: 11px 12px; border: 1px solid #d5d9e3; border-radius: 12px; background: #fff; }
-  .estq-form label input:focus { outline: 2px solid #3d7fcf; border-color: transparent; }
+  .estq-form label input:focus { outline: 2px solid #2f6db5; border-color: transparent; }
   .estq-duas { display: flex; gap: 10px; } .estq-duas label { flex: 1; min-width: 0; }
-  .estq-salvar { flex: none; width: 100%; margin-top: 16px; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: #3d7fcf; border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; }
-  .estq-card { margin: 8px 0 2px; padding: 10px; border: 2px solid #3d7fcf; border-radius: 12px; background: #f0f6fe; white-space: normal; }
+  .estq-salvar { flex: none; width: 100%; margin-top: 16px; font: inherit; font-size: 17px; font-weight: 700; color: #fff; background: #2f6db5; border: 0; border-radius: 14px; padding: 14px 10px; cursor: pointer; }
+  .estq-card { margin: 8px 0 2px; padding: 10px; border: 2px solid #2f6db5; border-radius: 12px; background: #f0f6fe; white-space: normal; }
   .estq-card .topo-e { display: flex; gap: 10px; align-items: center; }
   .estq-card img { width: 56px !important; height: 56px; max-height: none !important; object-fit: cover; border-radius: 8px; margin: 0 !important; flex: none; }
   .estq-card b { color: #1e3a5f; }
@@ -301,7 +302,7 @@
   .estq-card .alerta-e { margin-top: 6px; font-size: 14px; font-weight: 700; color: #8a5a00; }
   .estq-card .acoes-e { display: flex; gap: 8px; margin-top: 10px; }
   .estq-card .acoes-e button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 8px; cursor: pointer; }
-  .estq-card .e-sim { background: #3d7fcf; color: #fff; } .estq-card .e-nao { background: #fff; color: #4a5468; border: 1px solid #cfd6e4 !important; }
+  .estq-card .e-sim { background: #2f6db5; color: #fff; } .estq-card .e-nao { background: #fff; color: #4a5468; border: 1px solid #cfd6e4 !important; }
   .estq-card.feito { border-color: #57ad78; background: #eef8f1; }
   .estq-card.problema { border-color: #e0a100; background: #fff8e6; }
   .balao-conferir .acoes.empilhado { flex-direction: column; align-items: stretch; }
@@ -325,24 +326,24 @@
   .kit-i .kit-acoes { display: flex; gap: 6px; margin-top: 10px; }
   .kit-i .kit-acoes button { flex: 1; font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 4px; cursor: pointer; background: #f2f4f8; color: #4a5468; }
   .kit-i .kit-acoes .k-anunciar { background: #c2410c; color: #fff; } .kit-i .kit-acoes .k-apagar { flex: none; padding: 9px 12px; }
-  .kit-i .kit-feito { margin-top: 8px; font-size: 14px; color: #2e7d4f; font-weight: 700; } .kit-i .kit-feito button { font: inherit; font-size: 14px; color: #3d7fcf; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0 4px; }
+  .kit-i .kit-feito { margin-top: 8px; font-size: 14px; color: #2e7d4f; font-weight: 700; } .kit-i .kit-feito button { font: inherit; font-size: 14px; color: #2f6db5; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 0 4px; }
   .kit-prod { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid #eef0f5; }
   .kit-prod:first-child { border-top: 0; }
   .kit-prod img, .kit-prod .sem { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #efe7de; flex: none; }
   .hist-folha .kit-prod img, .hist-folha .kit-prod .sem { width: 44px !important; height: 44px !important; max-height: none !important; margin: 0 !important; aspect-ratio: auto !important; border-radius: 8px; object-fit: cover; flex: none; }
   .kit-prod .n { flex: 1; font-size: 15px; color: #1e3a5f; } .kit-prod .n small { display: block; color: #6b7385; font-size: 13px; }
   .kit-prod .passo { display: flex; align-items: center; gap: 6px; flex: none; }
-  .kit-prod .passo button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cfd6e4; background: #fff; font-size: 20px; font-weight: 700; color: #3d7fcf; cursor: pointer; line-height: 1; }
+  .kit-prod .passo button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cfd6e4; background: #fff; font-size: 20px; font-weight: 700; color: #2f6db5; cursor: pointer; line-height: 1; }
   .kit-prod .passo span { min-width: 18px; text-align: center; font-weight: 800; color: #1e3a5f; }
   .kit-prod.on { background: #eef6f1; border-radius: 10px; }
   .colab-sub { font-size: 16px; color: #1e3a5f; margin: 16px 4px 6px; }
   .colab-acoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 14px; }
   .colab-acoes button { font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 8px; cursor: pointer; background: #eef3fb; color: #1e3a5f; }
-  .colab-acoes button.forte { background: #3d7fcf; color: #fff; }
+  .colab-acoes button.forte { background: #2f6db5; color: #fff; }
   .colab-mov .desf { display: block; margin-top: 4px; font: inherit; font-size: 13px; color: #b4232a; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
   .colab-mov .desf.certeza { font-weight: 700; }
   #colabPopup [hidden] { display: none !important; }
-  .k-link { display: block; margin: 10px auto 0; font: inherit; font-size: 15px; color: #3d7fcf; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+  .k-link { display: block; margin: 10px auto 0; font: inherit; font-size: 15px; color: #2f6db5; background: none; border: 0; text-decoration: underline; cursor: pointer; }
   .lembrete-box textarea, .estq-card textarea.lembrete { width: 100%; box-sizing: border-box; min-height: 150px; font: inherit; font-size: 15px; line-height: 1.4; padding: 10px; border: 1px solid #cfd6e4; border-radius: 10px; margin-top: 8px; resize: vertical; }
   .lembrete-box small { display: block; color: #6b7385; font-size: 13px; margin-top: 4px; }
   .b-lembrete { flex: none; width: 100%; margin-top: 10px; font: inherit; font-size: 16px; font-weight: 700; color: #6a2f91; background: #f3ecfa; border: 0; border-radius: 14px; padding: 12px 10px; cursor: pointer; }
@@ -370,7 +371,7 @@
   .hist-botoes button { flex: 1; font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px 8px; cursor: pointer; }
   .hist-botoes .h-enviar { background: var(--wa); color: #fff; }
   .hist-botoes .h-editar { background: #b8550c; color: #fff; }
-  .hist-botoes .h-stories { background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; }
+  .hist-botoes .h-stories { background: linear-gradient(90deg, #d9631a, #dd2a7b 50%, #8134af); color: #fff; }
   #histOnde { animation: surgir .2s ease-out; }
   @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
   .hist-fechar { position: absolute; right: 22px; top: 22px; z-index: 1; box-shadow: 0 2px 8px rgba(0,0,0,.15); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #eef0f5; font-size: 18px; cursor: pointer; }
@@ -492,7 +493,7 @@
   <div class="hist-folha estq-form" role="dialog" aria-modal="true">
     <button class="hist-fechar pop-fechar" aria-label="Fechar">✕</button>
     <h3>⚙️ Ajustes</h3>
-    <label>📱 Seu WhatsApp (para o link dos Stories)<input type="tel" id="ajZap" placeholder="(11) 91234-5678" autocomplete="off"></label>
+    <label>📱 Seu WhatsApp (para o link dos Stories)<input type="tel" id="ajZap" placeholder="Ex.: (11) 91234-5678" autocomplete="off"></label>
     <div class="pf-info" id="ajZapInfo"></div>
     <p class="aj-texto">Fica só neste celular. Ao postar nos Stories, o app copia um link que abre conversa com você escrito “Olá! Tenho interesse em …”; no Stories, toque no adesivo 🔗 Link e cole.</p>
     <h4 class="colab-sub">🔑 Chave da cópia de segurança</h4>
@@ -719,7 +720,7 @@
 
 <footer>
   <div id="pinBox" class="hidden">
-    <p id="pinAviso">🔒 Digite o PIN (só na primeira vez)</p>
+    <p id="pinAviso">🔒 Digite a senha (PIN), só na primeira vez</p>
     <div class="linha">
       <input id="pinCampo" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
       <button id="pinSalvar">OK</button>
@@ -2104,7 +2105,9 @@
       }, 0);
     }
     // perguntas com opções: botões para ela só tocar (só na última mensagem)
-    if (opcoes && opcoes.length && ultima) {
+    // com cartão de anotar na mesma resposta, não: "Pode anotar" não confirmaria o cartão e ela acharia que anotou
+    const temCartao = (vendas && vendas.length) || est || fiado || pago || kit || (vendedoras && vendedoras.length);
+    if (opcoes && opcoes.length && ultima && !temCartao) {
       const caixa = document.createElement("div"); caixa.className = "opcoes";
       opcoes.forEach(o => {
         const b = document.createElement("button"); b.textContent = o;
@@ -2160,7 +2163,7 @@
   let pendente = null;
   function mostrarPin(aviso) {
     $("pinBox").classList.remove("hidden");
-    $("pinAviso").textContent = aviso || "🔒 Digite o PIN (só na primeira vez)";
+    $("pinAviso").textContent = aviso || "🔒 Digite a senha (PIN), só na primeira vez";
     $("pinCampo").value = "";
     $("pinCampo").focus();
   }
@@ -2334,8 +2337,11 @@
           const f = document.createElement("div"); f.className = "dica-stories";
           f.innerHTML = "<div><p></p><button class='ds-ok'>Entendi, abrir</button><button class='ds-nao'>Cancelar</button></div>";
           f.querySelector("p").textContent = "Link copiado ✅ No próximo passo escolha Instagram > Stories. Depois toque no adesivo 🔗 Link e cole.";
-          f.querySelector(".ds-ok").onclick = () => { f.remove(); res(true); };
-          f.querySelector(".ds-nao").onclick = () => { f.remove(); res(false); };
+          const fechar = v => { removeEventListener("popstate", voltou); f.remove(); if (history.state === "dica") history.back(); res(v); };
+          const voltou = () => { if (history.state !== "dica") { removeEventListener("popstate", voltou); f.remove(); res(false); } };
+          f.querySelector(".ds-ok").onclick = () => fechar(true);
+          f.querySelector(".ds-nao").onclick = () => fechar(false);
+          history.pushState("dica", ""); addEventListener("popstate", voltou);
           document.body.append(f);
         });
         if (!ok) return;
@@ -2617,7 +2623,7 @@
       if (p.foto) { const img = document.createElement("img"); const u = URL.createObjectURL(p.foto); urlsEstoque.push(u); img.src = u; img.alt = ""; img.loading = "lazy"; q.append(img); }
       else { const d = document.createElement("div"); d.className = "sem-img"; d.textContent = "📦"; q.append(d); }
       const n = document.createElement("span"); n.textContent = p.nome; q.append(n);
-      if (p.qtd <= 2) { const sq = document.createElement("i"); sq.className = "selo-qtd" + (p.qtd === 0 ? " zero" : ""); sq.textContent = p.qtd === 0 ? "Acabou" : `Restam ${p.qtd}`; q.append(sq); }
+      if (p.qtd <= 2) { const sq = document.createElement("i"); sq.className = "selo-qtd" + (p.qtd === 0 ? " zero" : ""); sq.textContent = p.qtd === 0 ? "Acabou" : p.qtd === 1 ? "Resta 1" : `Restam ${p.qtd}`; q.append(sq); }
       q.onclick = () => abrirProduto(p, q);
       caixa.append(q);
     }
@@ -3311,7 +3317,7 @@
   // Gravações de estoque e vendas uma de cada vez: duas vendas do mesmo produto não se sobrescrevem
   let filaGravar = Promise.resolve();
   function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); return r; }
-  const produtoAtual = async id => (await estoque.todos()).find(x => x.id === id);
+  const produtoAtual = async id => (await estoque.todosOuErro()).find(x => x.id === id); // erro de leitura sobe: não grava quantidade velha
   // Venda de um produto: baixa o estoque e registra a venda; se o registro falhar, devolve o estoque
   // Venda fiada com valor diferente da soma ("fiz por 180"): as vendas da mesma mensagem ficam com o
   // valor combinado, dividido na proporção do preço cheio de cada uma. O preço cheio fica guardado
@@ -3637,7 +3643,7 @@
       let valor = numero(f.valor), daVenda = false;
       if (!valor && achouTodos) { valor = centavos(soma); daVenda = true; }
       const vence = /^\d{4}-\d{2}-\d{2}$/.test(f.vence || "") ? f.vence : "";
-      const levou = (itens.length ? itens.map(i => `${i.qtd} ${i.produto}`).join(", ") : String(f.levou || "")).replace(/\s+/g, " ").trim().slice(0, 120);
+      const levou = (itens.length ? itens.map(i => `${i.qtd} ${i.qtd > 1 ? plural(i.produto) : i.produto}`).join(", ") : String(f.levou || "")).replace(/\s+/g, " ").trim().slice(0, 120);
       const origem = vendas.length || levou ? "compra" : "anterior";
       const linha = v => `${reais(v)} · ${levou || "dívida anterior"}${vence ? " · paga dia " + dataCurta(vence) : ""}`;
       const anotar = async v => {
@@ -3670,7 +3676,8 @@
         if (origem === "compra") mostrarNotinha(card, reg, deve).catch(() => {});
       };
       const nomeDela = nomeNoTexto(dito, textoDela);
-      const valorDela = daVenda || (valor && numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011));
+      // valor igual à soma das peças pelo preço que ela disse (ex.: "2 por 50 cada" = 100) também vale como dela
+      const valorDela = daVenda || (valor && (numerosDela(textoDela).some(n => Math.abs(n - valor) < 0.011) || (achouTodos && itens.length && Math.abs(valor - soma) < 0.011 && itens.every(i => numerosDela(textoDela).some(n => Math.abs(n - i.preco) < 0.011)))));
       if (nova && valor && nomeDela && valorDela) { try { await anotar(valor); toast("Fiado anotado 📒"); } catch { toast("Não consegui anotar. Tenta de novo."); } return; }
       // algo não bateu ou faltou o valor: ela confirma (e escreve o valor se faltar)
       card.classList.add("problema");
@@ -4546,16 +4553,19 @@
       l.classList.add("venda-i");
       const b = document.createElement("button"); b.className = "desf"; b.textContent = "Desfazer venda";
       let certeza = 0;
+      // kit: o desfazer apaga todas as peças da mesma venda; avisa antes, com o valor do kit inteiro
+      const mesmoKit = x => x.kit === v.kit && (v.msg ? x.msg === v.msg && (x.linha || 0) === (v.linha || 0) : Math.abs(x.data - v.data) < 5000);
+      const kitTotal = v.kit ? centavos(vendas.filter(mesmoKit).reduce((s2, x) => s2 + (numero(x.total) || 0), 0)) : 0;
       b.onclick = async () => {
-        if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = "Toque de novo para desfazer"; setTimeout(() => { if (b.isConnected && Date.now() - certeza >= 3000) { b.classList.remove("certeza"); b.textContent = "Desfazer venda"; } }, 3100); return; }
+        if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = v.kit ? `Toque de novo para desfazer o kit inteiro (${reais(kitTotal)})` : "Toque de novo para desfazer"; setTimeout(() => { if (b.isConnected && Date.now() - certeza >= 3000) { b.classList.remove("certeza"); b.textContent = "Desfazer venda"; } }, 3100); return; }
         b.disabled = true;
         try {
-          // lê a venda de novo: se já foi desfeita pelo cartão da conversa, não devolve o estoque outra vez
-          const atual = (await loja.vendas.todos()).find(x => x.id === v.id);
-          if (!atual) { toast("Essa venda já tinha sido desfeita"); window.mostrarCaixa(); return; }
-          await emFila(async () => {
+          // lê a venda de novo dentro da fila: se já foi desfeita pelo cartão da conversa, não devolve o estoque outra vez
+          const jaDesfeita = await emFila(async () => {
+            const todas = await loja.vendas.todosOuErro();
+            const atual = todas.find(x => x.id === v.id);
+            if (!atual) return true;
             // venda de kit: desfaz o kit inteiro (todas as peças da mesma venda)
-            const todas = await loja.vendas.todos();
             const grupo = atual.kit ? todas.filter(x => x.kit === atual.kit && (atual.msg ? x.msg === atual.msg && (x.linha || 0) === (atual.linha || 0) : Math.abs(x.data - atual.data) < 5000)) : [atual];
             let voltou = false, fiadoTirado = null;
             for (const x of grupo) {
@@ -4568,7 +4578,9 @@
             }
             toast((atual.kit ? "Kit desfeito" : "Venda desfeita") + (voltou ? ": voltou para o estoque" : ""));
             if (fiadoTirado) setTimeout(() => avisarFiadoTirado(fiadoTirado), 2500);
+            return false;
           });
+          if (jaDesfeita) toast("Essa venda já tinha sido desfeita");
         } catch { toast("Não consegui desfazer. Tenta de novo."); }
         window.mostrarCaixa();
       };
@@ -5014,8 +5026,9 @@
         }
       } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
       if (!itens.length) return null;
-      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo: "envio", data: quando || Date.now(), comissao: v.comissao, itens }];
-      colab.salvar(v); return v;
+      const agora = colab.todos().find(x => x.id === id) || v;
+      agora.movs = [...(agora.movs || []), { id: novoIdColab(), tipo: "envio", data: quando || Date.now(), comissao: v.comissao, itens }];
+      colab.salvar(agora); return agora;
     });
   }
   // devolução ou "vendeu/ficou com ela": vale o preço médio do que está com ela (a última peça leva o resto dos centavos)
@@ -5040,8 +5053,9 @@
           }
         } catch (e) { for (const m of mexidos) { m.p.qtd = m.antes; await estoque.salvar(m.p).catch(() => {}); } throw e; }
       }
-      v.movs = [...(v.movs || []), { id: novoIdColab(), tipo, data: quando || Date.now(), itens }];
-      colab.salvar(v); return v;
+      const agora = colab.todos().find(x => x.id === id) || v;
+      agora.movs = [...(agora.movs || []), { id: novoIdColab(), tipo, data: quando || Date.now(), itens }];
+      colab.salvar(agora); return agora;
     });
   }
   // mercadoria anotada só pelo valor (ex.: o que ela mandou antes do app): não mexe no estoque
@@ -5058,12 +5072,20 @@
     return colab.salvar(v);
   }
   // desfaz o último movimento (devolve ou tira do estoque o que ele tinha mexido)
-  async function colabDesfazer(id) {
+  // movId: o movimento que ela viu; se outro entrou depois, não desfaz
+  async function colabDesfazer(id, movId) {
     return emFila(async () => {
       const v = colab.todos().find(x => x.id === id); if (!v || !(v.movs || []).length) return null;
       const m = v.movs[v.movs.length - 1];
+      if (movId && m.id !== movId) return { outro: true };
       if (m.tipo === "envio" || m.tipo === "devolucao") {
-        const prods = await estoque.todos();
+        const prods = await estoque.todosOuErro();
+        // devolução cujas peças já foram vendidas: tirar do estoque deixaria uma peça a mais no total
+        if (m.tipo === "devolucao") for (const i of m.itens) {
+          if (i.foraDoEstoque) continue;
+          const p = prods.find(x => x.id === i.produtoId) || acharProduto(prods, i.produto);
+          if (p && (p.qtd || 0) < i.qtd) return { semEstoque: p.nome };
+        }
         for (const i of m.itens) {
           if (i.foraDoEstoque) continue;
           const p = prods.find(x => x.id === i.produtoId) || acharProduto(prods, i.produto); if (!p) continue;
@@ -5138,7 +5160,10 @@
         b.onclick = async () => {
           if (Date.now() - certeza > 3000) { certeza = Date.now(); b.classList.add("certeza"); b.textContent = "Toque de novo para desfazer"; return; }
           b.disabled = true;
-          try { await colabDesfazer(v.id); toast("Desfeito"); } catch { toast("Não consegui desfazer. Tenta de novo."); }
+          try {
+            const r = await colabDesfazer(v.id, m.id);
+            toast(r && r.outro ? "Entrou outro movimento: confira a lista e tente de novo." : r && r.semEstoque ? `Não dá para desfazer: as peças de ${r.semEstoque} já saíram do estoque.` : "Desfeito");
+          } catch { toast("Não consegui desfazer. Tenta de novo."); }
           preencherVendedora(); window.mostrarColab();
         };
         l.firstChild.append(b);
@@ -5459,7 +5484,7 @@
     const escrever = (titulo, nome, linha) => { info.innerHTML = titulo + "<br><b></b>" + (linha ? "<br><span></span>" : ""); info.querySelector("b").textContent = nome; if (linha) info.querySelector("span").textContent = linha; };
     const limpar = () => card.querySelectorAll(".alerta-e, .acoes-e").forEach(x => x.remove());
     const alerta = t => { avisar(card, t); };
-    if (estado === "sim") { card.classList.add("feito"); escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), dito, "anotado · veja em Vendedoras"); return card; }
+    if (estado === "sim") { const vf = colab.todos().find(x => x.id === decisaoEstq.get(chave + "|v")); card.classList.add("feito"); escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), vf ? vf.nome : dito, "anotado · veja em Vendedoras"); return card; }
     escrever(titulos[acao] + "…", dito);
     filaVendChat = filaVendChat.then(() => (async () => {
       const nomeDela = nomeNoTexto(dito, textoDela);
@@ -5517,7 +5542,7 @@
               if (q > (pr.qtd || 0)) { alertas.push(`⚠️ No estoque só tem ${pr.qtd || 0} de ${pr.nome}.`); q = pr.qtd || 0; tudoDela = false; }
               if (!q) continue;
               if (!produtoDela(pr.nome, textoDela, prods.filter(y => y.id !== pr.id).map(y => y.nome)) && !produtoDela(i.nome, textoDela, prods.filter(y => y.id !== pr.id).map(y => y.nome)) || !qtdDoTexto(i.qtd, pr.nome, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${pr.nome}.`); tudoDela = false; }
-              escolha.set(pr.id, q); partes.push(`${q} ${pr.nome}`); soma += q * (numero(pr.preco) || 0);
+              escolha.set(pr.id, q); partes.push(`${q} ${q > 1 ? plural(pr.nome) : pr.nome}`); soma += q * (numero(pr.preco) || 0);
             }
             soma = centavos(soma);
             linha = `${partes.join(", ")} · ${reais(soma)} · fica devendo mais ${reais(centavos(soma * (1 - v.comissao / 100)))}`;
@@ -5529,7 +5554,7 @@
               let q = (escolha.get(x.chave) || 0) + i.qtd;
               if (q > x.qtd) { alertas.push(`⚠️ Com ela só tem ${x.qtd} de ${x.produto}.`); q = x.qtd; tudoDela = false; }
               if (!produtoDela(x.produto, textoDela) && !produtoDela(i.nome, textoDela) || !qtdDoTexto(i.qtd, x.produto, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${x.produto}.`); tudoDela = false; }
-              escolha.set(x.chave, q); partes.push(`${q} ${x.produto}`); soma += q * x.bruto / x.qtd;
+              escolha.set(x.chave, q); partes.push(`${q} ${q > 1 ? plural(x.produto) : x.produto}`); soma += q * x.bruto / x.qtd;
             }
             soma = centavos(soma);
             linha = `${partes.join(", ")} · ${reais(soma)}` + (acao === "devolveu" ? " · volta para o estoque" : " · conta como venda");
@@ -5550,7 +5575,7 @@
         const r = plano.valorMerc ? colabMandarValor(v.id, plano.valorMerc, plano.quando) : acao === "pagou" ? colabReceber(v.id, plano.val, plano.quando) : acao === "mandou" ? await colabMandar(v.id, plano.escolha, plano.quando) : await colabTirar(v.id, acao === "devolveu" ? "devolucao" : "saida", plano.escolha, plano.quando);
         if (!r) throw new Error("nada");
         const movId = r.movs[r.movs.length - 1].id, c = contaVendedora(r);
-        decisaoEstq.set(chave, "sim"); limpar(); card.classList.remove("problema"); card.classList.add("feito");
+        decisaoEstq.set(chave, "sim"); decisaoEstq.set(chave + "|v", r.id); limpar(); card.classList.remove("problema"); card.classList.add("feito");
         escrever("✅ " + titulos[acao].replace(/^\S+\s/, ""), r.nome, `${linhaFeita} · ${c.falta < -0.009 ? "crédito de " + reais(-c.falta) : "falta pagar " + reais(Math.max(0, c.falta))}`);
         if (acao === "devolveu" && c.falta < -0.009) avisar(card, `⚠️ Ela já tinha pago mais do que fica devendo: ficou com crédito de ${reais(-c.falta)}. Confira se a devolução está certa.`);
         const acoes = document.createElement("div"); acoes.className = "acoes-e";
@@ -5559,7 +5584,10 @@
           const atual = colab.todos().find(x => x.id === r.id), ult = atual && atual.movs[atual.movs.length - 1];
           if (!ult || ult.id !== movId) { toast("Já tem outro movimento depois: desfaça em Vendedoras."); return; }
           d.disabled = true;
-          try { await colabDesfazer(r.id); } catch { d.disabled = false; toast("Não consegui desfazer."); return; }
+          let rd;
+          try { rd = await colabDesfazer(r.id, movId); } catch { d.disabled = false; toast("Não consegui desfazer."); return; }
+          if (rd && rd.outro) { d.disabled = false; toast("Já tem outro movimento depois: desfaça em Vendedoras."); return; }
+          if (rd && rd.semEstoque) { d.disabled = false; toast(`Não dá para desfazer: as peças de ${rd.semEstoque} já saíram do estoque.`); return; }
           decisaoEstq.set(chave, "nao"); limpar(); card.classList.remove("feito"); escrever("↩️ Desfeito: não foi anotado", r.nome);
         };
         acoes.append(d); card.append(acoes);
@@ -5602,7 +5630,7 @@
     try { copia = await abrirCopia(JSON.parse(await arq.text())); } catch { copia = null; }
     if (copia === undefined) return; // cancelou ou errou a chave
     if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) { toast("Esse arquivo não é uma cópia do app."); return; }
-    pedirRestaurar(copia, () => { if (guardar.ler("nuvemPendente")) { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); } });
+    pedirRestaurar(copia, () => { if (guardar.ler("nuvemPendente")) { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("nuvemBase", ""); } });
   });
   function pedirRestaurar(copia, depois) {
     const conf = $("pfConfirma");
@@ -5647,14 +5675,14 @@
   let nuvemOcupada = false, versaoMudanca = 0, ultimaMudanca = 0;
   // identifica este celular na nuvem: uma cópia que ele mesmo mandou (e cuja resposta se perdeu) não o bloqueia
   const meuAparelho = () => { let a = guardar.ler("aparelho"); if (!a) { a = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join(""); guardar.salvar("aparelho", a); } return a; };
-  async function salvarNaNuvem(manual, saindo) {
-    if (nuvemOcupada) { if (!manual) agendarNuvem(); return false; }
+  async function salvarNaNuvem(manual, saindo, agora) {
+    if (nuvemOcupada) { if (!manual) agendarNuvem(); else toast("Já estou mandando a cópia. Espere um pouco."); return false; }
     // restauração que não terminou: o app está pela metade e não pode trocar a cópia boa da nuvem
     if (guardar.ler("nuvemTravada")) { if (manual) toast("A restauração não terminou. Restaure de novo no Perfil antes de mandar a cópia."); return false; }
     const pin = guardar.ler("pin");
     if (!pin) { if (manual) toast("Converse uma vez em Conversar (para digitar o PIN) e tente de novo."); return false; }
     const ult = Number(guardar.ler("ultimaNuvem") || 0), mudou = guardar.ler("nuvemMudou") === "1";
-    if (!manual) {
+    if (!manual && !agora) {
       if (!navigator.onLine) return false;
       const desde = Date.now() - ult;
       if (!mudou) return false;
@@ -5667,14 +5695,15 @@
     try {
       while (Date.now() - ultimaMudanca < 1500) await new Promise(r => setTimeout(r, 500));
       versao = versaoMudanca;
-      const copia = await montarCopia();
-      if (!temDados(copia)) { if (manual) toast("Ainda não tem nada para guardar."); return false; }
+      // celular que nunca mandou: pergunta antes de montar a cópia (montar converte todas as fotos)
       if (!manual && !ult) {
         const r = await pedirNuvem({ acao: "info" });
         if (!r.ok) return false;
         const { copias } = await r.json();
         if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.atualizarAvisos?.(); return false; }
       }
+      const copia = await montarCopia();
+      if (!temDados(copia)) { if (manual) toast("Ainda não tem nada para guardar."); return false; }
       // automática: manda a base; se outro celular mandou cópia depois, o Worker recusa (409) e o app avisa
       const base = !manual && guardar.ler("nuvemBase");
       const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)), aparelho: meuAparelho(), ...(base ? { base } : {}), ...(guardar.ler("nuvemRestaurada") ? { restaurada: true } : {}) });
@@ -5788,7 +5817,7 @@
       if (copia === undefined) return;
       if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) throw new Error("cópia estranha");
       if (!guardado) { guardar.salvar("pin", pin); window.mostrarPerfil(); }
-      pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("nuvemBase", lista[0].criado); });
+      pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("nuvemBase", lista[0].criado); setTimeout(() => salvarNaNuvem(false, false, true), 3000); });
     } catch (e) { console.error(e); toast("Não consegui buscar a cópia. Confira a internet e tente de novo."); }
     finally { b.disabled = false; b.textContent = "☁️ Restaurar da nuvem"; }
   };
@@ -5859,7 +5888,7 @@
     });
     addEventListener("popstate", mostrar);
     addEventListener("hashchange", mostrar);
-    if (["popup", "popup2", "ver", "camera"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
+    if (["popup", "popup2", "ver", "camera", "dica"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
     if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque", "#caixa", "#perfil", "#colaboradores"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     mostrar();
   })();

@@ -44,6 +44,8 @@ self.addEventListener("fetch", e => {
     // (a versão nova continua baixando e fica para a próxima abertura)
     // o prazo conta até a página chegar inteira, não só o começo da resposta
     const daRede = fetch(req).then(async r => {
+      // servidor com erro (404/503): se tem a cópia guardada, abre ela no lugar da página de erro
+      if (!r.ok) { const guardada = await caches.match("index.html"); if (guardada) return guardada; }
       const corpo = await r.arrayBuffer();
       const pronta = new Response(corpo, { status: r.status, statusText: r.statusText, headers: r.headers });
       if (r.ok) { const copia = pronta.clone(); caches.open(CACHE).then(c => c.put("index.html", copia)); }
