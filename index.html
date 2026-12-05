@@ -4703,7 +4703,7 @@
       .sort((a, b) => a.produto.localeCompare(b.produto, "pt-BR"));
     const pagamentos = (v.movs || []).filter(m => m.tipo === "pagamento").sort((a, b) => a.data - b.data);
     const taxas = [...new Set((v.movs || []).filter(m => m.tipo === "envio").map(m => m.comissao))];
-    const nomeComissao = taxas.length === 1 ? `Comissão da loja (${pct(taxas[0])})` : "Comissão da loja";
+    const nomeComissao = taxas.length === 1 ? `Sua comissão (${pct(taxas[0])})` : "Sua comissão";
     const W = 1080, M = 60, LH = 40, ALT = 84, LARG = 470, C_QTD = 640, C_PRECO = 830;
     const cv = document.createElement("canvas"); cv.width = W;
     let g = cv.getContext("2d");
