@@ -2670,13 +2670,7 @@
     const acharEste = async () => {
       if (!entrada) return produtoComNome(nome);
       const lista = await estoque.todos();
-      const p = (await produtoComNome(nome)) || acharProduto(lista, nome);
-      if (p) return p;
-      // "jogo de copos" acha "Jogo de 6 copos de vidro 250 ml" se for o único com todas as palavras
-      const sing = w => w.replace(/s$/, "");
-      const pal = nomeComparavel(nome).split(" ").filter(Boolean).map(sing);
-      const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").map(sing); return pal.every(w => px.includes(w)); });
-      return cands.length === 1 ? cands[0] : null;
+      return (await produtoComNome(nome)) || acharProduto(lista, nome);
     };
     const chave = "estq|" + (idMsg || nomeComparavel(nome) + "|" + preco + "|" + (entrada ? "+" : "") + qtd + "|" + (foto && foto.id || ""));
     const estado = decisaoEstq.get(chave);
@@ -2783,7 +2777,13 @@
     const p = lista.find(x => nomeComparavel(x.nome) === alvo);
     if (p) return p;
     const parecidos = lista.filter(x => { const n = nomeComparavel(x.nome); return n.includes(alvo) || alvo.includes(n); });
-    return parecidos.length === 1 ? parecidos[0] : null;
+    if (parecidos.length === 1) return parecidos[0];
+    if (parecidos.length > 1) return null;
+    // "jogos de copos" acha "Jogo de 6 copos de vidro 250 ml" se for o único com todas as palavras (sem ligar para plural)
+    const sing = w => w.replace(/s$/, "");
+    const pal = alvo.split(" ").filter(Boolean).map(sing);
+    const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").map(sing); return pal.every(w => px.includes(w)); });
+    return cands.length === 1 ? cands[0] : null;
   }
   // Foto do estoque no formato das fotos do chat (guardada para não refazer a cada desenho)
   const fotosDoEstoque = new Map();
