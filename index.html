@@ -95,6 +95,11 @@
   #enviar { flex: none; height: 48px; padding: 0 16px; font: inherit; font-weight: 700; border: 0; border-radius: 12px;
     background: var(--accent); color: #fff; cursor: pointer; }
   #enviar:disabled { opacity: .5; }
+  #enviar .env-ic { display: none; font-size: 22px; }
+  html.letra-grande #enviar { padding: 0; width: 48px; }
+  html.letra-grande #enviar .env-txt { display: none; }
+  html.letra-grande #enviar .env-ic { display: inline; }
+  html.letra-grande #texto { padding: 11px 8px; }
 
   #pinBox { max-width: 560px; margin: 0 auto 8px; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; background: #fff; }
   #pinBox p { margin: 0 0 8px; font-weight: 700; }
@@ -132,8 +137,11 @@
   #inicio .tela-topo { margin-bottom: 8px; }
   #inicio h2 { margin-bottom: 12px; font-size: clamp(26px, 4.2vh, 34px); }
   #inicio .grade { flex: 1 1 auto; min-height: 0; max-height: 640px; grid-template-rows: .7fr 1fr 1fr; gap: 12px; }
-  #inicio .bloco { aspect-ratio: auto; min-height: 0; gap: 8px; padding: 8px 6px; }
+  #inicio .bloco { aspect-ratio: auto; min-height: 56px; gap: 8px; padding: 8px 6px; }
   #inicio .bloco svg { width: auto; height: clamp(28px, 7vh, 64px); max-width: 64px; }
+  /* tela baixa: os ícones dos botões menores somem (senão viram um pontinho) e fica só o nome */
+  @media (max-height: 600px) { #inicio .grade .bloco svg { display: none; } }
+  @media (max-height: 700px) { html.letra-grande #inicio .grade .bloco svg { display: none; } }
   #inicio #avisosInicio { flex: none; margin-top: 12px; gap: 8px; }
   #inicio .aviso-i { padding: 9px 12px; }
   #inicio .dica-card { flex: none; margin-top: 12px; padding-top: 10px; padding-bottom: 10px; }
@@ -150,9 +158,9 @@
   .nota-linha .nome { flex: 1; min-width: 0; font-weight: 700; } .nota-linha .desf { flex: none; } .nota-linha small { display: block; font-weight: 400; color: #7a6a5c; }
   .bloco.largo { grid-column: span 2; aspect-ratio: auto; flex-direction: row; gap: 18px; padding: 22px 12px; font-size: 22px; }
   .bloco svg { width: 64px; height: 64px; }
-  .b-estoque { background: #3d7fcf; } .b-anuncio { background: #f0953f; }
-  .b-historico { background: #57ad78; } .b-duvidas { background: #7a5ab3; }
-  .b-caixa { background: #b8890f; } .b-colab { background: #1f5a8f; }
+  .b-estoque { background: #3070be; } .b-anuncio { background: #b8550c; }
+  .b-historico { background: #2e7d4f; } .b-duvidas { background: #7a5ab3; }
+  .b-caixa { background: #96700c; } .b-colab { background: #1f5a8f; }
   /* avisos da tela inicial (estoque acabando, fiado vencido, cópia, instalar) */
   #avisosInicio { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
   #avisosInicio:empty { display: none; }
@@ -160,7 +168,7 @@
     background: #fff; box-shadow: 0 2px 10px rgba(30, 40, 70, .10); cursor: pointer; color: #2b2f3a; -webkit-tap-highlight-color: transparent; }
   .aviso-i .ic { font-size: 26px; flex: none; }
   .aviso-i strong { display: block; color: #1e3a5f; font-size: 16px; }
-  .aviso-i span { font-size: 14px; }
+  .aviso-i span { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .aviso-i.alerta { background: #fff4e5; } .aviso-i.alerta strong { color: #9a4d00; }
   .aviso-i.perigo { background: #fdecec; } .aviso-i.perigo strong { color: #b4232a; }
   /* selo de quantidade no estoque */
@@ -177,7 +185,7 @@
   .cx-card > span { display: block; font-size: 14px; color: #5b6478; }
   .cx-card > strong { display: block; font-size: 26px; color: #1e3a5f; line-height: 1.2; }
   .cx-card > small { display: block; font-size: 13px; color: #6b7385; margin-top: 2px; }
-  .cx-destaque { background: linear-gradient(135deg, #b8890f, #d9a520); }
+  .cx-destaque { background: linear-gradient(135deg, #8a6508, #a87c0e); }
   .cx-destaque > span, .cx-destaque > small { color: #fff8e1; } .cx-destaque > strong { color: #fff; font-size: 34px; }
   .cx-sub { display: flex; align-items: center; justify-content: space-between; font-size: 18px; color: #1e3a5f; margin: 20px 2px 8px; }
   .cx-duas { display: flex; gap: 12px; } .cx-duas .cx-card { flex: 1; min-width: 0; }
@@ -188,7 +196,7 @@
   .cx-barra { height: 8px; border-radius: 4px; background: #eef0f5; margin-top: 5px; overflow: hidden; }
   .cx-barra i { display: block; height: 100%; background: #d9a520; border-radius: 4px; }
   .cx-vazio { color: #6b7385; font-size: 15px; }
-  .cx-mais { font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: #b8890f; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .cx-mais { font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: #96700c; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
   .fiado-i { background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(30, 40, 70, .08); margin-bottom: 10px; }
   .fiado-i.vencido { border-left: 5px solid #d23b3b; }
   .fiado-i .topo-f { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
@@ -196,7 +204,7 @@
   .fiado-i .info-f { font-size: 14px; color: #5b6478; margin-top: 2px; } .fiado-i .info-f .venc { color: #b4232a; font-weight: 700; }
   .fiado-i .acoes-f { display: flex; gap: 8px; margin-top: 10px; }
   .fiado-i .acoes-f button { flex: 1; font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 10px 6px; cursor: pointer; }
-  .fiado-i .f-sim { background: #57ad78; color: #fff; } .fiado-i .f-nao { background: #f2f4f8; color: #4a5468; }
+  .fiado-i .f-sim { background: #2e7d4f; color: #fff; } .fiado-i .f-nao { background: #f2f4f8; color: #4a5468; }
   .fiado-i .parte { display: flex; gap: 8px; margin-top: 8px; }
   .fiado-i .parte input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 9px 10px; border: 1px solid #cfd6e4; border-radius: 10px; }
   .venda-i .desf { font: inherit; font-size: 13px; color: #6b7385; background: none; border: 0; text-decoration: underline; cursor: pointer; padding: 2px 0 0; }
@@ -224,7 +232,7 @@
   .dica-card span { font-size: 14px; color: #2b2f3a; }
   .barra-baixo { display: flex; justify-content: space-around; background: #fff; border-top: 1px solid #e6e8ef;
     padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
-  .barra-baixo button { background: none; border: 0; padding: 6px 22px; cursor: pointer; color: #9aa3b5; }
+  .barra-baixo button { background: none; border: 0; padding: 6px 22px; cursor: pointer; color: #6b7385; }
   .barra-baixo button.ativo { color: #1e3a5f; }
   .barra-baixo svg { width: 26px; height: 26px; display: block; }
   .em-breve { text-align: center; color: #4a5468; padding: 40px 10px; font-size: 18px; }
@@ -262,7 +270,7 @@
   .estq-nome-inp { display: block; width: 100%; margin: 14px 0 2px; font: inherit; font-size: 18px; font-weight: 700; color: #1e3a5f; padding: 8px 10px; border: 2px solid #3d7fcf; border-radius: 10px; box-sizing: border-box; }
   .aviso-i .x { flex: none; margin-left: auto; align-self: flex-start; font-style: normal; font-size: 13px; font-weight: 700; color: #6b7385; padding: 4px 8px; border-radius: 999px; background: rgba(0,0,0,.06); }
   .aviso-i.repostar { background: #f3ecfa; } .aviso-i.repostar strong { color: #6a2f91; }
-  .estq-dica { text-align: center; font-size: 13px; color: #7a8295; margin: 6px 0 0; flex: none; }
+  .estq-dica { text-align: center; font-size: 13px; color: #5f6778; margin: 6px 0 0; flex: none; }
   .estq-remover { align-self: center; background: none; border: 0; color: #b4232a; font: inherit; font-size: 14px; text-decoration: underline; margin-top: 10px; cursor: pointer; flex: none; }
   .estq-form { overflow-y: auto; }
   .estq-form h3 { margin: 4px 50px 10px 4px !important; }
@@ -350,7 +358,7 @@
   .hist-botoes { display: flex; gap: 10px; flex: none; }
   .hist-botoes button { flex: 1; font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px 8px; cursor: pointer; }
   .hist-botoes .h-enviar { background: var(--wa); color: #fff; }
-  .hist-botoes .h-editar { background: #f0953f; color: #fff; }
+  .hist-botoes .h-editar { background: #b8550c; color: #fff; }
   .hist-botoes .h-stories { background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; }
   #histOnde { animation: surgir .2s ease-out; }
   @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
@@ -480,6 +488,7 @@
     <p class="aj-texto">A cópia na nuvem vai trancada com esta chave. Sem ela, a cópia não abre em outro celular. Mande para alguém de confiança.</p>
     <div class="aj-chave" id="ajChave"></div>
     <div class="pf-botoes"><button class="pf-salvar" id="ajChaveEnviar">📤 Enviar a chave</button><button class="pf-restaurar" id="ajChaveCopiar">Copiar</button></div>
+    <button class="pf-salvar" id="ajChaveFeito" hidden style="margin-top:8px;width:100%">✅ Já mandei para alguém</button>
   </div>
 </div>
 <div id="contaPopup" class="popup-centro">
@@ -715,7 +724,7 @@
       <input type="file" id="foto" accept="image/*" hidden>
       <textarea id="texto" rows="1" placeholder="Escreva aqui..."></textarea>
       <button class="b-falar" id="falar" type="button" title="Falar" aria-label="Falar" hidden>🎤</button>
-      <button id="enviar">Enviar</button>
+      <button id="enviar" aria-label="Enviar"><span class="env-txt">Enviar</span><span class="env-ic" aria-hidden="true">➤</span></button>
     </div>
   </div>
 </footer>
@@ -871,6 +880,7 @@
       } catch { galeria(); return; } // sem permissão: usa a câmera/galeria normal do celular
       video.srcObject = stream;
       caixa.classList.remove("hidden");
+      history.pushState("camera", "", location.hash); // o "voltar" do celular fecha a câmera
       await video.play().catch(() => {});
       ultimoCinza = null; picoNitidez = 0; rodando = true;
       mostrarDica("Preparando a câmera…");
@@ -880,7 +890,9 @@
       }, 5000);
       laco(++geracao);
     }
-    function fechar() {
+    addEventListener("popstate", () => { if (stream && history.state !== "camera") fechar(true); });
+    function fechar(semVoltar) {
+      if (!semVoltar && history.state === "camera") history.back();
       rodando = false;
       window.removeEventListener("devicemotion", sentirGiro);
       if (stream) stream.getTracks().forEach(t => t.stop());
@@ -1049,7 +1061,7 @@
     }
 
     $("abrirCamera").addEventListener("click", () => abrir());
-    $("camFechar").addEventListener("click", fechar);
+    $("camFechar").addEventListener("click", () => fechar());
     $("camTirar").addEventListener("click", tirar);
     $("camGaleria").addEventListener("click", () => { fechar(); galeria(); });
     return { abrir, fechar };
@@ -1068,6 +1080,9 @@
   const cacheCartao = new Map(); // chave -> Promise<{url, arquivo}>
 
   function lerCartao(texto) {
+    // o texto pronto do anúncio fica de fora da leitura dos comandos ("Kit: ...", "Opções: ..." no anúncio não são comandos)
+    let bloco = null;
+    texto = String(texto || "").replace(/(-{2,}\s*TEXTO PRONTO\s*-{2,})([\s\S]*?)(-{2,}\s*FIM\s*-{2,})/i, (_, a, meio, b) => { bloco = meio; return a + "\u0001" + b; });
     const est = texto.match(/^\s*ESTOQUE:\s*(.+)$/im);
     if (est) texto = texto.replace(est[0], "").trimEnd();
     const vends = [...texto.matchAll(/^\s*VENDEDORA:\s*(.+)$/gim)];
@@ -1089,6 +1104,7 @@
       return d;
     };
     const fiado = linhaCampos("FIADO"), pago = linhaCampos("PAGO"), extrato = linhaCampos("EXTRATO"), kit = linhaCampos("KIT"), cobrar = linhaCampos("COBRAR");
+    if (bloco != null) texto = texto.replace("\u0001", () => bloco);
     const r = lerCartao1(texto);
     if (cat) r.catalogo = { tipos: tiposDoTexto(cat[1]) };
     if (nov) { const d = parseInt((nov[1].match(/dias\s*=\s*(\d+)/i) || [])[1], 10); r.novidades = { dias: d > 0 && d <= 365 ? d : 7 }; }
@@ -1160,7 +1176,21 @@
     if (/^\d+$/.test(t)) return ["por", "r", "rs"].includes(toks[j - 1]) || /^rea/.test(toks[j + 1] || "") ? null : Number(t);
     return NUMERO_PALAVRA[t] || null;
   }
-  function produtoDela(nome, texto) { return mencoes(nome, pedacos(texto)).length > 0; }
+  function produtoDela(nome, texto, outros) {
+    const toks = pedacos(texto);
+    if (!mencoes(nome, toks).length) return false;
+    if (!outros || !outros.length) return true;
+    // "Toalha de rosto" com "Toalha de banho" no estoque: "rosto" tem que estar no que ela escreveu
+    const sig = n => new Set(pedacos(n).filter(w => /^[a-z]{3,}$/.test(w) && !PALAVRAS_VAZIAS.has(w)).map(raiz));
+    const meu = sig(nome), dela = new Set(toks.map(raiz));
+    for (const o of outros) {
+      const dele = sig(o);
+      if (![...meu].some(w => dele.has(w))) continue; // não é da mesma família
+      const difer = [...meu].filter(w => !dele.has(w));
+      if (difer.length && !difer.some(w => dela.has(w))) return false;
+    }
+    return true;
+  }
   function qtdDoTexto(qtd, nome, texto) {
     const toks = pedacos(texto), m = mencoes(nome, toks);
     if (!m.length) return false;
@@ -2754,7 +2784,16 @@
       desf.onclick = async () => {
         desf.disabled = true;
         try {
-          if (res.antes) { Object.assign(res.item, res.antes); if (!res.antes.foto) delete res.item.foto; await estoque.salvar(res.item); }
+          const agora = (await produtoAtual(res.item.id)) || res.item;
+          if (res.antes) {
+            // entrada: tira só o que entrou; quantidade nova: volta à antiga só se ninguém mexeu depois
+            if (entrada) agora.qtd = Math.max(0, (agora.qtd || 0) - mais);
+            else if ((agora.qtd || 0) === res.item.qtd) agora.qtd = res.antes.qtd;
+            else toast("O estoque mudou depois: a quantidade ficou como está. Confira na tela do Estoque.");
+            agora.preco = res.antes.preco;
+            if (res.antes.foto) agora.foto = res.antes.foto; else delete agora.foto;
+            await estoque.salvar(agora); Object.assign(res.item, agora);
+          }
           else await estoque.apagar(res.item.id);
         } catch { desf.disabled = false; toast("Não consegui desfazer. Tenta de novo."); return; }
         decisaoEstq.set(chave, "nao");
@@ -2819,7 +2858,10 @@
     if (!alvo) return null;
     const p = lista.find(x => nomeComparavel(x.nome) === alvo);
     if (p) return p;
-    const parecidos = lista.filter(x => { const n = nomeComparavel(x.nome); return n.includes(alvo) || alvo.includes(n); });
+    // por palavras e só numa direção: "toalha de banho" acha "Toalha de banho azul", mas
+    // "jogo de cama infantil" não cai no "Jogo de cama" (seria outro produto)
+    const palAlvo = alvo.split(" ").filter(Boolean);
+    const parecidos = lista.filter(x => { const n = nomeComparavel(x.nome).split(" "); return palAlvo.every(w => n.includes(w)); });
     if (parecidos.length === 1) return parecidos[0];
     if (parecidos.length > 1) return null;
     // "jogos de copos" acha "Jogo de 6 copos de vidro 250 ml" se for o único com todas as palavras (sem ligar para plural)
@@ -3284,6 +3326,23 @@
     return parar;
   }
   const valorComAjuste = (t, cheio) => reais(t) + (t < cheio - 0.009 ? " com desconto" : t > cheio + 0.009 ? " com acréscimo" : "");
+  // Venda desfeita que estava num fiado (mesma mensagem): tira o valor dela da conta da cliente
+  async function tirarVendaDoFiado(venda) {
+    if (!venda || !venda.msg) return null;
+    const f = (await loja.fiado.todos()).find(x => x.msg === venda.msg && x.origem === "compra");
+    if (!f) return null;
+    const v = numero(venda.total) || 0;
+    f.valor = centavos(Math.max(0, (f.valor || 0) - v));
+    if (f.cheio) f.cheio = centavos(Math.max(0, f.cheio - (numero(venda.totalCheio) || v)));
+    const i = (f.itens || []).findIndex(x => x.produto === (venda.kit || venda.produto));
+    if (i >= 0 && venda.kit) f.itens.splice(i, 1);
+    else if (i >= 0) { const it = f.itens[i]; if ((it.qtd || 0) > venda.qtd) { it.qtd -= venda.qtd; it.total = centavos((it.total || 0) - v); } else f.itens.splice(i, 1); }
+    if (f.valor < 0.009 && !(f.pago > 0)) { await loja.fiado.apagar(f.id); return { cliente: f.cliente, v, apagou: true }; }
+    if (faltaDo(f) < 0.009 && !f.quitado) { f.quitado = true; f.quitadoEm = Date.now(); }
+    await loja.fiado.salvar(f);
+    return { cliente: f.cliente, v };
+  }
+  function avisarFiadoTirado(r) { if (r) toast(`Tirei ${reais(r.v)} do fiado de ${r.cliente}`); }
   function registrarVenda(p, qtd, dados) {
     return emFila(async () => {
       const atual = (await produtoAtual(p.id)) || p, antes = atual.qtd || 0;
@@ -3296,8 +3355,10 @@
       if (dados.msg) await ajustarVendasDoFiado(dados.msg).catch(() => {});
       const desfazer = () => emFila(async () => {
         // se a venda já foi desfeita (pelo Caixa, por exemplo), não devolve o estoque de novo
-        if (!(await loja.vendas.todos()).some(x => x.id === reg.id)) { Object.assign(p, (await produtoAtual(p.id)) || {}); return; }
+        const gravada = (await loja.vendas.todos()).find(x => x.id === reg.id);
+        if (!gravada) { Object.assign(p, (await produtoAtual(p.id)) || {}); return; }
         await loja.vendas.apagar(reg.id);
+        avisarFiadoTirado(await tirarVendaDoFiado(gravada).catch(() => null));
         const agora = (await produtoAtual(p.id)) || p;
         agora.qtd = (agora.qtd || 0) + (antes - atual.qtd); await estoque.salvar(agora); Object.assign(p, agora);
       });
@@ -3344,7 +3405,7 @@
         return;
       }
 
-      const unit = precoDaVenda(v, p, qtd), totalVenda = Math.round(unit * qtd * 100) / 100;
+      const unit = precoDaVenda(v, p, qtd), totalVenda = !numero(v.preco) && numero(v.total) ? centavos(numero(v.total)) : Math.round(unit * qtd * 100) / 100;
       const baixar = async () => {
         const r = await registrarVenda(p, qtd, { preco: unit, total: totalVenda, msg: idMsg || null, linha: idx || 0 }), antes = r.antes;
         decisaoEstq.set(chave, "sim");
@@ -3362,7 +3423,8 @@
         };
         acoes.append(desf); card.append(acoes);
       };
-      const prodDela = produtoDela(p.nome, textoDela) || produtoDela(nome, textoDela);
+      const outrosNomes = (await estoque.todos()).filter(x => x.id !== p.id).map(x => x.nome);
+      const prodDela = produtoDela(p.nome, textoDela, outrosNomes) || produtoDela(nome, textoDela, outrosNomes);
       const qtdDela = qtdDoTexto(qtd, p.nome, textoDela) || qtdDoTexto(qtd, nome, textoDela);
       // valor que ela disse (cada um ou total) tem que estar no texto dela
       const valorDito = numero(v.preco) || numero(v.total);
@@ -3526,8 +3588,8 @@
           }
           const p = acharProduto(lista, v.produto), q = lerQtd(v.quantidade);
           if (!p || !q) { achouTodos = false; continue; }
-          const preco = precoDaVenda(v, p, q);
-          itens.push({ produto: p.nome, qtd: q, preco, total: centavos(preco * q) }); soma += preco * q;
+          const preco = precoDaVenda(v, p, q), tot = !numero(v.preco) && numero(v.total) ? centavos(numero(v.total)) : centavos(preco * q);
+          itens.push({ produto: p.nome, qtd: q, preco, total: tot }); soma += tot;
         }
       }
       let valor = numero(f.valor), daVenda = false;
@@ -4101,13 +4163,19 @@
     const tirado = [], regs = []; // o que já foi feito, para desfazer
     const voltar = () => emFila(async () => {
       // só devolve ao estoque o que ainda não foi desfeito (pelo Caixa, por exemplo)
-      const ids = new Set((await loja.vendas.todos()).map(x => x.id));
+      const gravadas = new Map((await loja.vendas.todos()).map(x => [x.id, x]));
+      let fiadoTirado = null;
       for (let x = 0; x < tirado.length; x++) {
         const r = regs[x], t = tirado[x];
-        if (r && !ids.has(r.id)) continue;
-        if (r) await loja.vendas.apagar(r.id);
+        if (r && !gravadas.has(r.id)) continue;
+        if (r) {
+          await loja.vendas.apagar(r.id);
+          const f = await tirarVendaDoFiado(gravadas.get(r.id)).catch(() => null);
+          if (f) fiadoTirado = fiadoTirado ? { ...f, v: centavos(fiadoTirado.v + f.v) } : f;
+        }
         const a = (await produtoAtual(t.p.id)) || t.p; a.qtd = (a.qtd || 0) + t.q; await estoque.salvar(a); t.p.qtd = a.qtd;
       }
+      avisarFiadoTirado(fiadoTirado);
     });
     let usado = 0;
     try {
@@ -4410,7 +4478,7 @@
     if (!ult.length) { const v = document.createElement("div"); v.className = "cx-vazio"; v.textContent = "As vendas que você contar em Conversar aparecem aqui."; lv.append(v); }
     ult.forEach(v => {
       const d = new Date(v.data);
-      const l = linhaCx(v.produto, `${textoQtd(v.qtd)} · ${dataCurta(hojeISO(d))} ${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`, reais(v.total));
+      const l = linhaCx(v.produto + (v.kit ? ` (${v.kit})` : ""), `${textoQtd(v.qtd)} · ${dataCurta(hojeISO(d))} ${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`, reais(v.total));
       l.classList.add("venda-i");
       const b = document.createElement("button"); b.className = "desf"; b.textContent = "Desfazer venda";
       let certeza = 0;
@@ -4422,11 +4490,20 @@
           const atual = (await loja.vendas.todos()).find(x => x.id === v.id);
           if (!atual) { toast("Essa venda já tinha sido desfeita"); window.mostrarCaixa(); return; }
           await emFila(async () => {
-            const p = (await estoque.todos()).find(x => x.id === atual.produtoId) || await produtoComNome(atual.produto);
-            // devolve só o que saiu de fato do estoque (vendas antigas não guardavam isso)
-            if (p) { p.qtd = (p.qtd || 0) + (Number.isFinite(atual.saiu) ? atual.saiu : atual.qtd); await estoque.salvar(p); }
-            await loja.vendas.apagar(atual.id);
-            toast(p ? "Venda desfeita: voltou para o estoque" : "Venda desfeita");
+            // venda de kit: desfaz o kit inteiro (todas as peças da mesma venda)
+            const todas = await loja.vendas.todos();
+            const grupo = atual.kit ? todas.filter(x => x.kit === atual.kit && (atual.msg ? x.msg === atual.msg && (x.linha || 0) === (atual.linha || 0) : Math.abs(x.data - atual.data) < 5000)) : [atual];
+            let voltou = false, fiadoTirado = null;
+            for (const x of grupo) {
+              const p = (await estoque.todos()).find(y => y.id === x.produtoId) || await produtoComNome(x.produto);
+              // devolve só o que saiu de fato do estoque (vendas antigas não guardavam isso)
+              if (p) { p.qtd = (p.qtd || 0) + (Number.isFinite(x.saiu) ? x.saiu : x.qtd); await estoque.salvar(p); voltou = true; }
+              await loja.vendas.apagar(x.id);
+              const r = await tirarVendaDoFiado(x).catch(() => null);
+              if (r) fiadoTirado = fiadoTirado ? { ...r, v: centavos(fiadoTirado.v + r.v) } : r;
+            }
+            toast((atual.kit ? "Kit desfeito" : "Venda desfeita") + (voltou ? ": voltou para o estoque" : ""));
+            if (fiadoTirado) setTimeout(() => avisarFiadoTirado(fiadoTirado), 2500);
           });
         } catch { toast("Não consegui desfazer. Tenta de novo."); }
         window.mostrarCaixa();
@@ -4681,18 +4758,21 @@
   // ⚙️ Ajustes (tela inicial): número para o link dos Stories (só neste celular) e a chave da cópia
   const mostrarZap = () => { const n = meuZap(); $("ajZapInfo").textContent = n ? "✅ Link pronto: " + `wa.me/${n}` : guardar.ler("meuZap") ? "Confira o número: com DDD, ex.: (11) 91234-5678" : ""; };
   $("ajZap").addEventListener("input", () => { guardar.salvar("meuZap", $("ajZap").value.trim()); mostrarZap(); });
-  $("abrirAjustes").onclick = e => { $("ajZap").value = guardar.ler("meuZap") || ""; mostrarZap(); $("ajChave").textContent = chaveCopia(); abrirPop($("ajustesPopup"), e.currentTarget); };
+  $("abrirAjustes").onclick = e => { $("ajZap").value = guardar.ler("meuZap") || ""; mostrarZap(); $("ajChave").textContent = chaveCopia(); $("ajChaveFeito").hidden = guardar.ler("chaveEnviada") === "1" || $("ajChaveFeito").hidden; abrirPop($("ajustesPopup"), e.currentTarget); };
   const textoChave = () => `Chave da cópia de segurança do app Claudia Enxovais: ${chaveCopia()}\nGuarde. Ela serve para abrir a cópia num celular novo.`;
   const chaveGuardada = () => { guardar.salvar("chaveEnviada", "1"); window.atualizarAvisos?.(); };
   $("ajChaveEnviar").onclick = async () => {
     if (navigator.share) { try { await navigator.share({ text: textoChave() }); chaveGuardada(); return; } catch (e) { if (e.name === "AbortError") return; } }
-    location.href = "https://wa.me/?text=" + encodeURIComponent(textoChave()); chaveGuardada();
+    // pelo WhatsApp ou copiando não dá para saber se ela mandou mesmo: ela confirma no botão
+    $("ajChaveFeito").hidden = false;
+    location.href = "https://wa.me/?text=" + encodeURIComponent(textoChave());
   };
-  $("ajChaveCopiar").onclick = async () => { await copiar(chaveCopia()); chaveGuardada(); toast("Chave copiada ✅"); };
+  $("ajChaveCopiar").onclick = async () => { await copiar(chaveCopia()); $("ajChaveFeito").hidden = false; toast("Chave copiada ✅ Cole para alguém de confiança"); };
+  $("ajChaveFeito").onclick = () => { chaveGuardada(); $("ajChaveFeito").hidden = true; toast("Pronto ✅"); };
   window.abrirAjustes = () => $("abrirAjustes").click();
   // letra grande: aumenta o app todo (fica guardado neste celular)
   const letraGrande = () => guardar.ler("letraGrande") === "1";
-  const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
+  const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("texto").placeholder = letraGrande() ? "Escreva..." : "Escreva aqui..."; $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
   $("pfLetra").onclick = () => { guardar.salvar("letraGrande", letraGrande() ? "0" : "1"); aplicarLetra(); window.atualizarAvisos?.(); };
   aplicarLetra();
   // Caixa: o resto fica em "Ver mais"
@@ -4736,7 +4816,7 @@
     for (let tent = 0; tent < 3; tent++) {
       const c = await perguntar(tent ? "Essa chave não abriu a cópia. Confira e digite de novo:" : "Digite a chave da cópia (ex.: ABCD-EFGH-…):", { senha: false, botao: "Abrir" });
       if (!c) return undefined;
-      try { const r = await destrancar(obj, c); guardar.salvar("chaveCopia", c.toUpperCase().trim()); guardar.salvar("chaveEnviada", "1"); return r; } catch {}
+      try { const r = await destrancar(obj, c); guardar.salvar("chaveCopia", (normChave(c).match(/.{1,4}/g) || []).join("-")); guardar.salvar("chaveEnviada", "1"); return r; } catch {}
     }
     toast("Chave errada. Peça a chave para quem você mandou."); return undefined;
   }
@@ -5354,7 +5434,7 @@
               let q = (escolha.get(pr.id) || 0) + i.qtd;
               if (q > (pr.qtd || 0)) { alertas.push(`⚠️ No estoque só tem ${pr.qtd || 0} de ${pr.nome}.`); q = pr.qtd || 0; tudoDela = false; }
               if (!q) continue;
-              if (!produtoDela(pr.nome, textoDela) && !produtoDela(i.nome, textoDela) || !qtdDoTexto(i.qtd, pr.nome, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${pr.nome}.`); tudoDela = false; }
+              if (!produtoDela(pr.nome, textoDela, prods.filter(y => y.id !== pr.id).map(y => y.nome)) && !produtoDela(i.nome, textoDela, prods.filter(y => y.id !== pr.id).map(y => y.nome)) || !qtdDoTexto(i.qtd, pr.nome, textoDela) && !qtdDoTexto(i.qtd, i.nome, textoDela)) { alertas.push(`⚠️ Confira: ${i.qtd} ${pr.nome}.`); tudoDela = false; }
               escolha.set(pr.id, q); partes.push(`${q} ${pr.nome}`); soma += q * (numero(pr.preco) || 0);
             }
             soma = centavos(soma);
@@ -5423,7 +5503,7 @@
       const acoes = document.createElement("div"); acoes.className = "acoes-e";
       const sim = document.createElement("button"); sim.className = "e-sim"; sim.textContent = "Cadastrar";
       const nao = document.createElement("button"); nao.className = "e-nao"; nao.textContent = "Agora não";
-      sim.onclick = async () => { v = colab.salvar({ id: novoIdColab(), nome: dito, telefone: "", comissao: 20, movs: [], criado: Date.now() }); limpar(); card.classList.remove("problema"); toast("Vendedora cadastrada ✅"); nova = false; await mostrarConfirmar(); };
+      sim.onclick = async () => { v = acharVendedora(dito) || colab.salvar({ id: novoIdColab(), nome: dito, telefone: "", comissao: 20, movs: [], criado: Date.now() }); limpar(); /* já cadastrada por outro cartão da mesma resposta: usa a mesma */ card.classList.remove("problema"); toast("Vendedora cadastrada ✅"); nova = false; await mostrarConfirmar(); };
       nao.onclick = () => { decisaoEstq.set(chave, "nao"); card.remove(); };
       acoes.append(sim, nao); card.append(acoes);
     })()).catch(() => {});
@@ -5451,6 +5531,7 @@
     nao.onclick = () => { conf.hidden = true; };
     sim.onclick = async () => {
       sim.disabled = nao.disabled = true; sim.textContent = "Restaurando…";
+      guardar.salvar("nuvemTravada", "1"); // até terminar, nada vai para a nuvem
       try {
         // primeiro converte tudo; só depois apaga o que está no app
         const prods = await Promise.all(copia.estoque.map(async p => { const x = { ...p }; const f = await deTexto(p.foto); if (f) x.foto = f; else delete x.foto; return x; }));
@@ -5465,9 +5546,10 @@
         if (copia.clientes && typeof copia.clientes === "object") fichas.gravar(copia.clientes);
         if (Array.isArray(copia.notinhas)) { await notinhas.limpar(); for (const n of notas) await notinhas.salvar(n); }
         conf.hidden = true; toast("Cópia restaurada ✅");
+        guardar.salvar("nuvemTravada", "");
         if (depois) depois();
         window.mostrarPerfil(); window.atualizarAvisos?.();
-      } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo."); }
+      } catch (err) { console.error(err); sim.disabled = nao.disabled = false; sim.textContent = "Restaurar"; toast("Não consegui restaurar. Tenta de novo. (A cópia na nuvem não foi trocada.)"); }
     };
     conf.scrollIntoView({ block: "center", behavior: "smooth" });
   }
@@ -5476,24 +5558,25 @@
   // Automática uma vez por dia. Num celular que nunca mandou cópia, se já existe uma na nuvem
   // (de outro celular), não troca sozinho: avisa para ela restaurar ou tocar em "Salvar agora".
   const NUVEM_URL = IA_URL.replace(/\/chat$/, "/backup");
-  const pedirNuvem = (corpo, pin = guardar.ler("pin")) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }) });
+  const pedirNuvem = (corpo, pin = guardar.ler("pin")) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }), signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined });
   const temDados = c => c.estoque.length || c.vendas.length || c.fiado.length || c.colab.length || c.historico.length || c.notinhas.length || Object.keys(c.clientes || {}).length;
-  let nuvemOcupada = false;
+  let nuvemOcupada = false, versaoMudanca = 0;
   async function salvarNaNuvem(manual, saindo) {
-    if (nuvemOcupada) return false;
+    if (nuvemOcupada) { if (!manual) agendarNuvem(); return false; }
+    if (!manual && guardar.ler("nuvemTravada")) return false; // restauração que não terminou
     const pin = guardar.ler("pin");
     if (!pin) { if (manual) toast("Converse uma vez em Conversar (para digitar o PIN) e tente de novo."); return false; }
     const ult = Number(guardar.ler("ultimaNuvem") || 0), mudou = guardar.ler("nuvemMudou") === "1";
     if (!manual) {
       if (!navigator.onLine) return false;
       const desde = Date.now() - ult;
-      if (!(mudou || desde >= 20 * 3600e3)) return false;
+      if (!mudou) return false;
       // no máximo uma a cada 2 minutos: o resto entra na próxima
       const espera = saindo ? 2 * 60e3 : NUVEM_INTERVALO;
       if (desde < espera) { agendarNuvem(espera - desde + 1000); return false; }
     }
     nuvemOcupada = true;
-    guardar.salvar("nuvemMudou", "0");
+    const versao = versaoMudanca;
     let enviou = false;
     try {
       const copia = await montarCopia();
@@ -5504,18 +5587,29 @@
         const { copias } = await r.json();
         if (copias && copias.length) { guardar.salvar("nuvemPendente", copias[0].criado); window.atualizarAvisos?.(); return false; }
       }
-      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)) });
+      // automática: manda a base; se outro celular mandou cópia depois, o Worker recusa (409) e o app avisa
+      const base = !manual && guardar.ler("nuvemBase");
+      const r = await pedirNuvem({ acao: "salvar", dados: JSON.stringify(await trancar(copia)), ...(base ? { base } : {}) });
+      if (r.status === 409) {
+        const { copias } = await r.json().catch(() => ({}));
+        guardar.salvar("nuvemPendente", (copias && copias[0] && copias[0].criado) || new Date().toISOString()); guardar.salvar("ultimaNuvem", "");
+        return false;
+      }
       if (!r.ok) {
         if (manual) toast(r.status === 401 ? "🔒 PIN incorreto. Converse em Conversar para digitar de novo." : r.status === 429 ? "Muitas tentativas de PIN. Espere 15 minutos." : "Não consegui salvar na nuvem. Tenta de novo.");
         return false;
       }
-      guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", "");
+      const resp = await r.json().catch(() => ({}));
+      if (resp.criado) guardar.salvar("nuvemBase", resp.criado);
+      guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("nuvemTravada", "");
       if (manual) toast("Cópia salva na nuvem ✅");
       enviou = true;
       return true;
     } catch (e) { if (manual) toast("Sem internet? Não consegui salvar na nuvem."); return false; }
     finally {
-      if (!enviou && mudou) guardar.salvar("nuvemMudou", "1");
+      // só zera "mudou" se nada mudou durante o envio; se mudou, agenda outro
+      if (enviou && versaoMudanca === versao) guardar.salvar("nuvemMudou", "0");
+      else if (enviou) agendarNuvem();
       nuvemOcupada = false; window.mostrarPerfil?.(); window.atualizarAvisos?.();
     }
   }
@@ -5524,7 +5618,7 @@
   const NUVEM_INTERVALO = 15 * 60e3; // cada envio grava no KV, que tem limite diário de gravações
   let nuvemTimer = null;
   function agendarNuvem(ms = 30000) { clearTimeout(nuvemTimer); nuvemTimer = setTimeout(() => salvarNaNuvem(false), ms); }
-  function marcarMudanca() { guardar.salvar("nuvemMudou", "1"); agendarNuvem(); }
+  function marcarMudanca() { versaoMudanca++; guardar.salvar("nuvemMudou", "1"); agendarNuvem(); }
   window.marcarMudanca = marcarMudanca;
   const BANCOS_DA_LOJA = new Set(["estoque", "loja", "historico", "notinhas"]);
   for (const m of ["put", "add", "delete", "clear"]) {
@@ -5557,6 +5651,22 @@
     const b = $("pfNuvemSalvar"); b.disabled = true; b.textContent = "☁️ Salvando…";
     try { await salvarNaNuvem(true); } finally { b.disabled = false; b.textContent = "Não, manter este celular"; }
   };
+  // Mais de uma cópia na nuvem: ela escolhe o dia (a de cima é a mais recente)
+  function escolherCopia(lista) {
+    return new Promise(ok => {
+      const conf = $("pfConfirma");
+      conf.hidden = false; conf.textContent = "";
+      const t = document.createElement("div"); t.textContent = "Qual cópia você quer restaurar?"; conf.append(t);
+      const bs = document.createElement("div"); bs.className = "pf-botoes"; bs.style.flexDirection = "column";
+      lista.forEach((c, i) => {
+        const x = document.createElement("button"); x.className = i ? "pf-restaurar" : "pf-salvar";
+        x.textContent = new Date(c.criado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + (i ? "" : " (mais recente)");
+        x.onclick = () => { conf.hidden = true; ok(c); }; bs.append(x);
+      });
+      const n = document.createElement("button"); n.className = "pf-restaurar"; n.textContent = "Cancelar"; n.onclick = () => { conf.hidden = true; ok(null); }; bs.append(n);
+      conf.append(bs); conf.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
   $("pfNuvemRestaurar").onclick = async () => {
     const b = $("pfNuvemRestaurar");
     const guardado = guardar.ler("pin");
@@ -5564,16 +5674,28 @@
     if (!pin) return;
     b.disabled = true; b.textContent = "☁️ Buscando…";
     try {
-      const r = await pedirNuvem({ acao: "baixar" }, pin);
+      const ri = await pedirNuvem({ acao: "info" }, pin);
+      if (ri.status === 401) { if (guardado) guardar.salvar("pin", ""); toast("🔒 PIN incorreto. Tente de novo."); return; }
+      if (ri.status === 429) { toast("Muitas tentativas. Espere um pouco e tente de novo."); return; }
+      if (!ri.ok) throw new Error("falhou");
+      const lista = ((await ri.json()).copias) || [];
+      if (!lista.length) { toast("Ainda não tem cópia na nuvem."); return; }
+      b.disabled = false; b.textContent = "☁️ Restaurar da nuvem";
+      const escolhida = lista.length === 1 ? lista[0] : await escolherCopia(lista);
+      if (!escolhida) return;
+      b.disabled = true; b.textContent = "☁️ Buscando…";
+      const r = await pedirNuvem({ acao: "baixar", dia: escolhida.dia }, pin);
       if (r.status === 401) { if (guardado) guardar.salvar("pin", ""); toast("🔒 PIN incorreto. Tente de novo."); return; }
       if (r.status === 404) { toast("Ainda não tem cópia na nuvem."); return; }
       if (r.status === 429) { toast("Muitas tentativas de PIN. Espere 15 minutos."); return; }
       if (!r.ok) throw new Error("falhou");
-      const copia = await abrirCopia(await r.json());
+      const bruto = await r.json();
+      if (!bruto || !bruto.cripto) throw new Error("cópia sem tranca"); // na nuvem só vale cópia trancada
+      const copia = await abrirCopia(bruto);
       if (copia === undefined) return;
       if (!copia || copia.app !== "claudia-enxovais-vendas" || !Array.isArray(copia.estoque)) throw new Error("cópia estranha");
       if (!guardado) { guardar.salvar("pin", pin); window.mostrarPerfil(); }
-      pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); });
+      pedirRestaurar(copia, () => { guardar.salvar("ultimaNuvem", String(Date.now())); guardar.salvar("nuvemPendente", ""); guardar.salvar("nuvemBase", lista[0].criado); });
     } catch (e) { console.error(e); toast("Não consegui buscar a cópia. Confira a internet e tente de novo."); }
     finally { b.disabled = false; b.textContent = "☁️ Restaurar da nuvem"; }
   };
@@ -5642,7 +5764,7 @@
     });
     addEventListener("popstate", mostrar);
     addEventListener("hashchange", mostrar);
-    if (["popup", "popup2", "ver"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
+    if (["popup", "popup2", "ver", "camera"].includes(history.state)) history.replaceState("app", "", location.href); // recarregou com o popup aberto
     if (location.hash && !outras[location.hash.slice(1)] && !["#anuncio", "#duvidas", "#historico", "#estoque", "#caixa", "#perfil", "#colaboradores"].includes(location.hash)) history.replaceState(null, "", location.pathname + location.search);
     mostrar();
   })();

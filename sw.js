@@ -39,10 +39,15 @@ self.addEventListener("fetch", e => {
   if (url.origin !== location.origin) return; // a IA e outros sites passam direto
 
   if (req.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/")) {
-    e.respondWith(fetch(req).then(r => {
+    // rede primeiro, mas com prazo: com sinal fraco, depois de 4 s abre a cópia guardada
+    // (a versão nova continua baixando e fica para a próxima abertura)
+    const daRede = fetch(req).then(r => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then(c => c.put("index.html", copia)); }
       return r;
-    }).catch(() => caches.match("index.html")).then(isolar));
+    });
+    e.waitUntil(daRede.catch(() => {}));
+    const prazo = new Promise(ok => setTimeout(ok, 4000)).then(() => caches.match("index.html")).then(c => c || daRede);
+    e.respondWith(Promise.race([daRede, prazo]).catch(() => caches.match("index.html")).then(r => r || daRede).then(isolar));
     return;
   }
 
