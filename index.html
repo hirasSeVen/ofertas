@@ -2923,7 +2923,7 @@
     const velho = p.foto && p.arrumada && Math.abs((p.arrumada.preco || 0) - (p.preco || 0)) > 0.004;
     $("estqFotoPreco").hidden = !velho;
     $("estqVoltarFundo").hidden = !(p.foto && p.arrumada);
-    if (velho) $("estqFotoPreco").textContent = `⚠️ A foto mostra o preço antigo (${reais(p.arrumada.preco)}). Para a foto mostrar o preço novo, troque a foto e toque no 🖌️ de novo.`;
+    if (velho) $("estqFotoPreco").textContent = p.original instanceof Blob ? `⚠️ A foto mostra o preço antigo (${reais(p.arrumada.preco)}). Toque no 🖌️ (no canto do Estoque) que eu refaço com o preço novo.` : `⚠️ A foto mostra o preço antigo (${reais(p.arrumada.preco)}). Para a foto mostrar o preço novo, troque a foto e toque no 🖌️ de novo.`;
   }
   function abrirProduto(p, el) {
     produtoAberto = p;
@@ -2936,12 +2936,12 @@
     preencherCampos();
     abrirPop($("estqPopup"), el);
     // a lista pode ter sido desenhada antes de uma venda: mostra o que está gravado agora
-    produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { Object.assign(p, a); preencherCampos(); } }, () => {});
+    produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { trocarCampos(p, a); preencherCampos(); } }, () => {});
   }
   // popup aberto: uma venda ou entrada que chega pelo chat atualiza o que ele mostra
   document.addEventListener("gravou", () => {
     const p = produtoAberto; if (!p || $("estqPopup").querySelector("input:not([type=file])")) return; // o campo de foto escondido não conta
-    produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { Object.assign(p, a); preencherCampos(); } }, () => {});
+    produtoAtual(p.id).then(a => { if (a && produtoAberto === p) { trocarCampos(p, a); preencherCampos(); } }, () => {});
   });
   function editarCampo(caixa, campo) {
     if (!produtoAberto || caixa.querySelector("input")) return;
@@ -3008,7 +3008,7 @@
   async function voltarFundo() {
     const p = produtoAberto, btn = $("estqVoltarFundo"); if (!p || !p.arrumada) return;
     btn.disabled = true;
-    const textoBtn = btn.textContent;
+    const textoBtn = btn.textContent, fotoAntes = p.foto;
     try {
       let orig = p.original instanceof Blob ? p.original : await acharNoChat(p), motivo = "";
       if (!orig) {
@@ -3025,7 +3025,13 @@
         return;
       }
       // semPincel: o 🖌️ não arruma essa peça de novo (só depois de uma foto nova)
-      await mudarProduto(p, a => { a.foto = orig; delete a.arrumada; delete a.original; a.semPincel = true; });
+      // a busca na nuvem pode levar minutos: se ela trocou a foto nesse meio tempo, não mexe
+      let mudou = false;
+      await mudarProduto(p, a => {
+        if (!a.arrumada || (a.foto !== fotoAntes && !(a.foto && fotoAntes && a.foto.size === fotoAntes.size))) { mudou = true; return; }
+        a.foto = orig; delete a.arrumada; delete a.original; a.semPincel = true;
+      });
+      if (mudou) { toast("A foto dessa peça mudou enquanto eu procurava. Não mexi nela."); return; }
       if (urlProduto) URL.revokeObjectURL(urlProduto);
       urlProduto = URL.createObjectURL(p.foto); $("estqImg").src = urlProduto;
       preencherCampos();
@@ -3192,7 +3198,8 @@
     item = item || { nome };
     item.preco = preco; item.qtd = qtd;
     if (!item.id || tipoEscolhido) item.tipo = novoTipo; // produto que já existe: o tipo só muda se ela escolheu
-    if (novoFotoBlob) item.foto = novoFotoBlob;
+    // foto nova: as marcas do pincel eram da foto velha
+    if (novoFotoBlob) { item.foto = novoFotoBlob; delete item.arrumada; delete item.original; delete item.semPincel; }
     try { await emFila(() => estoque.salvar(item)); } catch { toast("Não consegui salvar. Tenta de novo."); return; }
     fecharPop(); window.mostrarEstoque(); toast("Guardado no estoque ✅");
   };
@@ -3272,7 +3279,8 @@
             // preço e foto voltam só se ainda são os que o cartão gravou (não desfaz uma troca feita depois no Estoque)
             if (Math.abs((agora.preco || 0) - (res.item.preco || 0)) < 0.005) agora.preco = res.antes.preco;
             const mesmaFoto = (a, b) => a === b || (a && b && a.size === b.size && a.type === b.type);
-            if (foto && foto.guardar && mesmaFoto(agora.foto, foto.guardar)) {
+            // a foto do cartão pode estar como "original" (o 🖌️ arrumou depois): também é a do cartão
+            if (foto && foto.guardar && (mesmaFoto(agora.foto, foto.guardar) || (agora.arrumada && mesmaFoto(agora.original, foto.guardar)))) {
               if (res.antes.foto) agora.foto = res.antes.foto; else delete agora.foto;
               if (res.antes.arrumada) agora.arrumada = res.antes.arrumada; else delete agora.arrumada;
               if (res.antes.original) agora.original = res.antes.original; else delete agora.original;
@@ -3364,6 +3372,14 @@
     const cands = lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").filter(Boolean).map(sing); return pal.every(w => px.includes(w)); });
     return cands.length === 1 ? cands[0] : null;
   }
+  // Foto para catálogo, novidades e kit: a arrumada tem logo e preço desenhados. Com a original guardada,
+  // usa a original no kit (o preço do kit é outro) e quando o preço mudou depois de arrumar.
+  function fotoParaImagem(p, kit) {
+    if (!p || !p.foto) return null;
+    if (p.arrumada && p.original instanceof Blob && (kit || Math.abs((p.arrumada.preco || 0) - (numero(p.preco) || 0)) > 0.004)) return p.original;
+    return p.foto;
+  }
+  if (window.__teste) window.__teste.fotoParaImagem = fotoParaImagem;
   // Foto do estoque no formato das fotos do chat (guardada para não refazer a cada desenho)
   const fotosDoEstoque = new Map();
   // paraAnuncio: peça arrumada pelo pincel que guardou a original usa a original (o anúncio ganha Outro modelo, Outro fundo e selo)
@@ -3387,7 +3403,9 @@
     const btn = $("estqPincel"), aviso = $("estqPincelAviso");
     if (pincelRodando) { pincelParar = true; aviso.textContent = "🖌️ Parando depois desta foto…"; return; }
     const todos = await estoque.todos();
-    const lista = todos.filter(p => p.foto && !p.arrumada && !p.semPincel && numero(p.preco) > 0).sort((a, b) => (a.criado || 0) - (b.criado || 0));
+    // preço mudou depois de arrumar e a original está guardada: refaz com o preço novo (mesmo fundo)
+    const refazer = p => p.arrumada && p.original instanceof Blob && Math.abs((p.arrumada.preco || 0) - (numero(p.preco) || 0)) > 0.004;
+    const lista = todos.filter(p => p.foto && numero(p.preco) > 0 && ((!p.arrumada && !p.semPincel) || refazer(p))).sort((a, b) => (a.criado || 0) - (b.criado || 0));
     if (!lista.length) { toast(todos.some(p => p.foto) ? "Todas as fotos já estão arrumadas ✅" : "Nenhum produto tem foto para arrumar."); return; }
     pincelRodando = true; pincelParar = false; btn.classList.add("rodando"); btn.textContent = "■"; aviso.hidden = false;
     let n = Number(guardar.ler("pincelFundo") || 0) || 0, feitas = 0, ruins = 0, i = 0;
@@ -3396,20 +3414,22 @@
         aviso.textContent = `🖌️ Arrumando ${i + 1} de ${lista.length}… Toque no ■ para parar.`;
         const p = lista[i];
         try {
-          const foto = await fotoDoProduto(p);
+          const deNovo = refazer(p);
+          const foto = await fotoDoProduto(p, deNovo);
           const prod = foto ? await recortar(foto).catch(() => null) : null;
           if (!prod) { ruins++; continue; }
-          const fundo = FUNDOS_PINCEL[n % FUNDOS_PINCEL.length];
+          const fundo = deNovo && FUNDOS_PINCEL.includes(p.arrumada.fundo) ? p.arrumada.fundo : FUNDOS_PINCEL[n % FUNDOS_PINCEL.length];
           const r = await gerarCartao(foto, { por: String(p.preco) }, "etiqueta", fundo, prod, true);
           URL.revokeObjectURL(r.url);
           // grava só se o produto não mudou enquanto arrumava (foto ou preço trocados no meio)
           const ok = await emFila(async () => {
             const a = await produtoAtual(p.id);
-            if (!a || a.arrumada || (a.atualizado || 0) !== (p.atualizado || 0)) return false;
-            a.original = a.foto; a.foto = r.arquivo; a.arrumada = { em: Date.now(), preco: a.preco, fundo }; // a original fica para o ↩️ Voltar fundo
+            if (!a || (a.atualizado || 0) !== (p.atualizado || 0) || (deNovo ? !refazer(a) : a.arrumada)) return false;
+            if (!deNovo) a.original = a.foto; // a original fica para o ↩️ Voltar fundo (ao refazer, já está guardada)
+            a.foto = r.arquivo; a.arrumada = { em: Date.now(), preco: a.preco, fundo };
             await estoque.salvar(a); return true;
           });
-          if (ok) { feitas++; n++; }
+          if (ok) { feitas++; if (!deNovo) n++; }
         } catch (e) { console.error(e); ruins++; }
       }
     } finally {
@@ -3846,7 +3866,7 @@
         g.beginPath(); g.rect(x, y, cw, fh); g.clip(); // a foto não passa do quadro dela
         g.fillStyle = "#efe7de"; g.fillRect(x, y, cw, fh);
         let im = null;
-        if (p.foto) { try { im = await imagemDoBlob(p.foto); } catch {} }
+        if (p.foto) { try { im = await imagemDoBlob(fotoParaImagem(p)); } catch {} }
         if (im) {
           const e = Math.max(cw / im.width, fh / im.height), w = im.width * e, h = im.height * e;
           g.drawImage(im, x + (cw - w) / 2, y + (fh - h) / 2, w, h);
@@ -3990,7 +4010,7 @@
       g.save(); caixaArredondada(g, x, y, cw, ch, 26); g.clip(); g.beginPath(); g.rect(x, y, cw, fh); g.clip();
       g.fillStyle = "#efe7de"; g.fillRect(x, y, cw, fh);
       let im = null;
-      if (p.foto) { try { im = await imagemDoBlob(p.foto); } catch {} }
+      if (p.foto) { try { im = await imagemDoBlob(fotoParaImagem(p)); } catch {} }
       if (im) {
         const e = Math.max(cw / im.width, fh / im.height), w = im.width * e, h = im.height * e;
         g.drawImage(im, x + (cw - w) / 2, y + (fh - h) / 2, w, h);
@@ -4108,13 +4128,14 @@
   function emFila(fn) { const r = filaGravar.then(fn); filaGravar = r.catch(() => {}); r.then(() => document.dispatchEvent(new Event("gravou")), () => {}); return r; }
   const produtoAtual = async id => (await estoque.todosOuErro()).find(x => x.id === id); // erro de leitura sobe: não grava quantidade velha
   // muda um campo do produto na fila, relendo o que está gravado (uma venda pode ter mexido na quantidade)
+  // copia o que está gravado para o objeto aberto; campo apagado (ex.: arrumada) some dele também
+  function trocarCampos(p, a) { for (const k of Object.keys(p)) if (!(k in a)) delete p[k]; Object.assign(p, a); }
   function mudarProduto(p, mudar) {
     return emFila(async () => {
       const a = await produtoAtual(p.id);
       if (!a) throw new Error("produto não existe mais");
       mudar(a); await estoque.salvar(a);
-      for (const k of Object.keys(p)) if (!(k in a)) delete p[k]; // campo apagado (ex.: arrumada) some da cópia aberta também
-      Object.assign(p, a); return a;
+      trocarCampos(p, a); return a;
     });
   }
   // Venda de um produto: baixa o estoque e registra a venda; se o registro falhar, devolve o estoque
@@ -5182,7 +5203,7 @@
       g.fillStyle = "#fff"; caixaArredondada(g, x, y, lado, lado, 30); g.fill(); g.restore();
       g.save(); caixaArredondada(g, x, y, lado, lado, 30); g.clip(); g.fillStyle = "#efe7de"; g.fillRect(x, y, lado, lado);
       let im = null;
-      if (it.p && it.p.foto) { try { im = await imagemDoBlob(it.p.foto); } catch {} }
+      if (it.p && it.p.foto) { try { im = await imagemDoBlob(fotoParaImagem(it.p, true)); } catch {} }
       if (im) { const e = Math.max(lado / im.width, lado / im.height), w = im.width * e, h = im.height * e; g.drawImage(im, x + (lado - w) / 2, y + (lado - h) / 2, w, h); if (im.close) im.close(); }
       g.restore();
       if (it.qtd > 1) {
