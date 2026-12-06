@@ -2109,6 +2109,9 @@
       img.onclick = () => verImagem(img);
       box.append(img);
       cartao = { url: foto.url, arquivo: foto.arquivo };
+      const dica = document.createElement("div"); dica.className = "toque-ver";
+      dica.textContent = "Essa imagem já vem pronta do 🖌️ pincel. Para trocar modelo, fundo ou selo, toque em 📷 Nova foto.";
+      box.append(dica);
       const por = dados && numero(dados.por);
       if (por && Math.abs(por - (foto.arrumada.preco || 0)) > 0.004) {
         const a = document.createElement("div"); a.className = "aviso-estq";
@@ -3363,11 +3366,14 @@
   }
   // Foto do estoque no formato das fotos do chat (guardada para não refazer a cada desenho)
   const fotosDoEstoque = new Map();
-  function fotoDoProduto(p) {
-    const chave = p.id + "|" + (p.atualizado || "");
+  // paraAnuncio: peça arrumada pelo pincel que guardou a original usa a original (o anúncio ganha Outro modelo, Outro fundo e selo)
+  function fotoDoProduto(p, paraAnuncio) {
+    const orig = paraAnuncio && p.arrumada && p.original instanceof Blob;
+    const blob = orig ? p.original : p.foto;
+    const chave = p.id + "|" + (p.atualizado || "") + (orig ? "|orig" : "");
     if (!fotosDoEstoque.has(chave)) {
-      fotosDoEstoque.set(chave, prepararFoto(new File([p.foto], "produto.jpg", { type: p.foto.type || "image/jpeg" }))
-        .then(f => ({ ...f, id: "estq" + p.id + "_" + (p.atualizado || ""), guardar: p.foto, arrumada: p.arrumada || null }))
+      fotosDoEstoque.set(chave, prepararFoto(new File([blob], "produto.jpg", { type: blob.type || "image/jpeg" }))
+        .then(f => ({ ...f, id: "estq" + p.id + "_" + (p.atualizado || "") + (orig ? "o" : ""), guardar: blob, arrumada: orig ? null : p.arrumada || null }))
         .catch(() => { fotosDoEstoque.delete(chave); return null; }));
     }
     return fotosDoEstoque.get(chave);
@@ -3487,7 +3493,7 @@
     const p = acharProduto(await estoque.todos(), dados.estoque);
     if (!p) return r;
     r.produto = p;
-    r.foto = fotoPedido || (p.foto ? await fotoDoProduto(p) : null);
+    r.foto = fotoPedido || (p.foto ? await fotoDoProduto(p, true) : null);
     if (!r.foto) r.aviso = "📷 Esse produto está sem foto no estoque. Mande uma foto que eu monto a imagem.";
     const nums = (String(textoDela || "").match(/\d+(?:[.,]\d+)?/g) || []).map(numero).filter(Boolean);
     const desc = String(dados.desconto || "").trim();
