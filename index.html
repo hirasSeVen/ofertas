@@ -2428,7 +2428,7 @@
         signal: parar.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), kits: kits.todos().slice(0, 30).map(k => ({ nome: k.nome, preco: k.preco, itens: k.itens.map(i => `${i.qtd} ${i.produto}`).join(" + ") })), ...(await dadosParaIA().catch(() => ({}))) })
+        body: JSON.stringify({ pin: guardar.ler("pin"), mensagens: paraAPI(), estoque: (await estoque.todos()).map(p => ({ nome: p.nome, qtd: p.qtd, preco: p.preco, tipo: tipoDo(p) })), kits: kits.todos().slice(0, 30).map(k => ({ nome: k.nome, preco: k.preco, itens: k.itens.map(i => `${i.qtd} ${i.produto}`).join(" + ") })), ...(await dadosParaIA().catch(() => ({}))), ...(perguntaDoPassado() ? { passado: await passadoParaIA().catch(() => ({})) } : {}) })
       });
       const dados = await r.json().catch(() => ({}));
       if (r.status === 401) {
@@ -4612,6 +4612,22 @@
       vendedoras: colab.todos().slice(0, 30).map(v => { const c = contaVendedora(v); return { nome: v.nome, comissao: v.comissao, falta: c.falta, aberto: c.abertoMerc, comEla: itensTexto(c.comEla).slice(0, 300) }; }),
       credito: (() => { const m = new Map(); fiados.forEach(f => { const c = (f.pago || 0) - (f.valor || 0); if (c > 0.009) { const k = nomeComparavel(f.cliente); const a = m.get(k) || { cliente: f.cliente, valor: 0 }; a.valor = centavos(a.valor + c); m.set(k, a); } }); return [...m.values()].filter(x => !clientesEmAberto(fiados).some(cl => nomeComparavel(cl.nome) === nomeComparavel(x.cliente))).slice(0, 30); })(),
       fiado: clientesEmAberto(fiados).slice(0, 60).map(cl => ({ cliente: cl.nome, falta: cl.falta, vence: cl.vence || "", levou: cl.fiados.filter(f => !f.quitado).map(f => f.levou || "dívida anterior").join("; ").slice(0, 120) })),
+    };
+  }
+
+  // Perguntas sobre o que ela já fez ("por quanto eu vendi isso?", "qual promoção eu fiz nisso?"):
+  // só nessas (e na mensagem seguinte) vão junto os anúncios enviados e as vendas anotadas, para não gastar à toa
+  const PERGUNTA_PASSADO = /(?<![a-zà-ú])(?:(?:por|a|de) quanto (?:(?:que |q )?eu )?(?:vendi|vendia|anunciei|anunciava|botei|coloquei|deixei|fiz|fazia)|quanto (?:eu )?(?:cobrei|cobrava|vendi|vendia)|(?:qual|que|quanto) (?:foi |era )?(?:a |o )?(?:promo|pre[çc]o (?:(?:que |q )?eu )?(?:vendi|vendia|anunciei|coloquei|botei|fiz|fazia|cobrei|cobrava))|promo[a-zçã]* (?:(?:que |q )?eu )?(?:fiz|fazia|tinha feito|fizemos|j[aá] fiz)|j[aá] (?:fiz|fizemos|tinha feito) (?:alguma |uma )?promo|[uú]ltima promo|quando (?:foi que )?(?:eu )?(?:vendi|anunciei|fiz (?:a |uma )?promo))/i;
+  if (window.__teste) window.__teste.PERGUNTA_PASSADO = PERGUNTA_PASSADO;
+  const perguntaDoPassado = () => conversa.filter(m => m.role === "user").slice(-2).some(m => PERGUNTA_PASSADO.test(m.texto || ""));
+  async function passadoParaIA() {
+    const dia = ms => ms ? hojeISO(new Date(ms)) : "";
+    const [anuncios, vendas] = await Promise.all([historico.todos().catch(() => []), loja.vendas.todos().catch(() => [])]);
+    return {
+      anuncios: anuncios.filter(a => a && a.texto).sort((a, b) => (b.data || 0) - (a.data || 0)).slice(0, 50)
+        .map(a => ({ data: dia(a.data), onde: [].concat(a.onde || []).join(","), texto: a.texto.replace(/\s*\n+\s*/g, " / ").slice(0, 200) })),
+      vendas: vendas.filter(v => v && v.produto).sort((a, b) => (b.data || 0) - (a.data || 0)).slice(0, 80)
+        .map(v => ({ data: dia(v.data), produto: v.produto, qtd: v.qtd || 0, preco: v.preco || (v.qtd ? centavos((v.total || 0) / v.qtd) : 0), kit: v.kit || "" })),
     };
   }
 
