@@ -163,7 +163,11 @@
   .aj-chave { font: 700 20px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; text-align: center; background: #f3f5fa; border-radius: 12px; padding: 12px 6px; margin-bottom: 10px; user-select: all; word-break: normal; overflow-wrap: anywhere; }
   .pf-mais { margin-top: 14px; color: #5b6b80; font-size: 14px; } .pf-mais summary { cursor: pointer; padding: 6px 0; }
   .pf-pin { width: 100%; font-size: 22px; letter-spacing: 6px; text-align: center; padding: 10px; margin: 10px 0 4px; border: 2px solid #c9d3e0; border-radius: 12px; }
-  .cx-vermais { display: block; margin: 18px auto 4px; }
+  /* Caixa: as opções em caixinhas, como na tela inicial */
+  .cx-grade { margin-top: 18px; gap: 12px; }
+  .cx-grade .bloco { aspect-ratio: auto; min-height: 104px; font-size: 18px; gap: 8px; padding: 12px 6px; }
+  .cx-grade .bloco svg { width: 40px; height: 40px; }
+  .cx-grade .bloco.ativo { outline: 4px solid #1e3a5f; outline-offset: 2px; }
   .notas-box { margin-top: 14px; }
   .nota-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #eee4d8; }
   .notas-box .nota-linha img { width: 46px !important; height: 60px !important; max-width: none; max-height: none !important; flex: none !important; aspect-ratio: auto !important; margin: 0; object-fit: cover; border-radius: 6px; border: 1px solid #e6d9ca; cursor: zoom-in; flex: none; }
@@ -393,6 +397,8 @@
   #histOnde { animation: surgir .2s ease-out; }
   @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
   .hist-fechar { position: absolute; right: 22px; top: 22px; z-index: 1; box-shadow: 0 2px 8px rgba(0,0,0,.15); width: 36px; height: 36px; border-radius: 50%; border: 0; background: #eef0f5; font-size: 18px; cursor: pointer; }
+  /* LAB: etiqueta para não confundir a cópia de testes com o app dela */
+  html.lab body::after { content: "LAB"; position: fixed; top: 6px; left: 50%; transform: translateX(-50%); background: #7c3aed; color: #fff; font: 700 11px/1 system-ui, sans-serif; padding: 3px 8px; border-radius: 8px; z-index: 9999; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -448,21 +454,33 @@
       <div class="cx-card"><span>Hoje</span><strong id="cxHoje">…</strong><small id="cxHojeInfo"></small></div>
       <div class="cx-card"><span id="cxMesNome">Este mês</span><strong id="cxMes">…</strong><small id="cxMesInfo"></small></div>
     </div>
-    <h3 class="cx-sub">Fiado <button class="cx-mais" id="cxNovoFiado">+ Anotar</button></h3>
+    <div class="grade cx-grade">
+      <button class="bloco b-caixa" id="cxNovoFiado" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="32" height="46" rx="4"/><path d="M19 20h18M19 29h18M19 38h10"/><path d="M50 26l6 6-16 16h-6v-6z"/></svg>Anotar fiado</button>
+      <button class="bloco b-estoque cx-op" data-cx="cxSecMercadoria" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20l24-10 24 10v26L32 56 8 46z"/><path d="M8 20l24 10 24-10M32 30v26"/><path d="M20 15l24 10"/></svg>Mercadoria</button>
+      <button class="bloco b-historico cx-op" data-cx="cxSecTop" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8h24v14a12 12 0 0 1-24 0z"/><path d="M20 13h-8a8 8 0 0 0 8 10M44 13h8a8 8 0 0 1-8 10"/><path d="M32 34v10M22 54h20M25 44h14v10H25z"/></svg>Mais vendidos</button>
+      <button class="bloco b-anuncio cx-op" data-cx="cxSecVendas" type="button"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6h36v52l-6-4-6 4-6-4-6 4-6-4-6 4z"/><path d="M22 18h20M22 27h20M22 36h12"/></svg>Últimas vendas</button>
+    </div>
+    <div id="cxMais">
+      <div id="cxSecMercadoria" class="cx-sec" hidden>
+        <h3 class="cx-sub">Mercadoria</h3>
+        <div class="cx-card cx-destaque"><span>Total em mercadoria (preço de venda)</span><strong id="cxMercadoria">…</strong><small id="cxMercadoriaInfo"></small></div>
+        <h3 class="cx-sub">Por tipo de mercadoria</h3>
+        <div class="cx-card" id="cxTipos"></div>
+      </div>
+      <div id="cxSecTop" class="cx-sec" hidden>
+        <h3 class="cx-sub">Mais vendidos do mês</h3>
+        <div class="cx-card" id="cxTop"></div>
+      </div>
+      <div id="cxSecVendas" class="cx-sec" hidden>
+        <h3 class="cx-sub">Últimas vendas</h3>
+        <div class="cx-card" id="cxVendas"></div>
+      </div>
+    </div>
+    <h3 class="cx-sub">Fiado</h3>
     <div id="cxFiado"></div>
     <div id="cxColabBloco" hidden>
       <h3 class="cx-sub">Vendedoras</h3>
       <button class="cx-card" id="cxColab" data-ir="colaboradores" style="display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer"></button>
-    </div>
-    <button class="k-link cx-vermais" id="cxVerMais" type="button">Ver mais ▾ (estoque, mais vendidos, últimas vendas)</button>
-    <div id="cxMais" hidden>
-      <div class="cx-card cx-destaque"><span>Total em mercadoria (preço de venda)</span><strong id="cxMercadoria">…</strong><small id="cxMercadoriaInfo"></small></div>
-      <h3 class="cx-sub">Por tipo de mercadoria</h3>
-      <div class="cx-card" id="cxTipos"></div>
-      <h3 class="cx-sub">Mais vendidos do mês</h3>
-      <div class="cx-card" id="cxTop"></div>
-      <h3 class="cx-sub">Últimas vendas</h3>
-      <div class="cx-card" id="cxVendas"></div>
     </div>
   </div>
 </div>
@@ -780,6 +798,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const IA_URL = "https://ofertas-ia.epicaway.workers.dev/chat";
+  // LAB: cópia de testes em ofertas-lab.epicaway.workers.dev (ou com ?lab na URL). Lá o próprio app vai aprendendo a fazer
+  // sozinho o que hoje passa pelo Sonnet. No app dela (GitHub Pages) nada disso liga.
+  const LAB_SITE = location.hostname === "ofertas-lab.epicaway.workers.dev";
+  const LAB = LAB_SITE || /[?&]lab(=|&|$)/.test(location.search);
+  // o Cloudflare não aceita arquivos acima de 25 MB: no lab, o modelo de recorte vem do GitHub Pages
+  const IA_BASE = LAB_SITE ? "https://hirasseven.github.io/ofertas/ia/" : "ia/";
+  if (LAB) { document.documentElement.classList.add("lab"); document.title = "LAB · " + document.title; }
   const guardar = {
     ler(k) { try { return localStorage.getItem(k); } catch { return null; } },
     salvar(k, v) { try { localStorage.setItem(k, v); } catch {} }
@@ -789,13 +814,13 @@
   let conversa = [];
   let respostaNova = null; // texto da resposta que acabou de chegar
   try {
-    conversa = JSON.parse(guardar.ler("conversa2") || "[]").filter(m => m && (m.role === "user" || typeof m.texto === "string")).map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId, id: m.id }));
+    conversa = JSON.parse(guardar.ler("conversa2") || "[]").filter(m => m && (m.role === "user" || typeof m.texto === "string")).map(m => ({ role: m.role, texto: m.texto, temFoto: m.temFoto, fotoId: m.fotoId, id: m.id, ...(m.local ? { local: m.local } : {}) }));
   } catch { conversa = []; }
   function salvarConversa() {
     // O texto fica no localStorage; as fotos ficam no IndexedDB (cabem mais), ligadas pelo fotoId.
     const ultimas = conversa.slice(-30);
     guardar.salvar("conversa2", JSON.stringify(ultimas.map(m => ({
-      role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto), fotoId: m.foto ? m.foto.id : m.fotoId, id: m.id
+      role: m.role, texto: m.texto, temFoto: !!(m.foto || m.temFoto), fotoId: m.foto ? m.foto.id : m.fotoId, id: m.id, ...(m.local ? { local: m.local } : {})
     }))));
     fotosGuardadas.limpar(ultimas.map(m => m.foto ? m.foto.id : m.fotoId).filter(Boolean));
   }
@@ -1681,18 +1706,19 @@
       sessaoIA = (async () => {
         iaRapida = await temGPUBoa();
         if (!window.ort) await new Promise((ok, erro) => {
-          const s = document.createElement("script"); s.src = iaRapida ? "ia/ort.webgpu.min.js" : "ia/ort.wasm.min.js";
+          const s = document.createElement("script"); if (/^https:/.test(IA_BASE)) s.crossOrigin = "anonymous"; // de outro site (lab): precisa de CORS com a página isolada
+          s.src = IA_BASE + (iaRapida ? "ort.webgpu.min.js" : "ort.wasm.min.js");
           s.onload = ok; s.onerror = erro; document.head.append(s);
         });
-        ort.env.wasm.wasmPaths = new URL("ia/", location.href).href;
+        ort.env.wasm.wasmPaths = new URL(IA_BASE, location.href).href;
         ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
         if (iaRapida) {
           try {
-            return await ort.InferenceSession.create(await baixarModelo("ia/isnet-fp16.onnx"), { executionProviders: ["webgpu"] });
+            return await ort.InferenceSession.create(await baixarModelo(IA_BASE + "isnet-fp16.onnx"), { executionProviders: ["webgpu"] });
           } catch { iaRapida = false; } // GPU falhou: cai para o processador
         }
         ort.env.wasm.proxy = true; // roda em segundo plano, sem travar a tela
-        return ort.InferenceSession.create(await baixarModelo("ia/isnet-q8.onnx"), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+        return ort.InferenceSession.create(await baixarModelo(IA_BASE + "isnet-q8.onnx"), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
       })();
       sessaoIA.then(() => { iaPronta = true; }, () => { sessaoIA = null; });
     }
@@ -2405,9 +2431,11 @@
     if (!texto && !fotoAtual) { $("texto").focus(); return; }
     if (!fotoAtual && PEDIDO_CATALOGO.test(texto) && !DUVIDA.test(texto)) { catalogoPeloApp(texto); return; }
     if (!fotoAtual && PEDIDO_NOVIDADES.test(texto) && !DUVIDA.test(texto)) { novidadesPeloApp(texto); return; }
+    if (LAB && !ocupado && (await postarPeloApp(texto).catch(() => false) || await estoquePeloApp(texto).catch(() => false))) return;
     if (!guardar.ler("pin")) { pendente = enviar; mostrarPin(guardar.ler("pinPedir") === "1" ? "🔒 Digite a senha (PIN) de novo:" : undefined); return; }
 
     ocupado = true; $("enviar").disabled = true;
+    contarLab("sonnet");
     const msg = { role: "user", texto, foto: fotoAtual };
     conversa.push(msg);
     if (msg.foto && msg.foto.guardar) fotosGuardadas.salvar(msg.foto.id, msg.foto.guardar);
@@ -3377,6 +3405,226 @@
     rolarFim();
   }
 
+  // ---------- LAB: estoque pelo próprio app, sem a API ----------
+  // Frases reais (registros de 5/12): "Tenho 3 valor 40 colocar no estoque", "Só tenho uma 30 reais colocar no estoque",
+  // "Peneira com funil tenho 2 unidades 15 colocar no estoque", "quatro petisqueira a 25 cada colocar no estoque",
+  // "Colocar mais 2 amolador de facas", "Comprei mais um jogo de copos lines".
+  // Faltou o nome, o preço ou a quantidade: pergunta. Na dúvida (números que não sabe o que são): null, e vai para o Sonnet.
+  const QTD_PALAVRA = { um: 1, uma: 1, dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, quinze: 15, vinte: 20 };
+  const qtdDe = s => /^\d+$/.test(s) ? parseInt(s, 10) : QTD_PALAVRA[s] || null;
+  const PEDIDO_ESTOQUE = /(?:colo[cq]|guard|quard|marc|cadastr|anot|adicion|bot)[a-zà-ú]*\s+((?:[a-zà-ú\d]+\s+){0,3}?)(?:no|ao|pro|pra|em)\s+estoque|p[oô][er]\s+((?:[a-zà-ú\d]+\s+){0,3}?)no\s+estoque/;
+  const MAIS_ESTOQUE = /^(?:comprei|chegou|chegaram|coloca|colocar|coloque|p[oô]e|p[oô]r|bota|botar|repus|entrou|entraram)\s+mais\s+(\d{1,4}|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte)\s+(.+?)(?:\s+(?:de|a|por|r\$)\s*(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*reais)?)?(?:\s+(?:no|ao|pro)\s+estoque)?[.!]*$/;
+  const PRECOS_ESTOQUE = [
+    /(?:valor|vslor|valo|pre[çc]o|r\$)\s*:?\s*(?:de\s+)?(?:r\$\s*)?(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?(?:\s*(?:cada(?: um| uma)?|o jogo|a unidade))?/,
+    /\s(?:a|por)\s+(?:r\$\s*)?(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*(?:reais|real))?(?:\s*(?:cada(?: um| uma)?|o jogo|a unidade))?(?=\s)/,
+    /\s(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:reais|real|cada(?: um| uma)?)(?=\s)/,
+  ];
+  const QTDS_ESTOQUE = [
+    /(?:s[oó]\s+)?tenho\s+(?:s[oó]\s+)?(\d{1,4}|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte)(?:\s+(unidades?|jogos?|conjuntos?|caixas?|kits?|pacotes?))?(?=\s)/,
+    /\s(\d{1,4}|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte)\s+(unidades?|un)(?=\s)/,
+    /^\s+(\d{1,4}|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte)(?:\s+(jogos?|conjuntos?|caixas?|kits?|pacotes?))?(?=\s)/,
+    /\s(\d{1,4})\s*(jogos?|conjuntos?|caixas?|kits?|pacotes?)(?=\s)/,
+  ];
+  const ENCHIMENTO = new Set(["tenho", "só", "so", "valor", "vslor", "valo", "reais", "real", "cada", "unidade", "unidades", "un", "e", "o", "a", "de", "do", "da", "com", "no", "na", "estoque", "colocar", "coloca", "coloque", "guardar", "r$", "preço", "preco", "ok", "por", "favor"]);
+  function nomeLimpo(t) {
+    let w = t.replace(/[,.;:!?]+/g, " ").split(/\s+/).filter(Boolean).filter(x => !["tenho", "só", "so", "valor", "vslor", "valo", "reais", "real", "cada", "unidade", "unidades", "estoque", "r$"].includes(x));
+    while (w.length && ENCHIMENTO.has(w[0])) w.shift();
+    while (w.length && ENCHIMENTO.has(w[w.length - 1])) w.pop();
+    if (!w.some(x => x.length >= 3 && /[a-zà-ú]/.test(x) && !ENCHIMENTO.has(x))) return "";
+    const n = w.join(" ").slice(0, 60);
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function estoqueDoTexto(texto) {
+    const limpo = String(texto || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const m = limpo.match(MAIS_ESTOQUE);
+    if (m) return { mais: qtdDe(m[1]), nome: nomeLimpo(m[2]), preco: m[3] ? numero(m[3]) : null };
+    const pedido = limpo.match(PEDIDO_ESTOQUE);
+    if (!pedido) return null;
+    let t = " " + limpo.replace(pedido[0], " " + (pedido[1] || pedido[2] || "") + " ") + " ";
+    let qtd = null, preco = null, unidade = "";
+    for (const re of PRECOS_ESTOQUE) { const r = t.match(re); if (r) { preco = numero(r[1]); t = t.replace(r[0], " "); break; } }
+    if (PRECOS_ESTOQUE.some(re => re.test(t))) return null; // dois preços: deixa para o Sonnet
+    for (const re of QTDS_ESTOQUE) { const r = t.match(re); if (r) { qtd = qtdDe(r[1]); unidade = r[2] || ""; t = t.replace(r[0], " "); break; } }
+    // números que sobraram: seguidos de palavra ("6 peças", "1500ml") são do nome; soltos ou no fim, podem ser o preço
+    const soltos = [...t.matchAll(/(?<![\w,.])(\d{1,5}(?:[.,]\d{1,2})?)(?![\w,.])(?=\s*$|\s+(?:tenho|cada|reais)\b)/g)];
+    if (soltos.length > 1 || (soltos.length === 1 && preco)) return null;
+    if (soltos.length === 1) { preco = numero(soltos[0][1]); t = t.replace(new RegExp("(^|\\s)" + soltos[0][1].replace(/[.]/g, "\\.") + "(?=\\s)"), " "); }
+    let nome = nomeLimpo(t);
+    // "3 jogos de mantimentos" → "Jogo de mantimentos"
+    if (nome && /^(jogos?|conjuntos?|kits?)$/.test(unidade) && /^de\s/.test(t.trim()))
+      nome = (unidade.startsWith("jogo") ? "Jogo" : unidade.startsWith("conjunto") ? "Conjunto" : "Kit") + " de " + nome.charAt(0).toLowerCase() + nome.slice(1);
+    if ((qtd !== null && !(qtd >= 1 && qtd <= 9999)) || (preco !== null && !(preco >= 0.5 && preco <= 100000))) return null;
+    return { nome, qtd, preco };
+  }
+  // resposta da pergunta que o app fez (nome, preço ou quantidade)
+  function completarEstoque(pend, texto) {
+    const t = String(texto || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!t || PEDIDO_ESTOQUE.test(t) || /\?$/.test(t)) return null;
+    const d = { nome: pend.nome || "", qtd: pend.qtd ?? null, preco: pend.preco ?? null, mais: pend.mais };
+    if (pend.falta === "nome") { if (t.length > 60 || /\d{2,}/.test(t) && !/[a-zà-ú]{3}/.test(t)) return null; d.nome = nomeLimpo(t); if (!d.nome) return null; }
+    else if (pend.falta === "preco") { const r = t.match(/(\d{1,5}(?:[.,]\d{1,2})?)/); if (!r || t.replace(r[0], "").replace(/r\$|reais|real|cada|o jogo|a unidade|[\s.!]/g, "").length > 0) return null; d.preco = numero(r[1]); }
+    else if (pend.falta === "qtd") { const r = t.match(/^(?:tenho\s+)?(?:s[oó]\s+)?(\d{1,4}|uma?|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte)(?:\s+[a-zà-ú]+)?[.!]*$/); if (!r) return null; d.qtd = qtdDe(r[1]); }
+    else return null;
+    return d;
+  }
+  const temFotoRecente = () => conversa.slice(-4).some(m => m.role === "user" && (m.foto || m.temFoto));
+  async function estoquePeloApp(texto) {
+    const ult = conversa[conversa.length - 1];
+    let d = null;
+    if (ult && ult.role === "assistant" && ult.local && ult.local.falta && !fotoAtual) d = completarEstoque(ult.local, texto);
+    if (!d) { d = estoqueDoTexto(texto); if (!d) return false; if (!d.mais && !d.nome && !fotoAtual) return false; }
+    const lista = await estoque.todos().catch(() => []);
+    let resposta, local = null;
+    if (d.mais) {
+      const p = d.nome && acharProduto(lista, d.nome);
+      if (!p) return false; // produto que não está no estoque (ou nome que serve para mais de um): o Sonnet pergunta
+      resposta = `Anotado: mais ${d.mais} ${p.nome}.\nESTOQUE: produto=${p.nome}; preco=${d.preco || p.preco || ""}; mais=${d.mais}`;
+    } else {
+      const p = d.nome && acharProduto(lista, d.nome);
+      if (p) { d.nome = p.nome; if (!d.preco) d.preco = p.preco; }
+      const falta = !d.nome ? "nome" : !d.preco ? "preco" : !d.qtd ? "qtd" : "";
+      if (falta) {
+        resposta = { nome: "Qual o nome do produto? Ex.: Jarra de vidro 1 litro", preco: "Por quanto você vende cada um?", qtd: "Quantos você tem para vender?" }[falta];
+        local = { nome: d.nome, qtd: d.qtd, preco: d.preco, falta };
+      } else {
+        const precoTxt = String(centavos(d.preco)).replace(".", ",");
+        resposta = `Anotado: ${d.qtd} ${d.nome} a ${reais(d.preco)} cada.\nESTOQUE: produto=${d.nome}; preco=${precoTxt}; quantidade=${d.qtd}`;
+      }
+    }
+    const msg = { role: "user", texto, foto: fotoAtual };
+    conversa.push(msg);
+    if (msg.foto && msg.foto.guardar) fotosGuardadas.salvar(msg.foto.id, msg.foto.guardar);
+    if (msg.foto && iaPronta) setTimeout(() => recortar(msg.foto).catch(() => {}), 300);
+    $("texto").value = ""; ajustarAltura();
+    fotoAtual = null; $("fotoEscolhida").classList.add("hidden");
+    conversa.push({ role: "assistant", texto: resposta, id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...(local ? { local } : { local: { feito: 1 } }) });
+    salvarConversa();
+    contarLab("app");
+    respostaNova = resposta; desenhar(); respostaNova = null;
+    rolarFim();
+    return true;
+  }
+  // quantas mensagens o lab resolveu sozinho e quantas foram para o Sonnet (para ver o quanto já automatizou)
+  function contarLab(quem) {
+    if (!LAB) return;
+    try { const c = JSON.parse(guardar.ler("labConta") || "{}"); c[quem] = (c[quem] || 0) + 1; guardar.salvar("labConta", JSON.stringify(c)); } catch {}
+  }
+  // ---------- LAB: anúncio de produto do estoque pelo próprio app ----------
+  // "quero postar o jogo de copos", "posta a toalha por 39", "quero postar o mop com uma promoção",
+  // "faz um anúncio do jogo de cama de 150 por 120", "promoção do jogo de copos 15% mais barato".
+  // Usa a foto do estoque. Foto nova junto, produto que não está no estoque ou "isso/esse": vai para o Sonnet.
+  const PEDIDO_POSTAR = /^(?:(?:eu\s+)?(?:quero|queria|vou|preciso|pode|podia|posso|bora|d[aá]\s+(?:pra|para)|me\s+ajuda\s+a)\s+)?(?:postar|posta|poste|anunciar|anuncia|anuncie|divulgar|divulga|divulgue|(?:fazer|faz|faça|faca|montar|monta|monte|criar|cria|crie)\s+(?:um\s+|o\s+)?(?:an[uú]ncio|post|postagem|propaganda)(?:\s+(?:d[oae]s?|pr[oa]s?|para\s+[oa]s?|pra))?|(?:fazer|faz|faça|faca|montar|monta|criar|cria)\s+(?:uma\s+)?promo[çc][ãa]o(?:\s+(?:d[oae]s?|pr[oa]s?|para\s+[oa]s?|pra|n[oa]s?))?|promo[çc][ãa]o\s+d[oae]s?)\s+(.+)$/;
+  const PRECO_N = "(?:r\\$\\s*)?(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:reais|real)?";
+  // o que ela pediu de preço: {de, por} (números dela), {desconto: "15%" ou "15"}, {promo: true} sem valor, ou {} (preço do estoque)
+  function precoDoPost(t) {
+    let r = {}, m;
+    if ((m = t.match(new RegExp("\\bde\\s+" + PRECO_N + "\\s+(?:por|pra|para)\\s+" + PRECO_N)))) r = { de: numero(m[1]), por: numero(m[2]) };
+    else if ((m = t.match(/(\d{1,2}(?:[.,]\d)?)\s*%|(\d{1,2})\s+por\s*cento/))) r = { desconto: (m[1] || m[2]).replace(",", ".") + "%" };
+    else if ((m = t.match(new RegExp("(?:desconto\\s+de|tira(?:r|ndo)?|abaixa(?:r|ndo)?)\\s+" + PRECO_N))) || (m = t.match(new RegExp(PRECO_N + "\\s+(?:mais\\s+barato|a\\s+menos|de\\s+desconto)")))) r = { desconto: String(numero(m[1])) };
+    else if ((m = t.match(new RegExp("(?:\\bpor|\\ba|\\bpra|pre[çc]o\\s+de|valor\\s+de|valor)\\s+" + PRECO_N))) || (m = t.match(/(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:reais|real)\b/))) r = { por: numero(m[1]) };
+    if (m) t = t.replace(m[0], " ");
+    if (!r.de && !r.desconto && /promo[çc][ãa]o|desconto|oferta|mais\s+barato|\boff\b/.test(t)) r.promo = true;
+    return { preco: r, resto: t };
+  }
+  function produtoDoPost(t) {
+    t = t.replace(/(?:com|numa|em|na|de)\s+(?:uma\s+)?(?:promo[çc][ãa]o|oferta)(?:\s+especial)?|promo[çc][ãa]o|de\s+desconto|com\s+desconto|desconto|mais\s+barato|\boff\b|(?:no|pro|para\s+o|pra)\s+(?:grupo|whats(?:app)?|zap|status|stories)|\bhoje\b|\bagora\b|de\s+novo|novamente|por\s+favor|\bpfv\b|pra\s+mim|pra\s+vender/g, " ");
+    let w = t.replace(/[?!.,;:]+/g, " ").split(/\s+/).filter(Boolean);
+    const borda = new Set(["o", "a", "os", "as", "um", "uma", "do", "da", "dos", "das", "de", "meu", "minha", "meus", "minhas", "com", "por", "e", "no", "na", "pra", "para"]);
+    while (w.length && borda.has(w[0])) w.shift();
+    while (w.length && borda.has(w[w.length - 1])) w.pop();
+    return w.join(" ");
+  }
+  const FUNDO_DO_TIPO = { Cozinha: "madeira", Mesa: "madeira", Cama: "creme", Banho: "creme", "Decoração": "rosa", Outros: "bancada" };
+  const real = v => reais(v).replace(/\s/g, " ");
+  const numCartao = v => String(Math.round(v * 100) / 100).replace(".", ",");
+  function textoAnuncioLocal(p, preco) {
+    const nome = p.nome, base = numero(p.preco);
+    let de = null, por = null, desconto = "", calculado = false;
+    if (preco.desconto) desconto = preco.desconto;
+    else if (preco.de && preco.por) { de = preco.de; por = precoAtrativo(preco.por); }
+    else if (preco.por) { por = precoAtrativo(preco.por); if (preco.promoPalavra && base && preco.por < base - 0.005) de = base; } // "promoção por 20": de = preço do estoque
+    else if (base) { por = precoAtrativo(base); calculado = true; }
+    else return null;
+    if (de && por && de <= por) de = null;
+    const promo = !!(desconto || de);
+    const h = [...nome].reduce((s, c) => s + c.charCodeAt(0), new Date().getDate()) % 3;
+    const DE = desconto ? "[DE]" : de ? real(de) : "", POR = desconto ? "[POR]" : real(por);
+    const texto = promo
+      ? [`🔥 *PROMOÇÃO*\n\n*${nome}*\nDe ~${DE}~ por *${POR}*\n\n📲 Chama no privado e garanta o seu!`,
+         `🏷️ *OFERTA ESPECIAL*\n\n*${nome}*\nDe ~${DE}~ por apenas *${POR}*\n\n💬 Me chama no privado!`,
+         `⚡ *Promoção relâmpago*\n\n*${nome}*\nDe ~${DE}~ por *${POR}*\n\n📲 Garanta o seu no privado!`][h]
+      : [`✨ *${nome}*\n\nPor apenas *${POR}*\n\n📲 Chama no privado e garanta o seu!`,
+         `🛍️ *${nome}*\n\nSó *${POR}*\n\n💬 Me chama no privado!`,
+         `💖 *${nome}*\n\nApenas *${POR}*\n\n📲 Peça já o seu no privado!`][h];
+    const fundo = FUNDO_DO_TIPO[tipoDo(p)] || "madeira";
+    const aviso = p.qtd === 0 ? "\n(Atenção: no estoque esse produto está com 0 unidades.)" : "";
+    return `Pronto! Montei o anúncio de ${nome} com a foto do estoque.${aviso}\n--- TEXTO PRONTO ---\n${texto}\n--- FIM ---\n` +
+      `CARTAO: produto=${nome.slice(0, 30)}; de=${de ? numCartao(de) : ""}; por=${por ? numCartao(por) : ""}; logo=esquerda; selo=cima-direita; fundo=${fundo}; parcelas=; parcelado=; parcela=; estoque=${nome}; desconto=${desconto}${calculado ? "; calculado=1" : ""}`;
+  }
+  // produtos que servem para o nome (para perguntar "Qual deles?")
+  function candidatosDoNome(lista, nome) {
+    const sing = w => w.replace(/ois$/, "ol").replace(/oes$/, "ao").replace(/aes$/, "ao").replace(/ns$/, "m").replace(/eis$/, "el").replace(/s$/, "");
+    const pal = nomeComparavel(nome).split(" ").filter(w => w.length >= 2).map(sing);
+    if (!pal.length) return [];
+    return lista.filter(x => { const px = nomeComparavel(x.nome).split(" ").map(sing); return pal.every(w => px.includes(w)); });
+  }
+  async function postarPeloApp(texto) {
+    if (fotoAtual) return false; // foto nova: o Sonnet olha a foto
+    const t = String(texto || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const lista = await estoque.todos().catch(() => []);
+    const ult = conversa[conversa.length - 1];
+    const pend = ult && ult.role === "assistant" && ult.local && ult.local.acao === "postar" ? ult.local : null;
+    let p = null, preco = null;
+    if (pend && pend.falta === "produto") {
+      p = lista.find(x => nomeComparavel(x.nome) === nomeComparavel(t)) || acharProduto(lista.filter(x => (pend.opcoes || []).includes(x.nome)), t);
+      if (!p) return false;
+      preco = pend.preco || {};
+    } else if (pend && pend.falta === "promo") {
+      p = lista.find(x => x.nome === pend.produto);
+      const r = precoDoPost(" " + t + " ").preco;
+      if (!p || !(r.desconto || r.de || r.por)) return false;
+      preco = { ...r, promoPalavra: true };
+    } else {
+      const m = t.match(PEDIDO_POSTAR);
+      if (!m) return false;
+      const { preco: r, resto } = precoDoPost(" " + m[1].replace(/[?!.]+$/, "") + " ");
+      const nome = produtoDoPost(resto);
+      if (!nome || /^(isso|esse|essa|este|esta|ele|ela|aquilo|aquele|aquela)$/.test(nome) || /\b(novidades?|cat[aá]logo)\b/.test(nome)) return false;
+      preco = { ...r, promoPalavra: !!r.promo || /promo[çc][ãa]o|oferta|desconto/.test(t) };
+      p = acharProduto(lista, nome);
+      if (!p) {
+        const cands = candidatosDoNome(lista, nome);
+        if (cands.length < 2 || cands.length > 5) return false; // não está no estoque (ou serve para muitos): o Sonnet cuida
+        const nomes = cands.map(x => x.nome);
+        responderLocal(texto, `Qual deles?\nOPCOES: ${nomes.join(" | ")}`, { acao: "postar", falta: "produto", opcoes: nomes, preco });
+        return true;
+      }
+    }
+    if (preco.promo && !preco.desconto && !preco.de && !preco.por) {
+      responderLocal(texto, "Qual a promoção? Pode ser em %, em reais ou de/por (ex.: 10% de desconto ou de 60 por 50).", { acao: "postar", falta: "promo", produto: p.nome });
+      return true;
+    }
+    const resposta = textoAnuncioLocal(p, preco);
+    if (!resposta) return false;
+    responderLocal(texto, resposta, { acao: "postar", feito: 1 });
+    return true;
+  }
+  // mensagem dela + resposta montada pelo app, como se fosse do Sonnet (o resto do app trata igual)
+  function responderLocal(texto, resposta, local) {
+    const msg = { role: "user", texto, foto: fotoAtual };
+    conversa.push(msg);
+    if (msg.foto && msg.foto.guardar) fotosGuardadas.salvar(msg.foto.id, msg.foto.guardar);
+    if (msg.foto && iaPronta) setTimeout(() => recortar(msg.foto).catch(() => {}), 300);
+    $("texto").value = ""; ajustarAltura();
+    fotoAtual = null; $("fotoEscolhida").classList.add("hidden");
+    conversa.push({ role: "assistant", texto: resposta, id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), local });
+    salvarConversa();
+    contarLab("app");
+    respostaNova = resposta; desenhar(); respostaNova = null;
+    rolarFim();
+  }
+  if (window.__teste) Object.assign(window.__teste, { estoqueDoTexto, completarEstoque, precoDoPost, produtoDoPost, PEDIDO_POSTAR });
+
   // Produtos que entram: os que têm unidade (esgotado não aparece), em ordem alfabética
   async function produtosDoCatalogo(tipos) {
     return (await estoque.todos()).filter(p => p.nome && !(p.qtd === 0) && (!tipos || !tipos.length || tipos.includes(tipoDo(p)))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -3888,7 +4136,7 @@
           // o botão Desfazer só existe logo depois da venda; depois, diz onde desfazer
           if (reg.data && hojeISO(new Date(reg.data)) === hojeISO() && !card.querySelector(".dica-desf")) {
             const d = document.createElement("small"); d.className = "dica-desf"; d.style.cssText = "display:block;margin-top:6px;color:#6b7280";
-            d.textContent = "Para desfazer: Caixa › Ver mais › Últimas vendas."; card.append(d);
+            d.textContent = "Para desfazer: Caixa › Últimas vendas."; card.append(d);
           }
         }).catch(() => {});
         return;
@@ -4859,7 +5107,7 @@
         acompanharVendas(card, deles.map(x => x.id), t => escrever("✅ Venda de kit anotada", k.nome, `${linhaQtd} · ${valorComAjuste(t, cheio)}`));
         if (deles.some(x => x.data && hojeISO(new Date(x.data)) === hojeISO()) && !card.querySelector(".dica-desf")) {
           const d = document.createElement("small"); d.className = "dica-desf"; d.style.cssText = "display:block;margin-top:6px;color:#6b7280";
-          d.textContent = "Para desfazer: Caixa › Ver mais › Últimas vendas."; card.append(d);
+          d.textContent = "Para desfazer: Caixa › Últimas vendas."; card.append(d);
         }
       }).catch(() => {});
       return card;
@@ -5200,7 +5448,7 @@
     }
     const clientes = clientesEmAberto(fiados);
     const resumo = document.createElement("div"); resumo.className = "cx-card";
-    resumo.innerHTML = clientes.length ? "<span>A receber</span><strong></strong><small></small>" : '<div class="cx-vazio">Ninguém está devendo. Para anotar, toque em “+ Anotar” ou conte em Conversar: “a Bruna está me devendo 300” ou “a Maria comprou fiado 2 toalhas”.</div>';
+    resumo.innerHTML = clientes.length ? "<span>A receber</span><strong></strong><small></small>" : '<div class="cx-vazio">Ninguém está devendo. Para anotar, toque em “Anotar fiado” ou conte em Conversar: “a Bruna está me devendo 300” ou “a Maria comprou fiado 2 toalhas”.</div>';
     if (clientes.length) { resumo.querySelector("strong").textContent = reais(c.aReceber); resumo.querySelector("small").textContent = `${clientes.length} ${clientes.length === 1 ? "cliente" : "clientes"}` + (c.recebidoMes ? ` · recebido no mês ${reais(c.recebidoMes)}` : ""); }
     caixa.append(resumo);
     const hoje = hojeISO();
@@ -5554,8 +5802,13 @@
   const aplicarLetra = () => { document.documentElement.classList.toggle("letra-grande", letraGrande()); $("texto").placeholder = letraGrande() ? "Escreva..." : "Escreva aqui..."; $("pfLetra").textContent = letraGrande() ? "Letra grande: ligada ✅" : "Letra grande: desligada"; $("pfLetra").className = letraGrande() ? "pf-salvar" : "pf-restaurar"; };
   $("pfLetra").onclick = () => { guardar.salvar("letraGrande", letraGrande() ? "0" : "1"); aplicarLetra(); window.atualizarAvisos?.(); };
   aplicarLetra();
-  // Caixa: o resto fica em "Ver mais"
-  $("cxVerMais").onclick = () => { const m = $("cxMais"); m.hidden = !m.hidden; $("cxVerMais").textContent = m.hidden ? "Ver mais ▾ (estoque, mais vendidos, últimas vendas)" : "Ver menos ▴"; };
+  // Caixa: Mercadoria, Mais vendidos e Últimas vendas ficam nas caixinhas
+  // cada caixinha abre a sua parte (e fecha as outras); tocar de novo fecha
+  document.querySelectorAll("#telaCaixa .cx-op").forEach(b => b.onclick = () => {
+    const abrir = $(b.dataset.cx).hidden;
+    document.querySelectorAll("#telaCaixa .cx-op").forEach(x => { x.classList.toggle("ativo", abrir && x === b); $(x.dataset.cx).hidden = !(abrir && x === b); });
+    if (abrir) $(b.dataset.cx).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   // ---------- Cópia trancada (AES-GCM 256, chave derivada da "chave de recuperação" com PBKDF2) ----------
   // A chave fica só neste celular (e com quem ela mandar). Formato aberto: dá para decifrar fora do app (decifrar.html).
   const ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -6464,7 +6717,7 @@
   // Automática uma vez por dia. Num celular que nunca mandou cópia, se já existe uma na nuvem
   // (de outro celular), não troca sozinho: avisa para ela restaurar ou tocar em "Salvar agora".
   const NUVEM_URL = IA_URL.replace(/\/chat$/, "/backup");
-  const pedirNuvem = (corpo, pin = guardar.ler("pin"), prazo = 180000) => fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }), signal: AbortSignal.timeout ? AbortSignal.timeout(prazo) : undefined });
+  const pedirNuvem = (corpo, pin = guardar.ler("pin"), prazo = 180000) => LAB ? Promise.reject(new Error("No LAB a cópia na nuvem fica desligada (para não misturar com a dela).")) : fetch(NUVEM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin, ...corpo }), signal: AbortSignal.timeout ? AbortSignal.timeout(prazo) : undefined });
   const temDados = c => c.estoque.length || c.vendas.length || c.fiado.length || c.colab.length || c.historico.length || c.notinhas.length || Object.keys(c.clientes || {}).length;
   let nuvemOcupada = false, versaoMudanca = 0, ultimaMudanca = 0;
   // identifica este celular na nuvem: uma cópia que ele mesmo mandou (e cuja resposta se perdeu) não o bloqueia
@@ -6491,6 +6744,7 @@
   // manter: "Não, continuar com este celular" (a cópia de hoje do outro celular fica guardada como "antes")
   async function salvarNaNuvem(manual, saindo, agora, manter) {
     window.motivoNuvem = ""; // por que não mandou (para a mensagem depois do PIN)
+    if (LAB) { window.motivoNuvem = "lab"; if (manual) toast("No LAB a cópia na nuvem fica desligada (para não misturar com a dela)."); return false; }
     if (nuvemOcupada) { window.motivoNuvem = "ocupada"; if (!manual) agendarNuvem(); else toast("Já estou mandando a cópia. Espere um pouco."); return false; }
     // restauração que não terminou: o app está pela metade e não pode trocar a cópia boa da nuvem
     if (guardar.ler("nuvemTravada")) { window.motivoNuvem = "travada"; if (manual) toast("A restauração não terminou. Restaure de novo no Perfil antes de mandar a cópia."); return false; }
@@ -6680,7 +6934,7 @@
       "Produto do estoque? Diga: “promoção do jogo de copos 15% mais barato”.",
       "Escreva “gera o catálogo” para mandar todos os produtos num PDF.",
       "Vendeu fiado? Escreva “a Maria levou 2 toalhas, paga dia 10”. O app faz a notinha com cada produto e o total para você enviar a ela.",
-      "No Caixa você vê quanto vendeu hoje e no mês; em Ver mais, quanto tem em mercadoria.",
+      "No Caixa você vê quanto vendeu hoje e no mês; na caixinha Mercadoria, quanto tem em mercadoria.",
       "Tem vendedora? Em Vendedoras você anota o que mandou para ela, o que ela pagou e o que voltou.",
       "Monte kits em Estoque › Kits, ou diga em Conversar: “faz um kit com o jogo de cama e a toalha por 189,90”.",
       "Fiado atrasado? Na conta da cliente, toque em “Lembrar de pagar”.",
