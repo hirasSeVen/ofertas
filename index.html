@@ -2062,8 +2062,8 @@
     },
   };
 
-  function blocoPronto(t, dados, fotoDaResposta, textoDela, conf) {
-    t = aplicarPrecos(aplicarParcelado(t, dados), dados);
+  function blocoPronto(t0, dados, fotoDaResposta, textoDela, conf) {
+    const t = aplicarPrecos(aplicarParcelado(t0, dados), dados);
     const box = document.createElement("div");
     box.className = "pronto";
     // balão de conferência de preço: bloqueia o envio até ela tocar em "Está certo"
@@ -2179,6 +2179,33 @@
       bsel.onclick = () => { modeloDaResposta.set(chaveSelo, !modeloDaResposta.get(chaveSelo)); rotuloSelo(); mostrar(); };
       linha.append(bm, bf, bsel);
       box.append(linha);
+    }
+    // 📷 Nova foto: o recorte estragou a peça (ou a foto do estoque ficou ruim): tira outra e monta o anúncio de novo.
+    // Anúncio de um produto do estoque: a foto nova também fica no produto (no lugar da arrumada pelo pincel).
+    if (dados && (dados.produto || dados.por || dados.estoque)) {
+      const ln = document.createElement("div"); ln.className = "acoes";
+      const bn = document.createElement("button"); bn.className = "b-copiar b-nova-foto"; bn.textContent = "📷 Nova foto";
+      const usarFoto = async arq => {
+        let f;
+        try { f = await prepararFoto(arq); } catch { toast("Não consegui abrir essa foto. Tenta outra."); return; }
+        if (!box.isConnected) return;
+        box.replaceWith(blocoPronto(t0, dados, f, textoDela, conf));
+        if (!dados.estoque) return;
+        try {
+          const p = acharProduto(await estoque.todos(), dados.estoque);
+          if (!p) return;
+          await mudarProduto(p, a => { a.foto = f.guardar; delete a.arrumada; delete a.original; delete a.semPincel; });
+          window.mostrarEstoque && window.mostrarEstoque();
+          toast(`📷 Foto nova no anúncio e no Estoque (${p.nome}) ✅`);
+        } catch (e) { console.error(e); toast("A foto nova ficou no anúncio, mas não consegui trocar no Estoque."); }
+      };
+      bn.onclick = () => camera.abrir({ foto: usarFoto, galeria: () => {
+        const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+        inp.onchange = () => { const arq = inp.files[0]; if (arq) usarFoto(arq); };
+        inp.click();
+      } });
+      if (window.__teste) bn.__usarFoto = usarFoto;
+      ln.append(bn); box.append(ln);
     }
 
     const txt = document.createElement("div");
