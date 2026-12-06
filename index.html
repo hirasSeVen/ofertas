@@ -2991,7 +2991,7 @@
       if (!orig) {
         toast(motivo === "pin" ? "Não achei a foto original no celular. Para procurar na cópia da nuvem, abra Conversar e digite a senha (PIN); depois toque em “↩️ Voltar fundo” de novo."
           : motivo === "rede" ? "Não achei a foto original no celular e não consegui olhar a cópia da nuvem. Confira a internet e tente de novo."
-          : "Não achei a foto original dessa peça (nem nas cópias da nuvem dos últimos 7 dias). Toque em “📷 Trocar foto” e tire outra.");
+          : "Não achei a foto original dessa peça." + porqueNaoAchou(p) + (nuvemVisto.falhas.size ? " Tente de novo no Wi-Fi." : " Toque em “📷 Trocar foto” e tire outra."));
         return;
       }
       // semPincel: o 🖌️ não arruma essa peça de novo (só depois de uma foto nova)
@@ -3048,7 +3048,18 @@
   // Cópias da nuvem (uma por dia, as 7 mais novas): a mais nova em que a peça ainda não estava arrumada tem a foto original.
   // Abre no celular (PIN e chave ficam nele) e guarda a original em todas as peças arrumadas de uma vez: os próximos toques são na hora.
   // Erro "pin" (sem senha guardada) ou "rede".
+  // nuvemVisto: o que cada cópia mostrou (para o aviso dizer por que não achou); cópia que não abriu é tentada de novo no próximo toque
   let nuvemOriginaisFeita = false;
+  const nuvemVisto = { copias: [], abertas: new Set(), falhas: new Map(), porPeca: new Map() };
+  const diaCurto = d => { const m = String(d || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}` : String(d || ""); };
+  function porqueNaoAchou(p) {
+    const est = nuvemVisto.porPeca.get(p.id) || new Map();
+    const partes = nuvemVisto.copias.map(c => {
+      const f = nuvemVisto.falhas.get(c.dia), e = est.get(c.dia);
+      return `${diaCurto(c.dia)}: ${f ? "não consegui abrir (" + f + ")" : e === "arrumada" ? "a peça já estava arrumada" : e === "sem foto" ? "a peça estava sem foto" : "a peça ainda não existia"}`;
+    });
+    return partes.length ? " Cópias da nuvem: " + partes.join("; ") + "." : " Não tem cópia na nuvem.";
+  }
   async function originaisDaNuvem(avisar) {
     if (nuvemOriginaisFeita || LAB) return;
     if (!guardar.ler("pin")) throw new Error("pin");
@@ -3061,17 +3072,31 @@
       if (!ri.ok) throw new Error("rede");
       lista = ((await ri.json()).copias || []).slice().sort((a, b) => String(b.criado || "").localeCompare(String(a.criado || "")));
     } catch (e) { throw new Error(e.message === "pin" ? "pin" : "rede"); }
+    nuvemVisto.copias = lista;
     for (let i = 0; i < lista.length && faltam.length; i++) {
-      avisar(`☁️ Procurando… ${i + 1}/${lista.length}`);
-      let copia;
+      const dia = lista[i].dia;
+      if (nuvemVisto.abertas.has(dia)) continue;
+      const mb = lista[i].tamanho ? ` (${Math.max(1, Math.round(lista[i].tamanho / 1e6))} MB)` : "";
+      avisar(`☁️ Baixando ${i + 1}/${lista.length}${mb}…`);
+      let copia, etapa = "baixar";
       try {
-        const r = await pedirNuvem({ acao: "baixar", dia: lista[i].dia });
-        if (!r.ok) continue;
+        // cópia grande em internet fraca: até 10 minutos
+        const r = await pedirNuvem({ acao: "baixar", dia }, undefined, 600000);
+        if (!r.ok) throw new Error("http " + r.status);
+        etapa = "abrir";
+        avisar(`☁️ Abrindo ${i + 1}/${lista.length}…`);
         copia = await destrancar(await r.json(), chaveCopia());
-      } catch { continue; }
+      } catch (e) {
+        console.error(e);
+        nuvemVisto.falhas.set(dia, etapa === "baixar" ? "internet fraca ou cópia grande demais" : /decrypt|operation/i.test(String(e && (e.name + e.message))) ? "a chave deste celular não abre essa cópia" : "o celular não deu conta de abrir");
+        continue;
+      }
+      nuvemVisto.falhas.delete(dia); nuvemVisto.abertas.add(dia);
       const prods = Array.isArray(copia && copia.estoque) ? copia.estoque : [];
       for (const p of faltam.slice()) {
         const q = prods.find(x => x.id === p.id) || prods.find(x => nomeComparavel(x.nome) === nomeComparavel(p.nome));
+        if (!nuvemVisto.porPeca.has(p.id)) nuvemVisto.porPeca.set(p.id, new Map());
+        nuvemVisto.porPeca.get(p.id).set(dia, !q ? "não tinha" : q.arrumada ? "arrumada" : !q.foto ? "sem foto" : "achou");
         if (!q || q.arrumada || !q.foto) continue; // nessa cópia já estava arrumada (ou sem foto): procura numa mais velha
         const blob = await deTexto(q.foto).catch(() => null);
         if (!blob) continue;
@@ -3083,7 +3108,7 @@
         faltam = faltam.filter(x => x !== p);
       }
     }
-    nuvemOriginaisFeita = true; // olhou todas: não baixa tudo de novo a cada toque
+    if (!nuvemVisto.falhas.size) nuvemOriginaisFeita = true; // abriu todas: não baixa tudo de novo a cada toque
   }
   $("estqTrocarFoto").onclick = () => camera.abrir({ foto: trocarFotoProduto, galeria: () => $("estqFotoArq").click() });
   $("estqFotoArq").addEventListener("change", e => { const arq = e.target.files[0]; e.target.value = ""; if (arq) trocarFotoProduto(arq); });
