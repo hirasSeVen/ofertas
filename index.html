@@ -2974,13 +2974,26 @@
     } catch { toast("Não consegui abrir essa foto. Tenta outra."); }
   }
   // Voltar fundo: desfaz o pincel e põe de volta a foto que ela colocou.
-  // Arrumada depois de 6/12: a original ficou guardada no produto. Antes disso: procura no chat e no Histórico.
+  // Arrumada depois de 6/12: a original ficou guardada no produto. Antes disso: procura no chat, nas cópias da nuvem e no Histórico.
   async function voltarFundo() {
     const p = produtoAberto, btn = $("estqVoltarFundo"); if (!p || !p.arrumada) return;
     btn.disabled = true;
+    const textoBtn = btn.textContent;
     try {
-      const orig = p.original instanceof Blob ? p.original : await acharFotoOriginal(p);
-      if (!orig) { toast("Não achei a foto original dessa peça. Toque em “📷 Trocar foto” e tire outra."); return; }
+      let orig = p.original instanceof Blob ? p.original : await acharNoChat(p), motivo = "";
+      if (!orig) {
+        btn.textContent = "☁️ Procurando…";
+        motivo = await originaisDaNuvem(t => { btn.textContent = t; }).then(() => "", e => e.message || "rede");
+        const a = await produtoAtual(p.id);
+        if (a && a.original instanceof Blob) orig = a.original;
+      }
+      if (!orig) orig = await acharNoHistorico(p);
+      if (!orig) {
+        toast(motivo === "pin" ? "Não achei a foto original no celular. Para procurar na cópia da nuvem, abra Conversar e digite a senha (PIN); depois toque em “↩️ Voltar fundo” de novo."
+          : motivo === "rede" ? "Não achei a foto original no celular e não consegui olhar a cópia da nuvem. Confira a internet e tente de novo."
+          : "Não achei a foto original dessa peça (nem nas cópias da nuvem dos últimos 7 dias). Toque em “📷 Trocar foto” e tire outra.");
+        return;
+      }
       // semPincel: o 🖌️ não arruma essa peça de novo (só depois de uma foto nova)
       await mudarProduto(p, a => { a.foto = orig; delete a.arrumada; delete a.original; a.semPincel = true; });
       if (urlProduto) URL.revokeObjectURL(urlProduto);
@@ -2988,13 +3001,14 @@
       preencherCampos();
       toast("Foto original de volta ✅"); window.mostrarEstoque();
     } catch (e) { console.error(e); toast("Não consegui voltar a foto. Tenta de novo."); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.textContent = textoBtn; }
   }
   $("estqVoltarFundo").onclick = () => voltarFundo();
   if (window.__teste) window.__teste.trocarFotoProduto = trocarFotoProduto;
-  // Foto original de uma peça arrumada antes de o app guardar a original:
-  // 1º a foto do chat que veio com a linha ESTOQUE dessa peça (a mais nova); 2º o anúncio mais novo do Histórico que cita só ela.
-  async function acharFotoOriginal(p) {
+  // Foto original de uma peça arrumada antes de o app guardar a original.
+  // Chat: a foto que veio com a linha ESTOQUE dessa peça (a mais nova). O app só guarda as 30 últimas mensagens,
+  // então isso só acha peças cadastradas há pouco.
+  async function acharNoChat(p) {
     const alvo = nomeComparavel(p.nome); if (!alvo) return null;
     const lista = await estoque.todos();
     const ehEla = nome => { const n = nomeComparavel(nome); if (n === alvo) return true; const q = acharProduto(lista, nome); return !!q && q.id === p.id; };
@@ -3016,6 +3030,11 @@
       const blob = (m2 && m2.foto && m2.foto.guardar) || await fotosGuardadas.ler(achada).catch(() => null);
       if (blob) return blob;
     }
+    return null;
+  }
+  // Histórico: o anúncio mais novo que cita só essa peça (a foto do anúncio, antes de trocar o fundo)
+  async function acharNoHistorico(p) {
+    const lista = await estoque.todos();
     const nomes = lista.map(x => ({ x, n: nomeComparavel(x.nome) })).filter(y => y.n);
     const hist = (await historico.todos()).slice().sort((a, b) => (b.data || 0) - (a.data || 0));
     for (const a of hist) {
@@ -3025,6 +3044,46 @@
       if (citados.length === 1 && citados[0].x.id === p.id) return a.original;
     }
     return null;
+  }
+  // Cópias da nuvem (uma por dia, as 7 mais novas): a mais nova em que a peça ainda não estava arrumada tem a foto original.
+  // Abre no celular (PIN e chave ficam nele) e guarda a original em todas as peças arrumadas de uma vez: os próximos toques são na hora.
+  // Erro "pin" (sem senha guardada) ou "rede".
+  let nuvemOriginaisFeita = false;
+  async function originaisDaNuvem(avisar) {
+    if (nuvemOriginaisFeita || LAB) return;
+    if (!guardar.ler("pin")) throw new Error("pin");
+    let faltam = (await estoque.todos()).filter(p => p.arrumada && !(p.original instanceof Blob));
+    if (!faltam.length) return;
+    let lista;
+    try {
+      const ri = await pedirNuvem({ acao: "info" });
+      if (ri.status === 401) throw new Error("pin");
+      if (!ri.ok) throw new Error("rede");
+      lista = ((await ri.json()).copias || []).slice().sort((a, b) => String(b.criado || "").localeCompare(String(a.criado || "")));
+    } catch (e) { throw new Error(e.message === "pin" ? "pin" : "rede"); }
+    for (let i = 0; i < lista.length && faltam.length; i++) {
+      avisar(`☁️ Procurando… ${i + 1}/${lista.length}`);
+      let copia;
+      try {
+        const r = await pedirNuvem({ acao: "baixar", dia: lista[i].dia });
+        if (!r.ok) continue;
+        copia = await destrancar(await r.json(), chaveCopia());
+      } catch { continue; }
+      const prods = Array.isArray(copia && copia.estoque) ? copia.estoque : [];
+      for (const p of faltam.slice()) {
+        const q = prods.find(x => x.id === p.id) || prods.find(x => nomeComparavel(x.nome) === nomeComparavel(p.nome));
+        if (!q || q.arrumada || !q.foto) continue; // nessa cópia já estava arrumada (ou sem foto): procura numa mais velha
+        const blob = await deTexto(q.foto).catch(() => null);
+        if (!blob) continue;
+        await emFila(async () => {
+          const a = await produtoAtual(p.id);
+          if (!a || !a.arrumada || a.original instanceof Blob) return;
+          a.original = blob; await estoque.salvar(a);
+        });
+        faltam = faltam.filter(x => x !== p);
+      }
+    }
+    nuvemOriginaisFeita = true; // olhou todas: não baixa tudo de novo a cada toque
   }
   $("estqTrocarFoto").onclick = () => camera.abrir({ foto: trocarFotoProduto, galeria: () => $("estqFotoArq").click() });
   $("estqFotoArq").addEventListener("change", e => { const arq = e.target.files[0]; e.target.value = ""; if (arq) trocarFotoProduto(arq); });
