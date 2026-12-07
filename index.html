@@ -370,6 +370,15 @@
   .lembrete-box textarea, .estq-card textarea.lembrete { width: 100%; box-sizing: border-box; min-height: 150px; font: inherit; font-size: 15px; line-height: 1.4; padding: 10px; border: 1px solid #cfd6e4; border-radius: 10px; margin-top: 8px; resize: vertical; }
   .lembrete-box small { display: block; color: #6b7385; font-size: 13px; margin-top: 4px; }
   .b-lembrete { flex: none; width: 100%; margin-top: 10px; font: inherit; font-size: 16px; font-weight: 700; color: #6a2f91; background: #f3ecfa; border: 0; border-radius: 14px; padding: 12px 10px; cursor: pointer; }
+  .estq-busca { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0 6px 0 12px; }
+  .estq-busca span { font-size: 18px; }
+  .estq-busca input { flex: 1; min-width: 0; font: inherit; font-size: 17px; border: 0; outline: 0; background: none; padding: 12px 0; }
+  .estq-busca input::-webkit-search-cancel-button { display: none; }
+  .estq-busca:focus-within { border-color: var(--accent); }
+  .estq-busca button { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1ece5; font-size: 15px; cursor: pointer; }
+  .estq-busca button[hidden] { display: none; }
+  #estqLista .hist-q[hidden] { display: none; }
+  .estq-busca-nada { margin: 10px 0 0; color: var(--muted); text-align: center; }
   .estq-filtro { margin: 2px 0 8px; } .estq-filtro:empty { display: none; }
   .nov-periodo { justify-content: center; margin: 2px 0 8px; }
   .hist-folha .nov-img { display: block; width: 100%; max-height: min(52vh, 440px); object-fit: contain; border-radius: 10px; margin: 4px 0 12px; cursor: zoom-in; }
@@ -669,6 +678,8 @@
       <button class="gerar-catalogo novidade" id="estqNovidade">✨ Novidades</button>
       <button class="gerar-catalogo kits" id="estqKits">🎁 Kits</button>
     </div>
+    <label class="estq-busca"><span aria-hidden="true">🔍</span><input id="estqBusca" type="search" placeholder="Procurar peça…" autocomplete="off" enterkeyhint="search"><button type="button" id="estqBuscaLimpar" aria-label="Limpar a pesquisa" hidden>✕</button></label>
+    <p id="estqBuscaNada" class="estq-busca-nada" hidden></p>
     <div id="estqLista" class="hist-grade"></div>
   </div>
   <div id="estqPincelAviso" class="pincel-aviso" hidden></div>
@@ -2894,7 +2905,8 @@
       });
     }
     $("estqCatalogo").textContent = filtroEstq ? `📖 Catálogo\n${filtroEstq}` : "📖 Catálogo";
-    const lista = filtroEstq ? todos.filter(p => tipoDo(p) === filtroEstq) : todos;
+    // pesquisando: procura em todos os tipos
+    const lista = filtroEstq && !$("estqBusca").value.trim() ? todos.filter(p => tipoDo(p) === filtroEstq) : todos;
     urlsEstoque.forEach(u => URL.revokeObjectURL(u)); urlsEstoque = [];
     caixa.textContent = "";
     const add = document.createElement("button"); add.className = "hist-q add-q";
@@ -2902,7 +2914,7 @@
     add.onclick = () => abrirNovoProduto(add);
     caixa.append(add);
     for (const p of lista) {
-      const q = document.createElement("button"); q.className = "hist-q";
+      const q = document.createElement("button"); q.className = "hist-q"; q.dataset.busca = nomeComparavel(p.nome);
       if (p.foto) { const img = document.createElement("img"); const u = URL.createObjectURL(p.foto); urlsEstoque.push(u); img.src = u; img.alt = ""; img.loading = "lazy"; q.append(img); }
       else { const d = document.createElement("div"); d.className = "sem-img"; d.textContent = "📦"; q.append(d); }
       const n = document.createElement("span"); n.textContent = p.nome; q.append(n);
@@ -2910,7 +2922,30 @@
       q.onclick = () => abrirProduto(p, q);
       caixa.append(q);
     }
+    aplicarBusca();
   };
+  // 🔍 Pesquisa no Estoque: esconde as peças cujo nome não tem as palavras (sem acento; "taças" acha "taça")
+  function aplicarBusca() {
+    const bruto = $("estqBusca").value.trim(), ws = nomeComparavel(bruto).split(" ").filter(Boolean).map(w => w.length > 3 ? w.replace(/(oes|aes|s)$/, "") : w);
+    $("estqBuscaLimpar").hidden = !bruto;
+    let vistos = 0;
+    $("estqLista").querySelectorAll(".hist-q:not(.add-q)").forEach(q => {
+      const ok = ws.every(w => (" " + q.dataset.busca).includes(" " + w)); // começo de palavra: "esc" acha "Escumadeira", "de" não
+      q.hidden = !ok; if (ok) vistos++;
+    });
+    $("estqLista").querySelector(".add-q")?.toggleAttribute("hidden", !!ws.length);
+    const nada = $("estqBuscaNada"); nada.hidden = !ws.length || vistos > 0;
+    if (!nada.hidden) nada.textContent = `Nenhuma peça com “${bruto}” no estoque.`;
+  }
+  let buscaTinhaTexto = false;
+  $("estqBusca").addEventListener("input", () => {
+    const tem = !!$("estqBusca").value.trim();
+    // começou ou parou de pesquisar com um tipo escolhido: desenha de novo (a pesquisa olha todos os tipos)
+    if (filtroEstq && tem !== buscaTinhaTexto) { buscaTinhaTexto = tem; window.mostrarEstoque(); return; }
+    buscaTinhaTexto = tem; aplicarBusca();
+  });
+  $("estqBusca").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("estqBusca").blur(); } });
+  $("estqBuscaLimpar").onclick = () => { $("estqBusca").value = ""; $("estqBusca").dispatchEvent(new Event("input")); $("estqBusca").focus(); };
 
   // Popup do produto: preço e quantidade; tocar num deles abre para mudar
   let produtoAberto = null, urlProduto = null;
