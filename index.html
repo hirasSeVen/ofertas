@@ -1721,7 +1721,7 @@
   function carregarIA() {
     if (!sessaoIA) {
       sessaoIA = (async () => {
-        iaRapida = await temGPUBoa();
+        iaRapida = /[?&]teste=/.test(location.search) && window.__forcarCPU ? false : await temGPUBoa(); // testes: simula celular sem placa de vídeo
         if (!window.ort) await new Promise((ok, erro) => {
           const s = document.createElement("script"); if (/^https:/.test(IA_BASE)) s.crossOrigin = "anonymous"; // de outro site (lab): precisa de CORS com a página isolada
           s.src = IA_BASE + (iaRapida ? "ort.webgpu.min.js" : "ort.wasm.min.js");
@@ -1744,6 +1744,46 @@
 
   // Devolve um canvas só com o produto (fundo transparente), já cortado no tamanho dele; ou null se não deu certo
   const cacheRecorte = new Map();
+  // Roda a IA numa foto NxN; devolve a chance de cada ponto ser o produto (0 a 1). espelhar: roda na foto espelhada e desvira o resultado.
+  async function rodarModelo(sess, img, N, espelhar) {
+    const c = document.createElement("canvas"); c.width = N; c.height = N;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    if (espelhar) { g.translate(N, 0); g.scale(-1, 1); }
+    g.drawImage(img, 0, 0, N, N);
+    const d = g.getImageData(0, 0, N, N).data, t = new Float32Array(3 * N * N);
+    for (let i = 0, k = 0; i < N * N; i++, k += 4) {
+      t[i] = (d[k] - 128) / 256; t[i + N * N] = (d[k + 1] - 128) / 256; t[i + 2 * N * N] = (d[k + 2] - 128) / 256;
+    }
+    const res = await sess.run({ [sess.inputNames[0]]: new ort.Tensor("float32", t, [1, 3, N, N]) });
+    const o = res[sess.outputNames[0]].data;
+    let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < N * N; i++) { if (o[i] < mn) mn = o[i]; if (o[i] > mx) mx = o[i]; }
+    const p = new Float32Array(N * N), esc = 1 / (mx - mn || 1);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) p[y * N + x] = (o[y * N + (espelhar ? N - 1 - x : x)] - mn) * esc;
+    return p;
+  }
+  // Confiança do recorte, medida na máscara (vale também para a guardada):
+  //  dúvida = pontos "meio produto, meio fundo" / pontos com certeza de ser produto. Acima de 0,35: recorte ruim.
+  //  Entre 0,15 e 0,35: roda a IA de novo na foto espelhada; se as duas máscaras não batem (menos de 96%), ela estava chutando.
+  // Calibrado em 6/12 com fotos de caixas e taças (boas: dúvida até 0,18 e espelhada 98% ou mais; taças no meio da bagunça: 0,61 e 94%).
+  async function confiancaDoRecorte(mimg, img) {
+    const N = mimg.naturalWidth || mimg.width;
+    const c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(mimg, 0, 0, N, N);
+    const a = g.getImageData(0, 0, N, N).data;
+    let firme = 0, meio = 0;
+    for (let i = 3; i < a.length; i += 4) { if (a[i] >= 161) firme++; else if (a[i] > 0) meio++; } // 161 = chance de 60% depois do ajuste da borda
+    const duvida = meio / (firme || 1), r = { duvida: +duvida.toFixed(3), ok: true };
+    if (duvida > 0.35) { r.ok = false; return r; }
+    if (duvida > 0.15) {
+      const esp = await rodarModelo(await carregarIA(), img, N, true);
+      let inter = 0, uniao = 0;
+      for (let i = 0; i < N * N; i++) { const p1 = a[i * 4 + 3] > 97, p2 = esp[i] > 0.5; if (p1 && p2) inter++; if (p1 || p2) uniao++; } // 97 = chance de 50%
+      r.espelho = +(inter / (uniao || 1)).toFixed(3);
+      if (r.espelho < 0.96) r.ok = false;
+    }
+    return r;
+  }
   function recortar(foto) {
     const chave = foto.id || foto.url;
     if (!cacheRecorte.has(chave)) {
@@ -1757,21 +1797,13 @@
         if (!mimg) {
           const sess = await carregarIA();
           // na placa de vídeo, resolução cheia (~1 s); no processador, uma resolução menor deixa várias vezes mais rápido
-          const N = iaRapida ? 1024 : self.crossOriginIsolated ? 768 : 640;
+          const N = (window.__teste && window.__teste.N) || (iaRapida ? 1024 : self.crossOriginIsolated ? 768 : 640);
+          const prob = await rodarModelo(sess, img, N, false);
           const c = document.createElement("canvas"); c.width = N; c.height = N;
-          const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
-          const d = g.getImageData(0, 0, N, N).data, t = new Float32Array(3 * N * N);
-          for (let i = 0, k = 0; i < N * N; i++, k += 4) {
-            t[i] = (d[k] - 128) / 256; t[i + N * N] = (d[k + 1] - 128) / 256; t[i + 2 * N * N] = (d[k + 2] - 128) / 256;
-          }
-          const res = await sess.run({ [sess.inputNames[0]]: new ort.Tensor("float32", t, [1, 3, N, N]) });
-          const o = res[sess.outputNames[0]].data;
-          let mn = Infinity, mx = -Infinity;
-          for (let i = 0; i < N * N; i++) { if (o[i] < mn) mn = o[i]; if (o[i] > mx) mx = o[i]; }
+          const g = c.getContext("2d", { willReadFrequently: true });
           const md = g.createImageData(N, N);
           for (let i = 0; i < N * N; i++) {
-            let a = (o[i] - mn) / (mx - mn || 1);
-            a = Math.min(1, Math.max(0, (a - 0.12) / 0.76)); // borda mais firme, sem halo
+            const a = Math.min(1, Math.max(0, (prob[i] - 0.12) / 0.76)); // borda mais firme, sem halo
             md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = Math.round(a * 255);
           }
           g.putImageData(md, 0, 0);
@@ -1779,6 +1811,10 @@
           if (foto.id) fotosGuardadas.salvar(foto.id + "_m", mascara);
           mimg = c;
         }
+        // a IA teve certeza? (fotos tremidas, tortas ou com bagunça em volta saem com pedaços errados)
+        const conf = await confiancaDoRecorte(mimg, img);
+        if (window.__teste) window.__ultimoDiag = conf;
+        if (!conf.ok && !(window.__teste && window.__teste.semAvaliar)) return null;
         // aplica a máscara na foto
         const c = document.createElement("canvas"); c.width = w; c.height = h;
         const g = c.getContext("2d", { willReadFrequently: true });
@@ -1918,7 +1954,7 @@
     }
     g.putImageData(cut, 0, 0);
   }
-  if (/[?&]teste=/.test(location.search)) window.__teste = { tirarSombra }; // só para os testes automáticos
+  if (/[?&]teste=/.test(location.search)) window.__teste = { tirarSombra, recortar, prepararFoto }; // só para os testes automáticos
 
   // Brilho automático: mede a luz média do produto (pixels visíveis) e corrige foto escura ou clara demais.
   // centro = true para foto sem recorte (mede só o meio, onde costuma estar o produto)
@@ -2169,7 +2205,7 @@
           const prod = await rec;
           if (minha !== vez) return;
           aviso.hidden = true;
-          if (!prod) { exibir(await gerar("original", null)); toast("Nessa foto não deu para trocar o fundo. Dica: fotografe o produto inteiro, com um espaço em volta."); return; }
+          if (!prod) { exibir(await gerar("original", null)); toast("Nessa foto o recorte não ficou bom, então deixei o fundo original. Dica: foto firme, com boa luz, o produto inteiro e um espaço em volta."); return; }
           exibir(await gerar(fundo, prod));
         } catch { aviso.hidden = true; toast("Não consegui montar a imagem. Toque em Outro modelo."); }
       };
@@ -3474,7 +3510,7 @@
     window.mostrarEstoque && window.mostrarEstoque();
     const partes = [];
     if (feitas) partes.push(feitas === 1 ? "1 foto arrumada ✅" : `${feitas} fotos arrumadas ✅`);
-    if (ruins) partes.push(`${ruins === 1 ? "1 foto não deu" : ruins + " fotos não deram"} para recortar: fotografe o produto inteiro, com um espaço em volta, e toque no 🖌️ de novo`);
+    if (ruins) partes.push(`${ruins === 1 ? "1 foto ficou" : ruins + " fotos ficaram"} como estava${ruins === 1 ? "" : "m"} (o recorte não ficou bom): tire outra foto firme, com boa luz, o produto inteiro e um espaço em volta, e toque no 🖌️ de novo`);
     if (i < lista.length) partes.push("parou no meio: toque no 🖌️ para continuar");
     toast(partes.join(". ") || "Nada mudou.");
   }
